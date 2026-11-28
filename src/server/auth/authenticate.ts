@@ -1,7 +1,12 @@
 import type { PrismaClient, Role } from "@prisma/client";
 
 import { logAudit } from "@/lib/audit";
-import { hashPassword, verifyPassword } from "@/lib/password";
+import {
+  DUMMY_PASSWORD_HASH,
+  hashPassword,
+  needsRehash,
+  verifyPassword,
+} from "@/lib/password";
 
 /**
  * Credential check behind the Auth.js Credentials provider.
@@ -14,6 +19,8 @@ import { hashPassword, verifyPassword } from "@/lib/password";
  *   is 15 minutes old. A successful login resets the count. Attempts are stored
  *   in LoginAttempt, so the limit survives restarts.
  * - Every attempt writes an AuditLog row (LOGIN or LOGIN_FAILED).
+ * - A password hash made with an older bcrypt cost is re-hashed at the current
+ *   cost on a successful login (lib/password.ts BCRYPT_ROUNDS).
  */
 
 export const LOGIN_MAX_FAILURES = 5;
@@ -38,13 +45,6 @@ export type AuthenticateInput = {
   ipAddress?: string | null;
   now?: Date;
 };
-
-let dummyHash: Promise<string> | undefined;
-/** Hash of a random string, checked for unknown emails so timing doesn't leak existence. */
-function getDummyHash(): Promise<string> {
-  dummyHash ??= hashPassword(`dummy-${Math.random()}-${Date.now()}`);
-  return dummyHash;
-}
 
 /** When the email+IP may try again, or null if not rate-limited. */
 export async function getLockout(
@@ -100,10 +100,8 @@ export async function authenticate(
   }
 
   const user = await db.user.findUnique({ where: { email } });
-  const passwordOk = await verifyPassword(
-    input.password,
-    user?.passwordHash ?? (await getDummyHash()),
-  );
+  // Unknown emails check a dummy hash, so they take as long as a wrong password.
+  const passwordOk = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
 
   if (!user || !passwordOk) {
     await recordFailure("FAILED", user ? "WRONG_PASSWORD" : "UNKNOWN_EMAIL", user?.id ?? null);
@@ -114,9 +112,13 @@ export async function authenticate(
     return { ok: false, reason: "INACTIVE" };
   }
 
+  const rehashed = needsRehash(user.passwordHash) ? await hashPassword(input.password) : undefined;
   await db.$transaction([
     db.loginAttempt.create({ data: { email, ipAddress, outcome: "SUCCESS", createdAt: now } }),
-    db.user.update({ where: { id: user.id }, data: { lastLoginAt: now } }),
+    db.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: now, ...(rehashed && { passwordHash: rehashed }) },
+    }),
     logAudit(db, {
       userId: user.id,
       action: "LOGIN",

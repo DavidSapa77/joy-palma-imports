@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { REDACTED } from "@/lib/audit";
-import { hashPassword } from "@/lib/password";
+import { BCRYPT_ROUNDS, hashPassword, verifyPassword } from "@/lib/password";
 import { authenticate, LOGIN_WINDOW_MS } from "@/server/auth/authenticate";
 import { changeOwnPassword } from "@/server/auth/change-password";
 
@@ -105,6 +106,27 @@ describe("authenticate", () => {
     });
     const updated = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(updated.lastLoginAt).toBeNull();
+  });
+
+  it("re-hashes a password stored with an older bcrypt cost on a successful login", async () => {
+    const { email, ip } = fresh();
+    const oldHash = bcrypt.hashSync(PASSWORD, 4);
+    const user = await prisma.user.create({
+      data: { name: "Ama Test", email, passwordHash: oldHash, role: "SALES" },
+    });
+
+    // A wrong password leaves the old hash alone.
+    await authenticate(prisma, { email, password: "Wrong-Password-1", ipAddress: ip });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).passwordHash).toBe(
+      oldHash,
+    );
+
+    expect((await authenticate(prisma, { email, password: PASSWORD, ipAddress: ip })).ok).toBe(true);
+    const { passwordHash: newHash } = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+    });
+    expect(bcrypt.getRounds(newHash)).toBe(BCRYPT_ROUNDS);
+    expect(await verifyPassword(PASSWORD, newHash)).toBe(true);
   });
 });
 

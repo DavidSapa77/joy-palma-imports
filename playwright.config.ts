@@ -16,9 +16,10 @@ export default defineConfig({
   globalSetup: "./tests/e2e/global-setup.ts",
   fullyParallel: false,
   workers: 1,
-  timeout: 90_000,
-  // Sign-in (bcrypt + redirects) normally takes 1–4 s here but occasionally spikes past 10 s.
-  expect: { timeout: 20_000 },
+  // Playwright's defaults. A production sign-in takes ≈ 0.6 s on the dev machine
+  // (bcrypt cost 10, see lib/password.ts); long multi-step flows set their own timeout.
+  timeout: 30_000,
+  expect: { timeout: 5_000 },
   reporter: [["list"]],
   use: {
     baseURL: `http://localhost:${PORT}`,

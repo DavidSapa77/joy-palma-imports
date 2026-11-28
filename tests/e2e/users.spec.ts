@@ -17,7 +17,7 @@ test("Owner adds a Sales user who signs in with the temporary password", async (
   page,
   context,
 }, testInfo) => {
-  test.setTimeout(150_000);
+  test.setTimeout(60_000); // four sign-ins, user creation and full-page screenshots
   const project = testInfo.project.name;
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   const name = `Ama Newhire ${project}`;
