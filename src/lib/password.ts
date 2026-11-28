@@ -40,5 +40,4 @@ export function needsRehash(hash: string): boolean {
  * email doesn't pay for an extra hash. tests/unit/password.test.ts keeps its
  * cost in step with BCRYPT_ROUNDS.
  */
-export const DUMMY_PASSWORD_HASH =
-  "$2b$10$qLHdTFUCg0Y6/3ktok2/0eC98GXJtGOuIcAqXEyX5lZZzaQV.oUwC";
+export const DUMMY_PASSWORD_HASH = "$2b$10$qLHdTFUCg0Y6/3ktok2/0eC98GXJtGOuIcAqXEyX5lZZzaQV.oUwC";

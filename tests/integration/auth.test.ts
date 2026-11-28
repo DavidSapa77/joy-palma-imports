@@ -121,7 +121,9 @@ describe("authenticate", () => {
       oldHash,
     );
 
-    expect((await authenticate(prisma, { email, password: PASSWORD, ipAddress: ip })).ok).toBe(true);
+    expect((await authenticate(prisma, { email, password: PASSWORD, ipAddress: ip })).ok).toBe(
+      true,
+    );
     const { passwordHash: newHash } = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },
     });

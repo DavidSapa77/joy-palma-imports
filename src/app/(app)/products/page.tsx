@@ -1,17 +1,39 @@
 import type { Metadata } from "next";
 
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+import { ProductList } from "@/components/products/product-list";
 import { guardRoute } from "@/lib/route-guard.server";
+import { parseProductListParams, type SearchParamsInput } from "@/lib/validators/products";
+import { listCategoryOptions } from "@/server/queries/categories";
+import { hasAnyProducts, listProducts } from "@/server/queries/products";
+import { getSettings } from "@/server/queries/settings";
 
 export const metadata: Metadata = { title: "Products · Joy Palma Imports" };
 
-export default async function ProductsPage() {
-  await guardRoute("/products");
+/** Products list (UI spec §4.7). Filters live in the URL; paging happens in the database. */
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParamsInput>;
+}) {
+  const { user } = await guardRoute("/products");
+  const params = parseProductListParams(await searchParams);
+  const settings = await getSettings();
+
+  const [result, categories, anyProducts] = await Promise.all([
+    listProducts(params, {
+      role: user.role,
+      defaultLowStockThreshold: settings.defaultLowStockThreshold,
+    }),
+    listCategoryOptions(),
+    hasAnyProducts(),
+  ]);
+
   return (
-    <PagePlaceholder
-      heading="Product list"
-      description="Search and filter products, see prices and stock levels, add and edit products."
-      plannedFor="Phase 4"
+    <ProductList
+      params={{ ...params, page: result.page }}
+      result={result}
+      categories={categories}
+      hasAnyProducts={anyProducts}
     />
   );
 }

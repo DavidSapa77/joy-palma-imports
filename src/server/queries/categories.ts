@@ -32,3 +32,13 @@ export async function listCategories(): Promise<CategoryRow[]> {
     archivedProductCount: count(c.id, true),
   }));
 }
+
+export type CategoryOption = { id: string; name: string; isActive: boolean };
+
+/** Categories for filters and selects: active first, then by name. */
+export async function listCategoryOptions(): Promise<CategoryOption[]> {
+  return prisma.category.findMany({
+    orderBy: [{ isActive: "desc" }, { name: "asc" }],
+    select: { id: true, name: true, isActive: true },
+  });
+}

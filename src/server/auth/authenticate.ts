@@ -1,12 +1,7 @@
 import type { PrismaClient, Role } from "@prisma/client";
 
 import { logAudit } from "@/lib/audit";
-import {
-  DUMMY_PASSWORD_HASH,
-  hashPassword,
-  needsRehash,
-  verifyPassword,
-} from "@/lib/password";
+import { DUMMY_PASSWORD_HASH, hashPassword, needsRehash, verifyPassword } from "@/lib/password";
 
 /**
  * Credential check behind the Auth.js Credentials provider.
@@ -101,7 +96,10 @@ export async function authenticate(
 
   const user = await db.user.findUnique({ where: { email } });
   // Unknown emails check a dummy hash, so they take as long as a wrong password.
-  const passwordOk = await verifyPassword(input.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
+  const passwordOk = await verifyPassword(
+    input.password,
+    user?.passwordHash ?? DUMMY_PASSWORD_HASH,
+  );
 
   if (!user || !passwordOk) {
     await recordFailure("FAILED", user ? "WRONG_PASSWORD" : "UNKNOWN_EMAIL", user?.id ?? null);

@@ -20,3 +20,21 @@ export const ROLE_USER_NAMES: Record<Role, string> = {
 };
 
 export const PROJECTS = ["mobile-360", "desktop-1280"] as const;
+
+/** Products created by global-setup.ts for the products list tests (prices in pesewas). */
+export const e2eProducts = {
+  kitchenCategory: "E2E Kitchen",
+  bulkCategory: "E2E Bulk",
+  /** 20 received, 3 sold → "17 in stock", Sold (30 days) 3. */
+  riceCooker: { name: "E2E Rice cooker", price: 45000, cost: 30000, received: 20, sold: 3 },
+  /** 3 received, default threshold 5 → "3 left". */
+  blender: { name: "E2E Blender", price: 32000, cost: 21000, received: 3 },
+  /** Never received → "Out of stock". */
+  kettle: { name: "E2E Kettle", price: 15000, cost: 9000 },
+  /** Archived. */
+  radio: { name: "E2E Old radio", price: 9000, cost: 4000 },
+};
+/** "E2E Spare part 01…" products (sorted after the named ones), so the list (25 per page) has a second page. */
+export const E2E_BULK_PRODUCT_COUNT = 26;
+/** Products that aren't archived: rice cooker, blender, kettle + bulk items. */
+export const E2E_ACTIVE_PRODUCT_COUNT = 3 + E2E_BULK_PRODUCT_COUNT;

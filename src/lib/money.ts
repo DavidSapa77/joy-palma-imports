@@ -112,3 +112,16 @@ export function parseMoneyInput(input: string): number | null {
   const pesewas = decimalToPesewas(parsed);
   return Number.isSafeInteger(pesewas) && pesewas <= MAX_PESEWAS ? pesewas : null;
 }
+
+/**
+ * Pesewas as a plain decimal for files (CSV): 125000 → "1250.00", -550 → "-5.50".
+ * No symbol and no thousands separators, so spreadsheets read it as a number.
+ */
+export function formatDecimal(pesewas: number): string {
+  if (!Number.isSafeInteger(pesewas)) {
+    throw new RangeError(`Pesewas must be an integer: ${pesewas}`);
+  }
+  const abs = Math.abs(pesewas);
+  const fraction = String(abs % 100).padStart(2, "0");
+  return `${pesewas < 0 ? "-" : ""}${Math.floor(abs / 100)}.${fraction}`;
+}
