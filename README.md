@@ -44,15 +44,16 @@ winget install PostgreSQL.PostgreSQL.17
 
 The installer sets a password for the `postgres` superuser, so keep it safe. PostgreSQL then runs as the Windows service `postgresql-x64-17` on port 5432, and `psql` lives in `C:\Program Files\PostgreSQL\17\bin`. On macOS use [Postgres.app](https://postgresapp.com) or `brew install postgresql@17`; on Linux use your package manager.
 
-Create an app user and two databases:
+Create an app user and three databases:
 
 ```bash
 psql -h localhost -U postgres -c "CREATE ROLE joy_palma LOGIN CREATEDB PASSWORD 'choose-a-password';"
 psql -h localhost -U postgres -c "CREATE DATABASE joy_palma_dev OWNER joy_palma;"
 psql -h localhost -U postgres -c "CREATE DATABASE joy_palma_test OWNER joy_palma;"
+psql -h localhost -U postgres -c "CREATE DATABASE joy_palma_shadow OWNER joy_palma;"
 ```
 
-`CREATEDB` is needed because `prisma migrate dev` creates a temporary shadow database. `joy_palma_test` is reserved for integration tests.
+`joy_palma_test` is reserved for integration and E2E tests. `joy_palma_shadow` is scratch space for `prisma migrate dev`, which wipes it on every run (`SHADOW_DATABASE_URL`), so Prisma never uses the dev or test database for that. Production and CI only run `prisma migrate deploy` and don't need it.
 
 ### 3. Configure environment variables
 
@@ -67,6 +68,7 @@ Fill in `.env`:
 | `DATABASE_URL`        | `postgresql://joy_palma:<password>@localhost:5432/joy_palma_dev?schema=public` |
 | `DIRECT_URL`          | Same as `DATABASE_URL` locally (used by Prisma Migrate)                        |
 | `TEST_DATABASE_URL`   | Same, but with the `joy_palma_test` database                                   |
+| `SHADOW_DATABASE_URL` | Same, but with the `joy_palma_shadow` database                                 |
 | `AUTH_SECRET`         | Output of `openssl rand -base64 32`                                            |
 | `SEED_OWNER_EMAIL`    | Email for the first Owner account                                              |
 | `SEED_OWNER_PASSWORD` | Password for the first Owner account                                           |
