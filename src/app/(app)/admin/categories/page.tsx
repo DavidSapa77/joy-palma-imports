@@ -1,17 +1,12 @@
 import type { Metadata } from "next";
 
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+import { CategoriesManager } from "@/components/categories/categories-manager";
 import { guardRoute } from "@/lib/route-guard.server";
+import { listCategories } from "@/server/queries/categories";
 
 export const metadata: Metadata = { title: "Categories · Joy Palma Imports" };
 
 export default async function CategoriesPage() {
   await guardRoute("/admin/categories");
-  return (
-    <PagePlaceholder
-      heading="Categories"
-      description="Create, rename and archive product categories."
-      plannedFor="Phase 3"
-    />
-  );
+  return <CategoriesManager categories={await listCategories()} />;
 }

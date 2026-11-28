@@ -17,7 +17,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   timeout: 90_000,
-  expect: { timeout: 10_000 }, // bcrypt is deliberately slow
+  // Sign-in (bcrypt + redirects) normally takes 1–4 s here but occasionally spikes past 10 s.
+  expect: { timeout: 20_000 },
   reporter: [["list"]],
   use: {
     baseURL: `http://localhost:${PORT}`,
@@ -31,9 +32,12 @@ export default defineConfig({
     { name: "desktop-1280", use: { viewport: { width: 1280, height: 800 } } },
   ],
   webServer: {
-    command: `pnpm exec next build && pnpm exec next start -p ${PORT}`,
+    // The Next.js data cache (e.g. cached settings) lives in .next-e2e/cache/fetch-cache and
+    // would survive between runs although the database is reset: clear it first.
+    command: `node -e "require('fs').rmSync('.next-e2e/cache/fetch-cache',{recursive:true,force:true})" && pnpm exec next build && pnpm exec next start -p ${PORT}`,
     url: `http://localhost:${PORT}/login`,
-    reuseExistingServer: false,
+    // E2E_REUSE_SERVER=1 reuses a server you started yourself (faster debugging).
+    reuseExistingServer: process.env.E2E_REUSE_SERVER === "1",
     timeout: 300_000,
     env: { DATABASE_URL: testDatabaseUrl, DIRECT_URL: testDatabaseUrl, NEXT_DIST_DIR: ".next-e2e" },
   },

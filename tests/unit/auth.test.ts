@@ -136,6 +136,14 @@ describe("route protection (authorized callback)", () => {
     expect(location(check("/login", user(false)))).toBe("/dashboard");
   });
 
+  it("lets a sign-in form POST through even when already signed in (second tab)", () => {
+    const post = authConfig.callbacks.authorized({
+      auth: user(false),
+      request: new NextRequest(new URL("/login", "http://localhost:3000"), { method: "POST" }),
+    });
+    expect(post).toBe(true);
+  });
+
   it("rewrites pages the role can't open to the 403 page (Sales Staff)", () => {
     const rewriteTarget = (result: ReturnType<typeof check>) =>
       result instanceof Response

@@ -11,10 +11,9 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { ROLE_LABELS } from "@/lib/permissions";
 import { bottomNavForRole, navForRole, pageTitle, SIDEBAR_COOKIE } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import type { BusinessBrand as Brand } from "@/server/queries/settings";
 
 import { BottomNav } from "./bottom-nav";
-import { BusinessBrand } from "./business-brand";
+import { BusinessBrand, type Brand } from "./business-brand";
 import { GlobalSearch } from "./global-search";
 import { NavList } from "./nav-list";
 import { UserMenu, type ShellUser } from "./user-menu";

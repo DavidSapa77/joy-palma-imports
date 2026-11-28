@@ -3,7 +3,7 @@ import "server-only";
 import type { Role } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
-import { formatDateTime } from "@/lib/dates";
+import type { Formatters } from "@/lib/formatters";
 
 export type UserRow = {
   id: string;
@@ -17,7 +17,7 @@ export type UserRow = {
 };
 
 /** Admin → Users table: active users first, then by name. Never selects password hashes. */
-export async function listUsers(timeZone: string): Promise<UserRow[]> {
+export async function listUsers(format: Formatters): Promise<UserRow[]> {
   const users = await prisma.user.findMany({
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
     select: {
@@ -32,6 +32,6 @@ export async function listUsers(timeZone: string): Promise<UserRow[]> {
   });
   return users.map(({ lastLoginAt, ...u }) => ({
     ...u,
-    lastLogin: lastLoginAt ? formatDateTime(lastLoginAt, timeZone) : null,
+    lastLogin: lastLoginAt ? format.dateTime(lastLoginAt) : null,
   }));
 }

@@ -36,7 +36,10 @@ export const authConfig = {
       const user = auth?.user;
 
       if (pathname === LOGIN_PATH) {
-        if (!user) return true;
+        // Only page loads are bounced. A sign-in form submitted while already signed
+        // in (e.g. a second tab) is a server-action POST: redirecting it would break
+        // the action ("unexpected response"), so let the action sign in again.
+        if (!user || request.method !== "GET") return true;
         const target = user.mustChangePassword ? SET_PASSWORD_PATH : HOME_PATH;
         return Response.redirect(new URL(target, request.nextUrl));
       }

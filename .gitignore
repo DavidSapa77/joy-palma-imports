@@ -30,3 +30,6 @@ next-env.d.ts
 # Playwright
 test-results/
 playwright-report/
+
+# Local uploads (logos) — production needs real file storage (PLAN Phase 11)
+public/uploads/

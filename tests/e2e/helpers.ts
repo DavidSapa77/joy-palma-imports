@@ -3,6 +3,8 @@ import { expect, type Page } from "@playwright/test";
 export const SCREENSHOTS = process.env.E2E_SCREENSHOT_DIR ?? "test-results/screenshots";
 
 export async function signIn(page: Page, email: string, password: string) {
+  // Surface client-side exceptions in the test output (they otherwise only show as a blank error page).
+  page.on("pageerror", (e) => console.log(`[pageerror after sign-in as ${email}] ${e.message}`));
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);

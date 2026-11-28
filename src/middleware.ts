@@ -13,6 +13,6 @@ export const { auth: middleware } = NextAuth(authConfig);
 export const config = {
   // Everything except Auth.js endpoints, Next.js internals and static files.
   matcher: [
-    "/((?!api/auth|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|txt)$).*)",
+    "/((?!api/auth|files/logo|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|txt)$).*)",
   ],
 };

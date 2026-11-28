@@ -1,6 +1,7 @@
 import { BrandMark } from "@/components/brand-mark";
 import { cn } from "@/lib/utils";
-import type { BusinessBrand as Brand } from "@/server/queries/settings";
+
+export type Brand = { name: string; logoUrl: string | null };
 
 /** Logo from Settings (or the "JP" monogram) plus the business name (UI spec §4.2). */
 export function BusinessBrand({

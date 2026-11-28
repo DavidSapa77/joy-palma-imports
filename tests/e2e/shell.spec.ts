@@ -2,7 +2,7 @@ import type { Role } from "@prisma/client";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { e2eUsers, E2E_PASSWORD, ROLE_USER_NAMES } from "./fixtures";
-import { expectNoHorizontalScroll, SCREENSHOTS, signIn } from "./helpers";
+import { expectNoHorizontalScroll, SCREENSHOTS, signIn, signOut } from "./helpers";
 
 /** Full navigation per role (sidebar on desktop, drawer on mobile) — UI spec §3.1. */
 const NAV: Record<Role, string[]> = {
@@ -162,7 +162,9 @@ test("Manager's Admin is the Audit Log only; Viewer can't open New Sale", async 
     expect((await page.goto(path))?.status(), path).toBe(403);
   }
 
-  await page.context().clearCookies();
+  // Switch user through the UI: clearing cookies mid-page races with in-flight
+  // responses that re-issue the session cookie.
+  await signOut(page);
   await signInAs(page, "VIEWER");
   expect((await page.goto("/sales/new"))?.status()).toBe(403);
   expect((await page.goto("/stock/movements"))?.status()).toBe(200);

@@ -4,6 +4,7 @@ import { logAudit } from "@/lib/audit";
 import type { TransactionClient } from "@/lib/counters";
 import { hashPassword } from "@/lib/password";
 import { generateTemporaryPassword } from "@/lib/temporary-password";
+import { ActionError } from "@/server/action-runner";
 
 /**
  * User administration (PRD F1, UI spec §4.14). Callers (server actions) check
@@ -27,15 +28,14 @@ export type UserAdminErrorCode =
   | "SELF_RESET"
   | "LAST_OWNER";
 
-export class UserAdminError extends Error {
+export class UserAdminError extends ActionError {
   override name = "UserAdminError";
   constructor(
-    readonly code: UserAdminErrorCode,
+    override readonly code: UserAdminErrorCode,
     message: string,
-    /** Form field the message belongs to, if any. */
-    readonly field?: "email" | "role",
+    field?: "email" | "role",
   ) {
-    super(message);
+    super(code, message, field);
   }
 }
 
