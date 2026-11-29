@@ -17,7 +17,7 @@ import {
 /** PRD §4.1 price rows, field by field (the server applies the same rules). */
 // prettier-ignore
 const RULES: Record<Role, { create: ProductPriceRules; edit: ProductPriceRules }> = {
-  OWNER:   { create: { sellingPrice: "required", costPrice: "optional" },
+  OWNER:   { create: { sellingPrice: "required", costPrice: "required" },
              edit:   { sellingPrice: "required", costPrice: "required" } },
   MANAGER: { create: { sellingPrice: "required", costPrice: "required" },
              edit:   { sellingPrice: "readOnly", costPrice: "readOnly" } },
@@ -42,9 +42,8 @@ describe("productPriceRules", () => {
     });
   });
 
-  it("only required and optional fields are editable", () => {
+  it("only required fields are editable", () => {
     expect(isEditable("required")).toBe(true);
-    expect(isEditable("optional")).toBe(true);
     expect(isEditable("readOnly")).toBe(false);
     expect(isEditable("hidden")).toBe(false);
   });
@@ -140,9 +139,11 @@ describe("withPriceRules", () => {
     expect(result.error?.issues.map((i) => [i.path[0], i.message])).toEqual([
       ["costPrice", "Enter the cost price"],
     ]);
+    // The Owner too: no product is created with a ₵0 cost by accident.
     const owner = withPriceRules(productPriceRules("OWNER", "create"));
-    expect(owner.safeParse({ ...blank, sellingPrice: "450" }).success).toBe(true);
-    expect(owner.safeParse(blank).success).toBe(false);
+    expect(owner.safeParse({ ...blank, sellingPrice: "450" }).success).toBe(false);
+    expect(owner.safeParse({ ...blank, sellingPrice: "450", costPrice: "300" }).success).toBe(true);
+    expect(owner.safeParse({ ...blank, sellingPrice: "450", costPrice: "0" }).success).toBe(true);
   });
 });
 

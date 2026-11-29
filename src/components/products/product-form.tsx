@@ -182,11 +182,7 @@ export function ProductForm({
     const editable = isEditable(rule);
     const hint =
       PRICE_HINT[rule] ??
-      (name === "costPrice" && rule === "optional"
-        ? "What one unit costs you. Leave blank if not known yet."
-        : name === "costPrice"
-          ? "What one unit costs you."
-          : "Price per unit, e.g. 1250 or 1,250.50");
+      (name === "costPrice" ? "What one unit costs you." : "Price per unit, e.g. 1250 or 1,250.50");
     return field(
       name,
       rule === "required" ? `${label} *` : label,

@@ -53,12 +53,13 @@ test("Owner creates a product, is offered a stock-in, then changes its price", a
   await page.getByRole("button", { name: "Add product" }).click();
   await expect(page.getByText("Enter the product name")).toBeVisible();
   await expect(page.getByText("Enter the selling price")).toBeVisible();
+  await expect(page.getByText("Enter the cost price")).toBeVisible(); // required for the Owner too
 
   await page.getByLabel("Name *").fill(name);
   await chooseOption(page, "Category", e2eProducts.kitchenCategory);
   await chooseOption(page, "Unit *", "Carton");
   await page.getByLabel("Selling price *").fill("1,250.50");
-  await page.getByLabel("Cost price").fill("800");
+  await page.getByLabel("Cost price *").fill("800");
   await page.getByLabel("Description").fill("Six per carton");
   if (isMobile(project)) {
     for (const control of [

@@ -17,7 +17,7 @@ import { lockProducts } from "@/server/services/stock";
  * (lib/product-rules.ts):
  *
  * - create: product.edit; selling price needs product.price.setInitial, cost
- *   price product.cost.setInitial (required for the Manager).
+ *   price product.cost.setInitial; both are required.
  * - edit: product.edit; changing the selling price needs
  *   product.price.change and the cost price product.cost.change (Owner).
  *   Price edits go through changePrices, so PriceHistory is written.
@@ -160,8 +160,9 @@ export async function createProductAs(
   assertCan(actor.role, "product.edit");
   const rules = productPriceRules(actor.role, "create");
   const sellingPrice = createPrice("sellingPrice", rules.sellingPrice, data.sellingPrice);
-  const costPrice = createPrice("costPrice", rules.costPrice, data.costPrice) ?? 0;
+  const costPrice = createPrice("costPrice", rules.costPrice, data.costPrice);
   if (sellingPrice === null) throw new ForbiddenError("product.price.setInitial");
+  if (costPrice === null) throw new ForbiddenError("product.cost.setInitial");
 
   return mapSkuViolation(() =>
     db.$transaction(async (tx) => {

@@ -72,7 +72,8 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
  * 1. Cost price (owner decision, replaces the original strict reading of
  *    "Set or view cost price: Owner ✅ · Manager ✅ (view) · Viewer ✅ (view)"):
  *    - Owner and Manager set the cost price when creating a product
- *      (product.cost.setInitial; the cost is required when a Manager creates one).
+ *      (product.cost.setInitial). The cost is required on create for both
+ *      (owner decision 2026-11-29: no product gets a ₵0 cost by accident).
  *    - Owner and Manager may let a stock-in update the product's cost price to
  *      the shipment's unit cost (stock.in.updateCost), recorded in
  *      PriceHistory and the audit log.

@@ -134,19 +134,27 @@ beforeEach(() => {
 });
 
 describe("create: price rules per role", () => {
-  it("Owner: selling price required, cost optional (stored as 0), zero stock, audited", async () => {
-    await expect(createProductAs(prisma, actor("OWNER"), form())).rejects.toMatchObject({
-      code: "PRICE_REQUIRED",
-      field: "sellingPrice",
-    });
+  it("Owner: selling price and cost price required, zero stock, audited", async () => {
+    await expect(
+      createProductAs(prisma, actor("OWNER"), form({ costPrice: "800" })),
+    ).rejects.toMatchObject({ code: "PRICE_REQUIRED", field: "sellingPrice" });
+    // No ₵0 cost by accident: a blank cost is refused for the Owner too.
+    await expect(
+      createProductAs(prisma, actor("OWNER"), form({ sellingPrice: "1,250.50" })),
+    ).rejects.toMatchObject({ code: "PRICE_REQUIRED", field: "costPrice" });
     const product = await createProductAs(
       prisma,
       actor("OWNER"),
-      form({ sellingPrice: "1,250.50", categoryId: activeCategory, lowStockThreshold: "3" }),
+      form({
+        sellingPrice: "1,250.50",
+        costPrice: "800",
+        categoryId: activeCategory,
+        lowStockThreshold: "3",
+      }),
     );
     expect(product).toMatchObject({
       sellingPrice: 125050,
-      costPrice: 0,
+      costPrice: 80000,
       categoryId: activeCategory,
       lowStockThreshold: 3,
       isArchived: false,
