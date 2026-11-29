@@ -1,7 +1,16 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Archive, ArchiveRestore, Ellipsis, LoaderCircle, Pencil, Tag } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Ellipsis,
+  LoaderCircle,
+  PackagePlus,
+  Pencil,
+  SlidersHorizontal,
+  Tag,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
@@ -68,17 +77,23 @@ type Dialogs = "price" | "archive" | null;
 export function ProductActionsMenu({
   product,
   className,
+  stockActions = false,
 }: {
   product: ProductActionTarget;
   className?: string;
+  /** Also offer Receive stock and Adjust stock (on the product page). */
+  stockActions?: boolean;
 }) {
   const router = useRouter();
   const canEdit = useCan("product.edit");
   const canChangePrice = useCan("product.price.change") && product.costPrice !== undefined;
   const canArchive = useCan("product.archive");
+  const canReceive = useCan("stock.in") && stockActions;
+  const canAdjust = useCan("stock.adjust") && stockActions;
   const [open, setOpen] = useState<Dialogs>(null);
 
-  if (!canEdit && !canChangePrice && !canArchive) return null;
+  if (!canEdit && !canChangePrice && !canArchive && !canReceive && !canAdjust) return null;
+  const productQuery = `?productId=${encodeURIComponent(product.id)}`;
 
   return (
     <>
@@ -108,6 +123,24 @@ export function ProductActionsMenu({
             <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={() => setOpen("price")}>
               <Tag aria-hidden="true" />
               Change price
+            </DropdownMenuItem>
+          )}
+          {canReceive && (
+            <DropdownMenuItem
+              className="min-h-11 sm:min-h-9"
+              onSelect={() => router.push(`/stock/in/new${productQuery}`)}
+            >
+              <PackagePlus aria-hidden="true" />
+              Receive stock
+            </DropdownMenuItem>
+          )}
+          {canAdjust && (
+            <DropdownMenuItem
+              className="min-h-11 sm:min-h-9"
+              onSelect={() => router.push(`/stock/adjustments/new${productQuery}`)}
+            >
+              <SlidersHorizontal aria-hidden="true" />
+              Adjust stock
             </DropdownMenuItem>
           )}
           {canArchive && (

@@ -31,6 +31,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { prefix: "/products/*/edit", anyOf: ["product.edit"] },
   { prefix: "/products", anyOf: ["product.view"] },
   { prefix: "/stock/in/new", anyOf: ["stock.in"] },
+  { prefix: "/stock/adjustments/new", anyOf: ["stock.adjust"] },
   { prefix: "/stock", anyOf: ["stock.view"] },
   { prefix: "/requests", anyOf: ["request.create", "request.view"] },
   { prefix: "/reports/staff-activity", anyOf: ["report.staff"] },

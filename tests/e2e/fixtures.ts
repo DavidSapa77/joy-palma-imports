@@ -33,8 +33,25 @@ export const e2eProducts = {
   kettle: { name: "E2E Kettle", price: 15000, cost: 9000 },
   /** Archived. */
   radio: { name: "E2E Old radio", price: 9000, cost: 4000 },
+  /**
+   * Sales history for the product page (Task 4.3), no category. 40 received
+   * 200 days ago; completed sales of 6 (150 days ago), 4 (60), 2 (10, by the
+   * Owner) and 1 (2 days ago); a sale of 5 a day ago that was voided; 1
+   * damaged 1.5 days ago → 26 in stock, 3 sold in 30 days, 260 days left.
+   * Price changed 3 days ago from 250/160 to 275/170; one open request for 2.
+   */
+  toaster: {
+    name: "E2E Toaster",
+    price: 25000,
+    cost: 16000,
+    newPrice: 27500,
+    newCost: 17000,
+    received: 40,
+    inStock: 26,
+    priceNote: "Supplier raised prices",
+  },
 };
 /** "E2E Spare part 01…" products (sorted after the named ones), so the list (25 per page) has a second page. */
 export const E2E_BULK_PRODUCT_COUNT = 26;
-/** Products that aren't archived: rice cooker, blender, kettle + bulk items. */
-export const E2E_ACTIVE_PRODUCT_COUNT = 3 + E2E_BULK_PRODUCT_COUNT;
+/** Products that aren't archived: rice cooker, blender, kettle, toaster + bulk items. */
+export const E2E_ACTIVE_PRODUCT_COUNT = 4 + E2E_BULK_PRODUCT_COUNT;

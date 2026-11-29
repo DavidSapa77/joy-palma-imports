@@ -3,8 +3,9 @@ import { execSync } from "node:child_process";
 import { PrismaClient } from "@prisma/client";
 
 import { hashPassword } from "@/lib/password";
-import { createProduct } from "@/server/services/products";
-import { recordSale } from "@/server/services/sales";
+import { changePrices, createProduct } from "@/server/services/products";
+import { recordSale, voidSale } from "@/server/services/sales";
+import { adjustStock } from "@/server/services/stock";
 import { receiveStock } from "@/server/services/stock-in";
 
 import { getTestDatabaseUrl } from "../integration/test-env";
@@ -65,10 +66,10 @@ export default async function globalSetup(): Promise<void> {
       };
       await prisma.user.upsert({ where: { email }, create: data, update: data });
     }
-    await seedProducts(
-      prisma,
-      (await prisma.user.findUniqueOrThrow({ where: { email: e2eUsers.role("OWNER") } })).id,
-    );
+    const userId = async (role: "OWNER" | "SALES") =>
+      (await prisma.user.findUniqueOrThrow({ where: { email: e2eUsers.role(role) } })).id;
+    await seedProducts(prisma, await userId("OWNER"));
+    await seedToaster(prisma, await userId("OWNER"), await userId("SALES"));
   } finally {
     await prisma.$disconnect();
   }
@@ -120,6 +121,66 @@ async function seedProducts(prisma: PrismaClient, ownerId: string): Promise<void
         soldById: ownerId,
       });
       await tx.product.update({ where: { id: old.id }, data: { isArchived: true } });
+    },
+    { timeout: 60_000 },
+  );
+}
+
+/**
+ * The toaster's history for tests/e2e/product-detail.spec.ts, recorded in
+ * date order through the real services (see e2eProducts.toaster).
+ */
+async function seedToaster(prisma: PrismaClient, ownerId: string, salesId: string) {
+  const { toaster } = e2eProducts;
+  const DAY = 24 * 60 * 60 * 1000;
+  const daysAgo = (n: number) => new Date(Date.now() - n * DAY);
+  await prisma.$transaction(
+    async (tx) => {
+      const { id: productId } = await createProduct(tx, {
+        name: toaster.name,
+        sellingPrice: toaster.price,
+        costPrice: toaster.cost,
+        createdById: ownerId,
+      });
+      await receiveStock(tx, {
+        items: [{ productId, quantity: toaster.received, unitCost: toaster.cost }],
+        updateCostPrice: false,
+        receivedById: ownerId,
+        receivedAt: daysAgo(200),
+      });
+      const sell = (quantity: number, days: number, soldById = salesId) =>
+        recordSale(tx, { items: [{ productId, quantity }], soldById, soldAt: daysAgo(days) });
+      await sell(6, 150);
+      await sell(4, 60);
+      await sell(2, 10, ownerId);
+      await changePrices(tx, {
+        productId,
+        newSellingPrice: toaster.newPrice,
+        newCostPrice: toaster.newCost,
+        changedById: ownerId,
+        note: toaster.priceNote,
+        changedAt: daysAgo(3),
+      });
+      await sell(1, 2);
+      await adjustStock(tx, {
+        productId,
+        quantityChange: -1,
+        reason: "DAMAGED",
+        adjustedById: ownerId,
+        adjustedAt: daysAgo(1.5),
+      });
+      const mistake = await sell(5, 1);
+      await voidSale(tx, { saleId: mistake.id, reason: "Rang up twice", voidedById: ownerId });
+      await tx.customerRequest.create({
+        data: {
+          productId,
+          itemName: toaster.name,
+          quantityWanted: 2,
+          note: "Wants the red one",
+          loggedById: salesId,
+          requestedAt: daysAgo(4),
+        },
+      });
     },
     { timeout: 60_000 },
   );

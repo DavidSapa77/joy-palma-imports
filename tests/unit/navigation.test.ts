@@ -32,6 +32,7 @@ const PAGE_ACCESS: Record<string, [boolean, boolean, boolean, boolean]> = {
   "/stock/in":                        [Y,     Y,      N,     Y],
   "/stock/in/new":                    [Y,     Y,      N,     N],
   "/stock/adjustments":               [Y,     Y,      N,     Y],
+  "/stock/adjustments/new":           [Y,     Y,      N,     N],
   "/stock/movements":                 [Y,     Y,      N,     Y],
   "/requests":                        [Y,     Y,      Y,     Y],
   "/reports":                         [Y,     Y,      N,     Y],

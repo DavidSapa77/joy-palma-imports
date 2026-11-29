@@ -91,8 +91,8 @@ test("Owner creates a product, is offered a stock-in, then changes its price", a
   await entry.getByText("Out of stock").click();
   await expect(page).toHaveURL(/\/products\/[^/?]+$/);
   await expect(page.getByTestId("product-title")).toHaveText(name);
-  await expect(page.getByTestId("product-detail-price")).toHaveText("₵1,250.50");
-  await expect(page.getByTestId("product-detail-cost")).toHaveText("₵800.00");
+  await expect(page.getByTestId("stat-price-value")).toHaveText("₵1,250.50");
+  await expect(page.getByTestId("stat-cost-value")).toHaveText("₵800.00");
 
   // Change price: current values, a no-change save is refused, margin preview, then save.
   await productMenu(page, name, "Change price");
@@ -110,8 +110,8 @@ test("Owner creates a product, is offered a stock-in, then changes its price", a
   await dialog.getByRole("button", { name: "Save new price" }).click();
   await expect(page.getByText(`New price saved for ${name}`)).toBeVisible();
   await expect(dialog).toBeHidden();
-  await expect(page.getByTestId("product-detail-price")).toHaveText("₵1,400.00");
-  await expect(page.getByTestId("product-detail-cost")).toHaveText("₵840.00");
+  await expect(page.getByTestId("stat-price-value")).toHaveText("₵1,400.00");
+  await expect(page.getByTestId("stat-cost-value")).toHaveText("₵840.00");
 
   await archiveFromProductPage(page, name);
 });
@@ -161,8 +161,8 @@ test("Manager creates a product (cost required), then can't change its price on 
   await page.getByRole("button", { name: "Save changes" }).click();
 
   await expect(page.getByTestId("product-title")).toHaveText(`${name} (renamed)`);
-  await expect(page.getByTestId("product-detail-price")).toHaveText("₵99.00");
-  await expect(page.getByTestId("product-detail-cost")).toHaveText("₵60.00");
+  await expect(page.getByTestId("stat-price-value")).toHaveText("₵99.00");
+  await expect(page.getByTestId("stat-cost-value")).toHaveText("₵60.00");
 
   await archiveFromProductPage(page, `${name} (renamed)`);
 });

@@ -1,116 +1,161 @@
-import { Package, Pencil } from "lucide-react";
+import { Package, PackagePlus, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+import { MonthlyUnitsChart } from "@/components/products/monthly-units-chart";
 import { ProductActionsMenu } from "@/components/products/product-actions";
-import { StockBadge } from "@/components/products/product-list";
+import {
+  MovementsList,
+  PriceHistoryList,
+  ProductStatCards,
+  RecentSalesList,
+  RequestsList,
+} from "@/components/products/product-detail-sections";
+import { ProductTabs, type ProductTab } from "@/components/products/product-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { can } from "@/lib/permissions";
-import { formatMarginPercent, marginPercent } from "@/lib/product-rules";
 import { guardRoute } from "@/lib/route-guard.server";
 import { UNIT_LABELS } from "@/lib/units";
-import { getProduct } from "@/server/queries/products";
+import { getProductPage } from "@/server/queries/product-detail";
 import { getFormatters, getSettings } from "@/server/queries/settings";
 
 export const metadata: Metadata = { title: "Product · Joy Palma Imports" };
 
+type SearchParams = Promise<{ tab?: string | string[]; mpage?: string | string[] }>;
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
 /**
- * Product page (UI spec §4.8). For now: header, key figures and actions; the
- * stat cards and tabs (sales, movements, price history, requests) come in Task 4.3.
+ * Product page (UI spec §4.8): header with role-based actions, stat cards,
+ * and tabs for sales, stock movements, price history and requests. What a
+ * role may not see (cost, profit, other people's sales, stock history) is
+ * filtered out by getProductPage on the server.
  */
-export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ProductPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: SearchParams;
+}) {
   const { id } = await params;
+  const query = await searchParams;
   const { user } = await guardRoute(`/products/${id}`);
-  const settings = await getSettings();
-  const product = await getProduct(id, {
+  const [settings, format] = await Promise.all([getSettings(), getFormatters()]);
+  const movementsPage = Number.parseInt(first(query.mpage) ?? "1", 10);
+  const data = await getProductPage(id, {
     role: user.role,
     defaultLowStockThreshold: settings.defaultLowStockThreshold,
+    timeZone: settings.timeZone,
+    movementsPage: Number.isSafeInteger(movementsPage) && movementsPage > 0 ? movementsPage : 1,
   });
-  if (!product) notFound();
-  const format = await getFormatters();
+  if (!data) notFound();
+  const { product, access } = data;
+  const unitLabel = UNIT_LABELS[product.unit].toLowerCase();
+
+  const tabs: ProductTab[] = [
+    {
+      value: "sales",
+      label: "Sales",
+      content: (
+        <div className="flex flex-col gap-4">
+          <Card>
+            <CardContent className="flex flex-col gap-2">
+              <h3 className="text-sm font-semibold">Units sold per month · last 12 months</h3>
+              <MonthlyUnitsChart data={data.monthly} unitLabel={unitLabel} />
+            </CardContent>
+          </Card>
+          <RecentSalesList rows={data.sales} access={access} format={format} />
+        </div>
+      ),
+    },
+    ...(data.movements
+      ? [
+          {
+            value: "movements",
+            label: "Stock movements",
+            content: (
+              <MovementsList
+                data={data.movements}
+                format={format}
+                pageHref={(p) => `/products/${product.id}?tab=movements&mpage=${p}`}
+              />
+            ),
+          },
+        ]
+      : []),
+    {
+      value: "prices",
+      label: "Price history",
+      content: <PriceHistoryList rows={data.priceHistory} showCost={access.cost} format={format} />,
+    },
+    ...(data.requests
+      ? [
+          {
+            value: "requests",
+            label: "Requests",
+            content: <RequestsList rows={data.requests} format={format} />,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="flex flex-col gap-4">
       <Card>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex items-start gap-3">
-            <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-secondary text-muted-foreground">
-              {product.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={product.imageUrl} alt="" className="size-full object-cover" />
-              ) : (
-                <Package className="size-6" aria-hidden="true" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-semibold break-words" data-testid="product-title">
-                  {product.name}
-                </h2>
-                {product.isArchived && <Badge variant="secondary">Archived</Badge>}
-              </div>
-              <p className="text-sm text-muted-foreground tabular-nums">
-                {product.sku} · {product.categoryName ?? "No category"} ·{" "}
-                {UNIT_LABELS[product.unit]}
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              {can(user.role, "product.edit") && (
-                <Button asChild variant="outline" className="hidden sm:inline-flex">
-                  <Link href={`/products/${product.id}/edit`}>
-                    <Pencil aria-hidden="true" />
-                    Edit
-                  </Link>
-                </Button>
-              )}
-              <ProductActionsMenu product={product} />
-            </div>
-          </div>
-
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Figure label="In stock">
-              <StockBadge row={product} />
-            </Figure>
-            <Figure label="Price">
-              <span data-testid="product-detail-price">{format.money(product.sellingPrice)}</span>
-            </Figure>
-            {product.costPrice !== undefined && (
-              <>
-                <Figure label="Cost">
-                  <span data-testid="product-detail-cost">{format.money(product.costPrice)}</span>
-                </Figure>
-                <Figure label="Margin">
-                  {formatMarginPercent(marginPercent(product.sellingPrice, product.costPrice))}
-                </Figure>
-              </>
+        <CardContent className="flex items-start gap-3">
+          <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-secondary text-muted-foreground sm:size-16">
+            {product.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={product.imageUrl} alt="" className="size-full object-cover" />
+            ) : (
+              <Package className="size-6" aria-hidden="true" />
             )}
-          </dl>
-          {product.description && (
-            <p className="text-sm whitespace-pre-line text-muted-foreground">
-              {product.description}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-semibold break-words" data-testid="product-title">
+                {product.name}
+              </h2>
+              {product.isArchived && <Badge variant="secondary">Archived</Badge>}
+            </div>
+            <p className="text-sm text-muted-foreground" data-testid="product-meta">
+              <span className="tabular-nums">{product.sku}</span> ·{" "}
+              {product.categoryName ?? "No category"} · {UNIT_LABELS[product.unit]}
             </p>
-          )}
+            {product.description && (
+              <p className="mt-2 text-sm whitespace-pre-line text-muted-foreground">
+                {product.description}
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {can(user.role, "product.edit") && (
+              <Button asChild variant="outline" className="hidden md:inline-flex">
+                <Link href={`/products/${product.id}/edit`}>
+                  <Pencil aria-hidden="true" />
+                  Edit
+                </Link>
+              </Button>
+            )}
+            {can(user.role, "stock.in") && (
+              <Button asChild className="hidden md:inline-flex">
+                <Link href={`/stock/in/new?productId=${encodeURIComponent(product.id)}`}>
+                  <PackagePlus aria-hidden="true" />
+                  Receive stock
+                </Link>
+              </Button>
+            )}
+            <ProductActionsMenu product={product} stockActions />
+          </div>
         </CardContent>
       </Card>
 
-      <PagePlaceholder
-        heading="Sales, stock movements and price history"
-        description="Units sold per month, the stock ledger, price changes and customer requests for this product."
-        plannedFor="Task 4.3"
-      />
-    </div>
-  );
-}
+      <ProductStatCards product={product} stats={data.stats} format={format} />
 
-function Figure({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-lg border p-3">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-1 font-semibold tabular-nums">{children}</dd>
+      <ProductTabs tabs={tabs} initial={first(query.tab) ?? "sales"} />
     </div>
   );
 }

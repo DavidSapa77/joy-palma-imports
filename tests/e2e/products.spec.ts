@@ -208,6 +208,6 @@ test("Sales Staff: no cost (not even in the page data), no export, no Add produc
   expect(href).toMatch(/^\/products\/[^/]+$/);
   expect((await page.goto(href!))?.status()).toBe(200);
   await expect(page.getByTestId("product-title")).toHaveText(riceCooker.name);
-  await expect(page.getByTestId("product-detail-cost")).toHaveCount(0);
+  await expect(page.getByTestId("stat-cost-value")).toHaveCount(0);
   expect((await page.goto(`${href}/edit`))?.status()).toBe(403);
 });
