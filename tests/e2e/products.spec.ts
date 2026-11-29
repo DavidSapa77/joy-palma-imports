@@ -112,8 +112,9 @@ test("Owner: stock badges, cost, filters, paging, CSV export and Add product", a
   await expect(visibleEntries(page, project)).toHaveCount(1);
   await expect(productEntry(page, project, kettle.name)).toBeVisible();
   await chooseOption(page, "Stock", "Archived");
-  await expect(visibleEntries(page, project)).toHaveCount(1);
+  // Other specs archive the products they create, so only check the seeded one is there.
   await expect(productEntry(page, project, radio.name)).toContainText("Archived");
+  await expect(productEntry(page, project, riceCooker.name)).toHaveCount(0);
   await chooseOption(page, "Stock", "In stock");
   await chooseOption(page, "Category", e2eProducts.kitchenCategory);
   await expect(visibleEntries(page, project)).toHaveCount(1); // blender is low, not "in stock"
@@ -146,10 +147,17 @@ test("Owner: stock badges, cost, filters, paging, CSV export and Add product", a
     /,E2E Rice cooker,E2E Kitchen,Piece,450\.00,300\.00,17,5,In stock,3,No$/,
   );
 
-  // "+ Add product" leads to the (Task 4.2) form placeholder.
+  // The ⋯ menu offers the Owner every action.
+  await rice.getByRole("button", { name: `Actions for ${riceCooker.name}` }).click();
+  for (const item of ["Edit", "Change price", "Archive"]) {
+    await expect(page.getByRole("menuitem", { name: item })).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+
+  // "+ Add product" leads to the form.
   await page.getByRole("link", { name: "Add product" }).click();
   await expect(page).toHaveURL("/products/new");
-  await expect(page.getByTestId("page-placeholder")).toContainText("Add product");
+  await expect(page.getByRole("heading", { name: "Add product" })).toBeVisible();
 });
 
 test("Sales Staff: no cost (not even in the page data), no export, no Add product", async ({
@@ -174,6 +182,7 @@ test("Sales Staff: no cost (not even in the page data), no export, no Add produc
   await expect(page.getByText(/Cost/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Export CSV" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Add product" })).toHaveCount(0);
+  await expect(page.getByTestId("product-actions")).toHaveCount(0); // no ⋯ menu at all
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SCREENSHOTS}/products-sales-${project}.png`, fullPage: true });
 
@@ -189,4 +198,16 @@ test("Sales Staff: no cost (not even in the page data), no export, no Add produc
   // Direct URLs are refused on the server.
   expect((await page.request.get("/products/export")).status()).toBe(403);
   expect((await page.goto("/products/new"))?.status()).toBe(403);
+
+  // The product page opens; its edit form doesn't.
+  await page.goto("/products");
+  const href = await productEntry(page, project, riceCooker.name)
+    .getByRole("link")
+    .first()
+    .getAttribute("href");
+  expect(href).toMatch(/^\/products\/[^/]+$/);
+  expect((await page.goto(href!))?.status()).toBe(200);
+  await expect(page.getByTestId("product-title")).toHaveText(riceCooker.name);
+  await expect(page.getByTestId("product-detail-cost")).toHaveCount(0);
+  expect((await page.goto(`${href}/edit`))?.status()).toBe(403);
 });

@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Prisma, Role, UnitOfMeasure } from "@prisma/client";
 
+import { formatSku } from "@/lib/counters";
 import { prisma } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { effectiveLowStockThreshold, stockStatus, type StockStatus } from "@/lib/stock-status";
@@ -229,4 +230,80 @@ export async function listAllProducts(
 /** Does the business have any products at all (archived included)? For the empty state. */
 export async function hasAnyProducts(): Promise<boolean> {
   return (await prisma.product.findFirst({ select: { id: true } })) !== null;
+}
+
+export type ProductDetail = {
+  id: string;
+  sku: string;
+  name: string;
+  description: string | null;
+  categoryId: string | null;
+  categoryName: string | null;
+  categoryIsActive: boolean;
+  unit: UnitOfMeasure;
+  /** Pesewas. */
+  sellingPrice: number;
+  /** Pesewas. Present only for roles with product.cost.view. */
+  costPrice?: number;
+  quantityInStock: number;
+  /** The product's own threshold (null → the business default applies). */
+  ownLowStockThreshold: number | null;
+  lowStockThreshold: number;
+  stockStatus: StockStatus;
+  imageUrl: string | null;
+  isArchived: boolean;
+};
+
+/** One product, for its page and the edit form; null if it doesn't exist. Cost only with product.cost.view. */
+export async function getProduct(
+  productId: string,
+  context: Omit<ProductListContext, "now">,
+): Promise<ProductDetail | null> {
+  const showCost = can(context.role, "product.cost.view");
+  const p = await prisma.product.findUnique({
+    where: { id: productId },
+    select: {
+      ...selectFor(showCost),
+      description: true,
+      categoryId: true,
+      category: { select: { name: true, isActive: true } },
+    },
+  });
+  if (!p) return null;
+  const detail: ProductDetail = {
+    id: p.id,
+    sku: p.sku,
+    name: p.name,
+    description: p.description,
+    categoryId: p.categoryId,
+    categoryName: p.category?.name ?? null,
+    categoryIsActive: p.category?.isActive ?? true,
+    unit: p.unit,
+    sellingPrice: p.sellingPrice,
+    quantityInStock: p.quantityInStock,
+    ownLowStockThreshold: p.lowStockThreshold,
+    lowStockThreshold: effectiveLowStockThreshold(
+      p.lowStockThreshold,
+      context.defaultLowStockThreshold,
+    ),
+    stockStatus: stockStatus(
+      p.quantityInStock,
+      p.lowStockThreshold,
+      context.defaultLowStockThreshold,
+    ),
+    imageUrl: p.imageUrl,
+    isArchived: p.isArchived,
+  };
+  if (showCost && typeof p.costPrice === "number") detail.costPrice = p.costPrice;
+  return detail;
+}
+
+/**
+ * The SKU the next new product will probably get, to pre-fill the form. It is
+ * only a suggestion: nothing is reserved, and the server allocates the real
+ * number when the product is saved with the suggestion untouched.
+ */
+export async function suggestNextSku(): Promise<string> {
+  const counter = await prisma.counter.findUnique({ where: { key: "sku" } });
+  return formatSku((counter?.value ?? 0) + 1);
 }

@@ -9,7 +9,7 @@ import { can, type Permission } from "@/lib/permissions";
  * the navigation, so menus and route protection can never disagree.
  *
  * A rule matches its prefix and everything below it; the longest matching
- * prefix wins. A user needs ANY ONE of the rule's permissions. Paths without a
+ * prefix wins. A `*` segment matches any one path segment (e.g. a product id). A user needs ANY ONE of the rule's permissions. Paths without a
  * rule (e.g. /dashboard) are open to every signed-in user.
  */
 export type RouteRule = { prefix: string; anyOf: readonly Permission[] };
@@ -28,7 +28,9 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { prefix: "/sales/new", anyOf: ["sale.create"] },
   { prefix: "/sales", anyOf: ["sale.viewAll", "sale.viewOwnToday"] },
   { prefix: "/products/new", anyOf: ["product.edit"] },
+  { prefix: "/products/*/edit", anyOf: ["product.edit"] },
   { prefix: "/products", anyOf: ["product.view"] },
+  { prefix: "/stock/in/new", anyOf: ["stock.in"] },
   { prefix: "/stock", anyOf: ["stock.view"] },
   { prefix: "/requests", anyOf: ["request.create", "request.view"] },
   { prefix: "/reports/staff-activity", anyOf: ["report.staff"] },
@@ -40,9 +42,18 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { prefix: "/admin", anyOf: ADMIN_PERMISSIONS },
 ];
 
-/** Does `pathname` equal `prefix` or sit below it (segment-aware: /sales ≠ /salesforce)? */
+/**
+ * Does `pathname` equal `prefix` or sit below it? Segment-aware (/sales ≠ /salesforce);
+ * a `*` segment in the prefix matches any one non-empty segment.
+ */
 export function matchesPrefix(pathname: string, prefix: string): boolean {
-  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+  if (!prefix.includes("*")) return pathname === prefix || pathname.startsWith(`${prefix}/`);
+  const want = prefix.split("/");
+  const have = pathname.split("/");
+  if (have.length < want.length) return false;
+  return want.every((segment, i) =>
+    segment === "*" ? (have[i] ?? "") !== "" : segment === have[i],
+  );
 }
 
 /** The most specific rule for a path, if any. */

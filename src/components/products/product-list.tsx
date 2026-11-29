@@ -25,7 +25,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
-import { Can } from "@/components/auth/can";
+import { Can, useCan } from "@/components/auth/can";
+import { ProductActionsMenu } from "@/components/products/product-actions";
 import { useFormatters } from "@/components/settings/settings-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -76,7 +77,9 @@ const SORTABLE: Partial<Record<string, ProductSortKey>> = {
   stock: "stock",
 };
 
-const ALIGN_RIGHT = new Set(["price", "cost", "sold"]);
+const ALIGN_RIGHT = new Set(["price", "cost", "sold", "actions"]);
+
+const productHref = (id: string) => `/products/${encodeURIComponent(id)}`;
 
 const STOCK_BADGE_VARIANT: Record<StockStatus, "success" | "warning" | "danger"> = {
   IN_STOCK: "success",
@@ -115,7 +118,7 @@ function ProductThumb({ row }: { row: ProductListRow }) {
   );
 }
 
-function useColumns(showCost: boolean, money: (pesewas: number) => string) {
+function useColumns(showCost: boolean, showActions: boolean, money: (pesewas: number) => string) {
   return useMemo(
     () =>
       column.columns([
@@ -131,7 +134,12 @@ function useColumns(showCost: boolean, money: (pesewas: number) => string) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <p className="font-medium text-foreground" data-testid="product-name">
-                  {row.original.name}
+                  <Link
+                    href={productHref(row.original.id)}
+                    className="rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    {row.original.name}
+                  </Link>
                 </p>
                 {row.original.isArchived && <Badge variant="secondary">Archived</Badge>}
               </div>
@@ -177,8 +185,17 @@ function useColumns(showCost: boolean, money: (pesewas: number) => string) {
           header: "Sold (30 days)",
           cell: ({ getValue }) => getValue().toLocaleString("en-GB"),
         }),
+        ...(showActions
+          ? [
+              column.display({
+                id: "actions",
+                header: () => <span className="sr-only">Actions</span>,
+                cell: ({ row }) => <ProductActionsMenu product={row.original} />,
+              }),
+            ]
+          : []),
       ]),
-    [showCost, money],
+    [showCost, showActions, money],
   );
 }
 
@@ -198,7 +215,14 @@ export function ProductList({
   const pathname = usePathname();
   const format = useFormatters();
   const [pending, startTransition] = useTransition();
-  const columns = useColumns(result.showCost, format.money);
+  const canEdit = useCan("product.edit");
+  const canChangePrice = useCan("product.price.change");
+  const canArchive = useCan("product.archive");
+  const columns = useColumns(
+    result.showCost,
+    canEdit || canChangePrice || canArchive,
+    format.money,
+  );
 
   // `target` is what the list was last asked to show. It runs ahead of `params` while a
   // navigation is in flight, so quick successive changes (type, then pick a filter) build
@@ -424,7 +448,20 @@ export function ProductList({
                 </TableHeader>
                 <TableBody>
                   {table.getRowModel().rows.map((row) => (
-                    <TableRow key={row.id} data-testid="product-row" data-sku={row.original.sku}>
+                    <TableRow
+                      key={row.id}
+                      data-testid="product-row"
+                      data-sku={row.original.sku}
+                      className="cursor-pointer"
+                      onClick={(event) => {
+                        // Whole row opens the product; links, buttons and menus (and clicks
+                        // inside dialogs, which bubble through React portals) do their own thing.
+                        const target = event.target as Element;
+                        if (!event.currentTarget.contains(target)) return;
+                        if (target.closest("a, button, [role='menuitem']")) return;
+                        router.push(productHref(row.original.id));
+                      }}
+                    >
                       {row.getAllCells().map((cell) => (
                         <TableCell
                           key={cell.id}
@@ -447,34 +484,40 @@ export function ProductList({
             <ul className="flex flex-col gap-3 sm:hidden">
               {result.rows.map((row) => (
                 <li key={row.id} data-testid="product-card" data-sku={row.sku}>
-                  <Card className="flex-row items-center gap-3 px-4 py-3">
-                    <ProductThumb row={row} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium" data-testid="product-name">
-                        {row.name}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {row.sku}
-                        {row.categoryName && ` · ${row.categoryName}`}
-                      </p>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        <StockBadge row={row} />
-                        {row.isArchived && <Badge variant="secondary">Archived</Badge>}
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className="font-semibold tabular-nums" data-testid="product-price">
-                        {format.money(row.sellingPrice)}
-                      </p>
-                      {row.costPrice !== undefined && (
-                        <p className="text-xs text-muted-foreground tabular-nums">
-                          Cost {format.money(row.costPrice)}
+                  <Card className="flex-row items-center gap-1 py-0 pr-1">
+                    <Link
+                      href={productHref(row.id)}
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-l-xl py-3 pl-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      <ProductThumb row={row} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium" data-testid="product-name">
+                          {row.name}
                         </p>
-                      )}
-                      <p className="text-xs text-muted-foreground tabular-nums">
-                        {row.soldLast30Days} sold · 30d
-                      </p>
-                    </div>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {row.sku}
+                          {row.categoryName && ` · ${row.categoryName}`}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <StockBadge row={row} />
+                          {row.isArchived && <Badge variant="secondary">Archived</Badge>}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="font-semibold tabular-nums" data-testid="product-price">
+                          {format.money(row.sellingPrice)}
+                        </p>
+                        {row.costPrice !== undefined && (
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            Cost {format.money(row.costPrice)}
+                          </p>
+                        )}
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          {row.soldLast30Days} sold · 30d
+                        </p>
+                      </div>
+                    </Link>
+                    <ProductActionsMenu product={row} className="shrink-0" />
                   </Card>
                 </li>
               ))}

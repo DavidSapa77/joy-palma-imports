@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { Role } from "@prisma/client";
 import { headers } from "next/headers";
 import type { z } from "zod";
 
@@ -32,7 +33,8 @@ export type FieldErrors = Partial<Record<string, string>>;
 export type ActionFailure = { ok: false; error: string; fieldErrors?: FieldErrors };
 export type ActionResult<T extends object = object> = ({ ok: true } & T) | ActionFailure;
 
-export type Actor = { id: string; ipAddress: string | null };
+/** The signed-in user an action runs as (role for rules that depend on it, e.g. prices). */
+export type Actor = { id: string; role: Role; ipAddress: string | null };
 
 export function validationFailure(error: z.ZodError): ActionFailure {
   const fieldErrors: FieldErrors = {};
@@ -70,7 +72,11 @@ export async function runAction<S extends z.ZodType, T extends object>(options: 
     const parsed = options.schema.safeParse(options.input);
     if (!parsed.success) return validationFailure(parsed.error);
 
-    const actor: Actor = { id: session.user.id, ipAddress: clientIp(await headers()) };
+    const actor: Actor = {
+      id: session.user.id,
+      role: session.user.role,
+      ipAddress: clientIp(await headers()),
+    };
     const result = await options.body(actor, parsed.data);
     options.revalidate();
     return { ok: true, ...result };

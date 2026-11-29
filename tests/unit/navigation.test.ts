@@ -26,8 +26,11 @@ const PAGE_ACCESS: Record<string, [boolean, boolean, boolean, boolean]> = {
   "/sales/abc123":                    [Y,     Y,      Y,     Y],
   "/products":                        [Y,     Y,      Y,     Y],
   "/products/new":                    [Y,     Y,      N,     N],
+  "/products/abc123":                 [Y,     Y,      Y,     Y],
+  "/products/abc123/edit":            [Y,     Y,      N,     N],
   "/stock":                           [Y,     Y,      N,     Y],
   "/stock/in":                        [Y,     Y,      N,     Y],
+  "/stock/in/new":                    [Y,     Y,      N,     N],
   "/stock/adjustments":               [Y,     Y,      N,     Y],
   "/stock/movements":                 [Y,     Y,      N,     Y],
   "/requests":                        [Y,     Y,      Y,     Y],
@@ -60,6 +63,15 @@ describe("route access (lib/routes.ts)", () => {
     expect(matchesPrefix("/sales/new", "/sales")).toBe(true);
     expect(matchesPrefix("/salesforce", "/sales")).toBe(false);
     expect(ruleFor("/stockholm")).toBeUndefined();
+  });
+
+  it("a * segment matches exactly one non-empty segment", () => {
+    expect(matchesPrefix("/products/p1/edit", "/products/*/edit")).toBe(true);
+    expect(matchesPrefix("/products/p1/edit/more", "/products/*/edit")).toBe(true);
+    expect(matchesPrefix("/products/p1", "/products/*/edit")).toBe(false);
+    expect(matchesPrefix("/products//edit", "/products/*/edit")).toBe(false);
+    expect(matchesPrefix("/products/p1/editor", "/products/*/edit")).toBe(false);
+    expect(ruleFor("/products/p1/edit")?.prefix).toBe("/products/*/edit");
   });
 
   it("the most specific rule wins", () => {

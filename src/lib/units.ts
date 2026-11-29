@@ -12,3 +12,6 @@ export const UNIT_LABELS: Readonly<Record<UnitOfMeasure, string>> = {
   SET: "Set",
   PAIR: "Pair",
 };
+
+/** Every unit of measure, in the order the form lists them. */
+export const UNITS = Object.keys(UNIT_LABELS) as [UnitOfMeasure, ...UnitOfMeasure[]];

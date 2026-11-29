@@ -46,25 +46,39 @@ export async function createProduct(tx: TransactionClient, input: CreateProductI
   });
 }
 
-export type ChangeSellingPriceInput = {
+export type ChangePricesInput = {
   productId: string;
-  newSellingPrice: number;
+  /** Pesewas; omit to keep the current selling price. */
+  newSellingPrice?: number;
+  /** Pesewas; omit to keep the current cost price. */
+  newCostPrice?: number;
   changedById: string;
   note?: string | null;
   changedAt?: Date;
 };
 
-/** DATABASE_MODEL §6.5 — Owner-only (enforced by the calling action). */
-export async function changeSellingPrice(tx: TransactionClient, input: ChangeSellingPriceInput) {
-  assertPesewas(input.newSellingPrice, "Selling price");
+/**
+ * DATABASE_MODEL §6.5: locks the product, writes one PriceHistory row with
+ * the old and new selling and cost prices, then updates the product. The old
+ * prices are always read from the locked row, never from the caller.
+ * Permissions are checked by the caller (Owner only); returns null and writes
+ * nothing when neither price actually changes.
+ */
+export async function changePrices(tx: TransactionClient, input: ChangePricesInput) {
+  if (input.newSellingPrice !== undefined) assertPesewas(input.newSellingPrice, "Selling price");
+  if (input.newCostPrice !== undefined) assertPesewas(input.newCostPrice, "Cost price");
   const product = (await lockProducts(tx, [input.productId])).get(input.productId)!;
+  const newSellingPrice = input.newSellingPrice ?? product.sellingPrice;
+  const newCostPrice = input.newCostPrice ?? product.costPrice;
+  if (newSellingPrice === product.sellingPrice && newCostPrice === product.costPrice) return null;
+
   const history = await tx.priceHistory.create({
     data: {
       productId: product.id,
       oldSellingPrice: product.sellingPrice,
-      newSellingPrice: input.newSellingPrice,
+      newSellingPrice,
       oldCostPrice: product.costPrice,
-      newCostPrice: product.costPrice,
+      newCostPrice,
       changedById: input.changedById,
       changedAt: input.changedAt ?? new Date(),
       note: input.note ?? null,
@@ -72,8 +86,18 @@ export async function changeSellingPrice(tx: TransactionClient, input: ChangeSel
   });
   await tx.product.update({
     where: { id: product.id },
-    data: { sellingPrice: input.newSellingPrice },
+    data: { sellingPrice: newSellingPrice, costPrice: newCostPrice },
   });
-  product.sellingPrice = input.newSellingPrice;
+  product.sellingPrice = newSellingPrice;
+  product.costPrice = newCostPrice;
   return history;
+}
+
+export type ChangeSellingPriceInput = Omit<ChangePricesInput, "newCostPrice"> & {
+  newSellingPrice: number;
+};
+
+/** Selling price only (seed data); the cost stays as it is. Null when the price is unchanged. */
+export function changeSellingPrice(tx: TransactionClient, input: ChangeSellingPriceInput) {
+  return changePrices(tx, input);
 }
