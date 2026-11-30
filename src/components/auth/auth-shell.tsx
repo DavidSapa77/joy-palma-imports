@@ -18,15 +18,6 @@ export type AuthBrand = { name: string; logoUrl: string | null };
 
 export const AUTH_EYEBROW = "Imports • Inventory • Sales";
 
-/** "Joy Palma Imports Limited" → "Joy Palma Imports": legal suffixes don't belong in a headline. */
-export function headlineName(businessName: string): string {
-  const trimmed = businessName
-    .trim()
-    .replace(/[\s,]+(limited|ltd\.?|llc|inc\.?|plc|co\.?)$/i, "")
-    .replace(/[.\s]+$/, "");
-  return trimmed || businessName.trim();
-}
-
 /** First word in white, the rest in gold: "Joy" + " Palma Imports Limited". */
 function BrandName({ name, className }: { name: string; className?: string }) {
   const [first, ...rest] = name.trim().split(/\s+/);
@@ -94,7 +85,7 @@ export function AuthShell({ brand, children }: { brand: AuthBrand; children: Rea
             <span className="block">Welcome</span>
             <span className="block">to</span>
             <span className="block">
-              {headlineName(brand.name)}
+              {brand.name.trim()}
               <span className="text-gold">.</span>
             </span>
           </p>
