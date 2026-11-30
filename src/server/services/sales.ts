@@ -23,7 +23,7 @@ export type RecordSaleInput = {
 };
 
 /** Merges repeated products into one line, keeping first-seen order. */
-function mergeLines(items: RecordSaleInput["items"]) {
+export function mergeSaleLines(items: RecordSaleInput["items"]) {
   const merged = new Map<string, number>();
   for (const { productId, quantity } of items) {
     if (!Number.isSafeInteger(quantity) || quantity <= 0) {
@@ -41,7 +41,7 @@ function mergeLines(items: RecordSaleInput["items"]) {
 /** DATABASE_MODEL §6.1 — record a sale in the caller's transaction. */
 export async function recordSale(tx: TransactionClient, input: RecordSaleInput) {
   const soldAt = input.soldAt ?? new Date();
-  const items = mergeLines(input.items);
+  const items = mergeSaleLines(input.items);
   if (items.length === 0) throw new InventoryError("INVALID_QUANTITY", "Add at least one product");
 
   // 1. Lock products; check every line BEFORE writing anything.

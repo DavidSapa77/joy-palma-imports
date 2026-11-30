@@ -16,6 +16,12 @@ import { requirePermission } from "@/lib/permissions.server";
  * forms can show them; anything else is a bug and is re-thrown.
  */
 
+/**
+ * A problem with one line of a multi-line form (e.g. a sale): which product,
+ * what is wrong, and how many are available now when that is the problem.
+ */
+export type LineError = { productId: string; message: string; available?: number };
+
 /** A business-rule failure meant for the user (e.g. "That name is already used"). */
 export class ActionError extends Error {
   override name = "ActionError";
@@ -24,13 +30,20 @@ export class ActionError extends Error {
     message: string,
     /** Form field the message belongs to, if any. */
     readonly field?: string,
+    /** Per-line problems, for forms with product lines. */
+    readonly lineErrors?: LineError[],
   ) {
     super(message);
   }
 }
 
 export type FieldErrors = Partial<Record<string, string>>;
-export type ActionFailure = { ok: false; error: string; fieldErrors?: FieldErrors };
+export type ActionFailure = {
+  ok: false;
+  error: string;
+  fieldErrors?: FieldErrors;
+  lineErrors?: LineError[];
+};
 export type ActionResult<T extends object = object> = ({ ok: true } & T) | ActionFailure;
 
 /** The signed-in user an action runs as (role for rules that depend on it, e.g. prices). */
@@ -52,6 +65,7 @@ export function knownFailure(error: unknown): ActionFailure | null {
       ok: false,
       error: error.message,
       fieldErrors: error.field ? { [error.field]: error.message } : undefined,
+      ...(error.lineErrors?.length ? { lineErrors: error.lineErrors } : {}),
     };
   }
   if (error instanceof ForbiddenError || error instanceof UnauthenticatedError) {
