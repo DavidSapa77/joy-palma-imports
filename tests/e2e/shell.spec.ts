@@ -2,7 +2,13 @@ import type { Role } from "@prisma/client";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { e2eUsers, E2E_PASSWORD, ROLE_USER_NAMES } from "./fixtures";
-import { expectNoHorizontalScroll, SCREENSHOTS, signIn, signOut } from "./helpers";
+import {
+  expectNoHorizontalScroll,
+  SCREENSHOTS,
+  SIGNED_IN_TIMEOUT,
+  signIn,
+  switchUser,
+} from "./helpers";
 
 /** Full navigation per role (sidebar on desktop, drawer on mobile) — UI spec §3.1. */
 const NAV: Record<Role, string[]> = {
@@ -67,7 +73,7 @@ const isMobile = (projectName: string) => projectName === "mobile-360";
 
 async function signInAs(page: Page, role: Role) {
   await signIn(page, e2eUsers.role(role), E2E_PASSWORD);
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/dashboard", { timeout: SIGNED_IN_TIMEOUT });
 }
 
 async function accessibleNames(items: Locator): Promise<string[]> {
@@ -139,7 +145,14 @@ test("Sales Staff get a friendly 403 on admin, stock and reports pages", async (
   page,
 }, testInfo) => {
   await signInAs(page, "SALES");
-  for (const path of ["/admin", "/stock", "/reports", "/admin/users", "/stock/in"]) {
+  for (const path of [
+    "/admin",
+    "/stock",
+    "/reports",
+    "/admin/users",
+    "/stock/in",
+    "/stock/in/new",
+  ]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(403);
     await expect(page).toHaveURL(path);
@@ -162,12 +175,16 @@ test("Manager's Admin is the Audit Log only; Viewer can't open New Sale", async 
     expect((await page.goto(path))?.status(), path).toBe(403);
   }
 
-  // Switch user through the UI: clearing cookies mid-page races with in-flight
-  // responses that re-issue the session cookie.
-  await signOut(page);
-  await signInAs(page, "VIEWER");
+  // Switch user through the UI, waiting for sign-out to settle (see switchUser in helpers.ts).
+  await switchUser(page, e2eUsers.role("VIEWER"), E2E_PASSWORD);
+  await expect(page).toHaveURL("/dashboard", { timeout: SIGNED_IN_TIMEOUT });
   expect((await page.goto("/sales/new"))?.status()).toBe(403);
   expect((await page.goto("/stock/movements"))?.status()).toBe(200);
+  // Stock-in history is read-only for the Viewer: no "Receive stock", no form.
+  expect((await page.goto("/stock/in"))?.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "Stock-in history" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Receive stock" })).toHaveCount(0);
+  expect((await page.goto("/stock/in/new"))?.status()).toBe(403);
 });
 
 test("desktop sidebar collapses to icons and remembers it", async ({ page }, testInfo) => {

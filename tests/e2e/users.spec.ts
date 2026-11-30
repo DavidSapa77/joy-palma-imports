@@ -1,7 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { e2eUsers, E2E_PASSWORD } from "./fixtures";
-import { expectNoHorizontalScroll, SCREENSHOTS, signIn, signOut } from "./helpers";
+import {
+  expectNoHorizontalScroll,
+  SERVER_ACTION_TIMEOUT,
+  SCREENSHOTS,
+  SIGNED_IN_TIMEOUT,
+  signIn,
+  switchUser,
+} from "./helpers";
 
 const SALES_NAV = ["Dashboard", "New Sale", "Sales", "Products", "Requests"];
 
@@ -20,12 +27,14 @@ test("Owner adds a Sales user who signs in with the temporary password", async (
   test.setTimeout(60_000); // four sign-ins, user creation and full-page screenshots
   const project = testInfo.project.name;
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  const name = `Ama Newhire ${project}`;
-  const email = `e2e-hire-${project}-${Date.now()}@test.local`;
+  // Unique per run, so the test can be repeated (--repeat-each, retries) on the same database.
+  const runId = Date.now().toString(36);
+  const name = `Ama Newhire ${project} ${runId}`;
+  const email = `e2e-hire-${project}-${runId}@test.local`;
 
   // --- Owner adds the user --------------------------------------------------
   await signIn(page, e2eUsers.role("OWNER"), E2E_PASSWORD);
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/dashboard", { timeout: SIGNED_IN_TIMEOUT });
   await page.goto("/admin/users");
   await expect(page.getByRole("heading", { level: 1, name: "Users" })).toBeVisible();
   await expect(userEntry(page, project, e2eUsers.role("OWNER"))).toContainText("(you)");
@@ -43,7 +52,7 @@ test("Owner adds a Sales user who signs in with the temporary password", async (
 
   // Temporary password, shown once.
   const shown = page.getByRole("dialog", { name: "User added" });
-  await expect(shown).toBeVisible();
+  await expect(shown).toBeVisible({ timeout: SERVER_ACTION_TIMEOUT });
   await expect(shown).toContainText("You won't see this password again.");
   const temporaryPassword = (await shown.getByTestId("temporary-password").textContent())!.trim();
   expect(temporaryPassword).toMatch(/^[A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4}$/);
@@ -70,15 +79,13 @@ test("Owner adds a Sales user who signs in with the temporary password", async (
   await expect(form.getByText(/already exists/)).toBeVisible();
   await form.getByRole("button", { name: "Cancel" }).click();
 
-  await signOut(page);
-
   // --- New user signs in, must set a password, sees the Sales menu ----------
-  await signIn(page, email, temporaryPassword);
-  await expect(page).toHaveURL("/set-password");
+  await switchUser(page, email, temporaryPassword);
+  await expect(page).toHaveURL("/set-password", { timeout: SIGNED_IN_TIMEOUT });
   await page.getByLabel("New password", { exact: true }).fill("Brand-New-Pass-9");
   await page.getByLabel("Confirm new password").fill("Brand-New-Pass-9");
   await page.getByRole("button", { name: "Save new password" }).click();
-  await expect(page).toHaveURL("/dashboard");
+  await expect(page).toHaveURL("/dashboard", { timeout: SIGNED_IN_TIMEOUT });
 
   if (isMobile(project)) {
     await page
@@ -96,11 +103,9 @@ test("Owner adds a Sales user who signs in with the temporary password", async (
   }
   expect((await page.goto("/admin/users"))?.status()).toBe(403);
   await page.goto("/dashboard");
-  await signOut(page);
-
   // --- Owner deactivates them; they can no longer sign in --------------------
-  await signIn(page, e2eUsers.role("OWNER"), E2E_PASSWORD);
-  await expect(page).toHaveURL("/dashboard");
+  await switchUser(page, e2eUsers.role("OWNER"), E2E_PASSWORD);
+  await expect(page).toHaveURL("/dashboard", { timeout: SIGNED_IN_TIMEOUT });
   await page.goto("/admin/users");
   await expect(entry.getByTestId("user-status")).toHaveText("Active"); // password changed
   await page.getByRole("button", { name: `Actions for ${name}` }).click();
@@ -111,8 +116,6 @@ test("Owner adds a Sales user who signs in with the temporary password", async (
   await confirm.getByRole("button", { name: "Deactivate" }).click();
   await expect(confirm).toBeHidden();
   await expect(entry.getByTestId("user-status")).toHaveText("Deactivated");
-  await signOut(page);
-
-  await signIn(page, email, "Brand-New-Pass-9");
+  await switchUser(page, email, "Brand-New-Pass-9");
   await expect(page.locator('[data-slot="form-alert"]')).toContainText("deactivated");
 });

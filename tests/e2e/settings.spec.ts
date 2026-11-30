@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { e2eUsers, E2E_PASSWORD } from "./fixtures";
-import { expectNoHorizontalScroll, SCREENSHOTS, signIn } from "./helpers";
+import { expectNoHorizontalScroll, SCREENSHOTS, SERVER_ACTION_TIMEOUT, signIn } from "./helpers";
 
 const isMobile = (projectName: string) => projectName === "mobile-360";
 
@@ -47,12 +47,15 @@ test("Owner changes the business name and sees it in the shell", async ({ page }
     // Validation keeps what was typed.
     await page.getByLabel("Currency code").fill("C1S");
     await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.getByText("Use a 3-letter currency code, e.g. GHS")).toBeVisible();
+    // Checked on the server: wait for the save to answer.
+    await expect(page.getByText("Use a 3-letter currency code, e.g. GHS")).toBeVisible({
+      timeout: SERVER_ACTION_TIMEOUT,
+    });
     await expect(nameField).toHaveValue(newName);
 
     await page.getByLabel("Currency code").fill("GHS");
     await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.getByText("Settings saved")).toBeVisible();
+    await expect(page.getByText("Settings saved")).toBeVisible({ timeout: SERVER_ACTION_TIMEOUT });
     await expectShellBusinessName(page, project, newName);
 
     // Still there after a reload and on another page (cache was invalidated).
@@ -66,7 +69,9 @@ test("Owner changes the business name and sees it in the shell", async ({ page }
     await page.getByLabel("Currency symbol").fill("₵");
     await page.getByLabel("Footer text").fill("");
     await page.getByRole("button", { name: "Save settings" }).click();
-    await expect(page.getByText(/Settings saved|No changes to save/)).toBeVisible();
+    await expect(page.getByText(/Settings saved|No changes to save/)).toBeVisible({
+      timeout: SERVER_ACTION_TIMEOUT,
+    });
   }
   await expectShellBusinessName(page, project, original);
 });
