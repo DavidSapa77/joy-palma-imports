@@ -21,6 +21,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "prisma generate",
+    "stock:rebuild": "tsx scripts/rebuild-stock.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

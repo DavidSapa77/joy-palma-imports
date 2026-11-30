@@ -1,4 +1,4 @@
-import type { MovementType, RequestStatus } from "@prisma/client";
+import type { RequestStatus } from "@prisma/client";
 import type { ReactNode } from "react";
 
 import { StockBadge } from "@/components/products/product-list";
@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { Formatters } from "@/lib/formatters";
 import { formatMarginPercent, marginPercent } from "@/lib/product-rules";
+import { MOVEMENT_LABELS } from "@/lib/stock-adjustment-rules";
 import { cn } from "@/lib/utils";
 import type {
   MovementsPage,
@@ -159,12 +160,7 @@ export function RecentSalesList({
 // ---------------------------------------------------------------------------
 // Stock movements tab
 
-export const MOVEMENT_LABELS: Record<MovementType, string> = {
-  STOCK_IN: "Stock-in",
-  SALE: "Sale",
-  SALE_VOID: "Sale voided",
-  ADJUSTMENT: "Adjustment",
-};
+export { MOVEMENT_LABELS } from "@/lib/stock-adjustment-rules";
 
 export function MovementsList({
   data,

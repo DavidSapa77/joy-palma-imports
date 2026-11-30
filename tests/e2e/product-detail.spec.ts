@@ -92,7 +92,7 @@ test("Owner: stat cards, sales chart and lines, ledger, price history, requests,
   await expect(page).toHaveURL(/\?tab=movements$/);
   const moves = entries(page, project, "movement");
   await expect(moves).toHaveCount(8);
-  await expect(moves.first()).toContainText("Sale voided");
+  await expect(moves.first()).toContainText("Sale void");
   await expect(moves.first()).toContainText("+5");
   await expect(moves.first()).toContainText("26");
   await expect(moves.nth(2)).toContainText("Damaged");
@@ -128,15 +128,18 @@ test("Owner: stat cards, sales chart and lines, ledger, price history, requests,
   await expect(requests.first()).toContainText("Wants the red one");
   await expectNoHorizontalScroll(page);
 
-  // Actions for the Owner, including Receive and Adjust stock (placeholders until Phase 5).
+  // Actions for the Owner, including Receive and Adjust stock.
   await page.getByRole("button", { name: `Actions for ${toaster.name}` }).click();
   for (const item of ["Edit", "Change price", "Receive stock", "Adjust stock", "Archive"]) {
     await expect(page.getByRole("menuitem", { name: item })).toBeVisible();
   }
+  // Adjust stock opens the dialog for this product (cancelled: other tests rely on 26 in stock).
   await page.getByRole("menuitem", { name: "Adjust stock" }).click();
-  await expect(page).toHaveURL(/\/stock\/adjustments\/new\?productId=/);
-  await expect(page.getByTestId("page-placeholder")).toContainText(`${toaster.name}`);
-  await expect(page.getByTestId("page-placeholder")).toContainText("26 in stock");
+  const adjust = page.getByRole("dialog", { name: "Adjust stock" });
+  await expect(adjust).toContainText(toaster.name);
+  await expect(adjust.getByLabel("Current stock")).toHaveValue("26 × piece");
+  await adjust.getByRole("button", { name: "Cancel" }).click();
+  await expect(adjust).toBeHidden();
   await page.goto(path);
   if (!isMobile(project)) {
     await page.getByRole("link", { name: "Receive stock" }).click();

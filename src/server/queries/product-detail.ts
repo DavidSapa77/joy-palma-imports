@@ -3,6 +3,7 @@ import "server-only";
 import type { AdjustmentReason, MovementType, RequestStatus, Role } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
+import { REASON_LABELS } from "@/lib/stock-adjustment-rules";
 import { can } from "@/lib/permissions";
 import {
   daysOfStockLeft,
@@ -214,16 +215,6 @@ async function loadSales(productId: string, access: ProductPageAccess): Promise<
     return row;
   });
 }
-
-const REASON_LABELS: Record<AdjustmentReason, string> = {
-  DAMAGED: "Damaged",
-  LOST: "Lost",
-  THEFT: "Theft",
-  EXPIRED: "Expired",
-  RECOUNT: "Recount",
-  RETURNED_BY_CUSTOMER: "Returned by customer",
-  OTHER: "Other",
-};
 
 async function loadMovements(productId: string, requestedPage: number): Promise<MovementsPage> {
   const total = await prisma.stockMovement.count({ where: { productId } });

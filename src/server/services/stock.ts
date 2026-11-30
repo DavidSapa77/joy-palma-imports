@@ -159,3 +159,44 @@ export async function findStockMismatches(
     ORDER BY p."name"`;
   return rows;
 }
+
+export type RebuildResult = {
+  productId: string;
+  /** Cached Product.quantityInStock before the rebuild. */
+  before: number;
+  /** Sum of the product's StockMovement rows (the source of truth). */
+  ledgerTotal: number;
+  /** True when the cached value was wrong and has been corrected. */
+  corrected: boolean;
+};
+
+/**
+ * Re-derives Product.quantityInStock from the StockMovement ledger
+ * (DATABASE_MODEL §1.3: the ledger is the source of truth, the product column
+ * is a cache). This repairs the cache; it is not a stock change, so it writes
+ * no movement. Only for tests and the admin script (scripts/rebuild-stock.ts),
+ * never the UI. Locks the product row; refuses a negative ledger total.
+ */
+export async function rebuildStock(
+  tx: TransactionClient,
+  productId: string,
+): Promise<RebuildResult> {
+  const product = (await lockProducts(tx, [productId])).get(productId)!;
+  const rows = await tx.$queryRaw<{ total: number }[]>`
+    SELECT COALESCE(SUM("quantityChange"), 0)::int AS "total"
+    FROM "StockMovement"
+    WHERE "productId" = ${productId}`;
+  const total = rows[0]?.total ?? 0;
+  if (total < 0) {
+    throw new InventoryError(
+      "INSUFFICIENT_STOCK",
+      `The ledger of "${product.name}" adds up to ${total}; fix the movements first`,
+      productId,
+    );
+  }
+  const corrected = product.quantityInStock !== total;
+  if (corrected) {
+    await tx.product.update({ where: { id: productId }, data: { quantityInStock: total } });
+  }
+  return { productId, before: product.quantityInStock, ledgerTotal: total, corrected };
+}

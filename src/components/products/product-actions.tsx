@@ -1,5 +1,6 @@
 "use client";
 
+import type { UnitOfMeasure } from "@prisma/client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Archive,
@@ -18,6 +19,7 @@ import { toast } from "sonner";
 import type { z } from "zod";
 
 import { useCan } from "@/components/auth/can";
+import { AdjustStockDialog } from "@/components/stock/adjust-stock-dialog";
 import { FormAlert } from "@/components/auth/form-alert";
 import { useFormatters } from "@/components/settings/settings-provider";
 import {
@@ -65,9 +67,12 @@ export type ProductActionTarget = {
   sellingPrice: number;
   costPrice?: number;
   isArchived: boolean;
+  /** Needed for Adjust stock (product page). */
+  quantityInStock?: number;
+  unit?: UnitOfMeasure;
 };
 
-type Dialogs = "price" | "archive" | null;
+type Dialogs = "price" | "archive" | "adjust" | null;
 
 /**
  * The ⋯ menu for a product (UI spec §4.7–4.8): Edit, Change price (Owner) and
@@ -89,7 +94,11 @@ export function ProductActionsMenu({
   const canChangePrice = useCan("product.price.change") && product.costPrice !== undefined;
   const canArchive = useCan("product.archive");
   const canReceive = useCan("stock.in") && stockActions;
-  const canAdjust = useCan("stock.adjust") && stockActions;
+  const canAdjust =
+    useCan("stock.adjust") &&
+    stockActions &&
+    product.quantityInStock !== undefined &&
+    product.unit !== undefined;
   const [open, setOpen] = useState<Dialogs>(null);
 
   if (!canEdit && !canChangePrice && !canArchive && !canReceive && !canAdjust) return null;
@@ -135,10 +144,7 @@ export function ProductActionsMenu({
             </DropdownMenuItem>
           )}
           {canAdjust && (
-            <DropdownMenuItem
-              className="min-h-11 sm:min-h-9"
-              onSelect={() => router.push(`/stock/adjustments/new${productQuery}`)}
-            >
+            <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={() => setOpen("adjust")}>
               <SlidersHorizontal aria-hidden="true" />
               Adjust stock
             </DropdownMenuItem>
@@ -165,6 +171,19 @@ export function ProductActionsMenu({
           open={open === "price"}
           onClose={() => setOpen(null)}
           product={{ ...product, costPrice: product.costPrice }}
+        />
+      )}
+      {canAdjust && (
+        <AdjustStockDialog
+          open={open === "adjust"}
+          onOpenChange={(o) => setOpen(o ? "adjust" : null)}
+          product={{
+            id: product.id,
+            name: product.name,
+            sku: product.sku,
+            unit: product.unit!,
+            quantityInStock: product.quantityInStock!,
+          }}
         />
       )}
       {canArchive && (
