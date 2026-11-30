@@ -35,7 +35,7 @@ export default defineConfig({
   webServer: {
     // The Next.js data cache (e.g. cached settings) lives in .next-e2e/cache/fetch-cache and
     // would survive between runs although the database is reset: clear it first.
-    command: `node -e "require('fs').rmSync('.next-e2e/cache/fetch-cache',{recursive:true,force:true})" && pnpm exec next build && pnpm exec next start -p ${PORT}`,
+    command: `node -e "require('fs').rmSync('.next-e2e/cache/fetch-cache',{recursive:true,force:true})" && pnpm exec next build && pnpm exec next start -H 0.0.0.0 -p ${PORT}`,
     url: `http://localhost:${PORT}/login`,
     // E2E_REUSE_SERVER=1 reuses a server you started yourself (faster debugging).
     reuseExistingServer: process.env.E2E_REUSE_SERVER === "1",

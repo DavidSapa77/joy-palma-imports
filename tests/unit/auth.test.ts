@@ -4,7 +4,12 @@ import { describe, expect, it } from "vitest";
 
 import { redactSecrets, REDACTED } from "@/lib/audit";
 import { authConfig, SESSION_MAX_AGE_SECONDS } from "@/lib/auth.config";
-import { loginSchema, safeCallbackUrl, setPasswordSchema } from "@/lib/validators/auth";
+import {
+  loginSchema,
+  requestOrigin,
+  safeCallbackUrl,
+  setPasswordSchema,
+} from "@/lib/validators/auth";
 
 describe("loginSchema", () => {
   it("lower-cases and trims the email", () => {
@@ -42,13 +47,35 @@ describe("setPasswordSchema", () => {
 });
 
 describe("safeCallbackUrl", () => {
+  const LAN = "http://192.168.100.7:3000";
+
   it.each([
     ["/sales", "/sales"],
     ["/sales/new?x=1#top", "/sales/new?x=1#top"],
-    ["http://localhost:3000/products?q=a", "/products?q=a"], // middleware sends absolute URLs
-    ["https://evil.example/phish", "/phish"], // origin dropped: stays on our site
-  ])("%s → %s", (input, expected) => {
+  ])("relative %s → %s", (input, expected) => {
     expect(safeCallbackUrl(input)).toBe(expected);
+    expect(safeCallbackUrl(input, "/", LAN)).toBe(expected);
+  });
+
+  it("accepts an absolute URL only on the request's own origin, reduced to its path", () => {
+    expect(safeCallbackUrl(`${LAN}/products?q=a`, "/", LAN)).toBe("/products?q=a");
+    expect(safeCallbackUrl("http://localhost:3000/products", "/", "http://localhost:3000")).toBe(
+      "/products",
+    );
+  });
+
+  it.each([
+    "http://localhost:3000/dashboard", // the server's own name, seen from a phone on the LAN
+    "http://0.0.0.0:3000/dashboard", // the dev server's bind address
+    "https://192.168.100.7:3000/dashboard", // other scheme
+    "http://192.168.100.7:3001/dashboard", // other port
+    "https://evil.example/phish",
+  ])("refuses other origins: %s", (input) => {
+    expect(safeCallbackUrl(input, "/dashboard", LAN)).toBe("/dashboard");
+  });
+
+  it("refuses absolute URLs when the request origin is unknown", () => {
+    expect(safeCallbackUrl(`${LAN}/sales`)).toBe("/");
   });
 
   it.each([
@@ -58,17 +85,48 @@ describe("safeCallbackUrl", () => {
     "//evil.example",
     "/\\evil.example",
     "javascript:alert(1)",
+    "data:text/html,hi",
     "/login",
     "/login?callbackUrl=/x",
     "/api/auth/signout",
     "/ok\r\nSet-Cookie: x",
     42,
   ])("rejects %j", (input) => {
-    expect(safeCallbackUrl(input)).toBe("/");
+    expect(safeCallbackUrl(input, "/", LAN)).toBe("/");
   });
 
   it("takes the first of repeated query values", () => {
     expect(safeCallbackUrl(["/a", "/b"])).toBe("/a");
+  });
+});
+
+describe("requestOrigin", () => {
+  const h = (init: Record<string, string>) => new Headers(init);
+
+  it("is the host the browser used", () => {
+    expect(requestOrigin(h({ host: "192.168.100.7:3000" }))).toBe("http://192.168.100.7:3000");
+    expect(requestOrigin(h({ host: "localhost:3000" }))).toBe("http://localhost:3000");
+  });
+
+  it("follows a proxy's forwarded host and protocol", () => {
+    expect(
+      requestOrigin(
+        h({
+          host: "internal:3000",
+          "x-forwarded-host": "shop.example",
+          "x-forwarded-proto": "https",
+        }),
+      ),
+    ).toBe("https://shop.example");
+  });
+
+  it.each([
+    {},
+    { host: "evil.example/x" },
+    { host: "a@b" },
+    { host: "ok", "x-forwarded-proto": "ftp" },
+  ])("is null for missing or odd headers: %j", (init) => {
+    expect(requestOrigin(h(init as Record<string, string>))).toBeNull();
   });
 });
 
@@ -118,9 +176,19 @@ describe("route protection (authorized callback)", () => {
   const location = (result: ReturnType<typeof check>) =>
     result instanceof Response ? new URL(result.headers.get("location")!).pathname : result;
 
-  it("sends signed-out users to the login page", () => {
-    expect(check("/", null)).toBe(false);
-    expect(check("/set-password", null)).toBe(false);
+  it("sends signed-out users to the login page with a relative callback", () => {
+    for (const [path, callback] of [
+      ["/", "/"],
+      ["/set-password", "/set-password"],
+      ["/products?q=rice&page=2", "/products?q=rice&page=2"],
+    ] as const) {
+      const result = check(path, null);
+      expect(result).toBeInstanceOf(Response);
+      const target = new URL((result as Response).headers.get("location")!);
+      expect(target.pathname).toBe("/login");
+      // A path, never "http://localhost:3000/…" (the server's own name).
+      expect(target.searchParams.get("callbackUrl")).toBe(callback);
+    }
     expect(check("/login", null)).toBe(true);
   });
 

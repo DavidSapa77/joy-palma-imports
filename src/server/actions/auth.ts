@@ -8,7 +8,7 @@ import { auth, clientIp, signIn, signOut, unstable_update } from "@/lib/auth";
 import { LOGIN_PATH, SET_PASSWORD_PATH } from "@/lib/auth.config";
 import { prisma } from "@/lib/db";
 import { HOME_PATH } from "@/lib/routes";
-import { safeCallbackUrl } from "@/lib/validators/auth";
+import { requestOrigin, safeCallbackUrl } from "@/lib/validators/auth";
 import { changeOwnPassword } from "@/server/auth/change-password";
 
 export type LoginErrorCode = "invalid" | "rate_limited" | "inactive";
@@ -24,7 +24,13 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   const password = String(formData.get("password") ?? "");
   // "/" only redirects to the dashboard, and a server action can't follow a
   // second redirect, so go there directly.
-  const callbackUrl = safeCallbackUrl(formData.get("callbackUrl"), HOME_PATH);
+  // Same-origin only; redirect() below then sends a relative Location, so the
+  // browser stays on the host it used (localhost, or the computer's LAN address).
+  const callbackUrl = safeCallbackUrl(
+    formData.get("callbackUrl"),
+    HOME_PATH,
+    requestOrigin(await headers()),
+  );
   const redirectTo = callbackUrl === "/" ? HOME_PATH : callbackUrl;
 
   try {

@@ -102,6 +102,8 @@ pnpm dev
 
 Open [http://localhost:3000](http://localhost:3000) and sign in with `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD`. A temporary design preview lives at [/styleguide](http://localhost:3000/styleguide).
 
+**Testing on a phone:** same Wi-Fi, open `http://<computer-IP>:3000` (e.g. `http://192.168.100.7:3000`; find the IP with `ipconfig` on Windows or `ipconfig getifaddr en0` on macOS). `pnpm dev` listens on every network interface (`-H 0.0.0.0`; Next.js prints `Network: http://0.0.0.0:3000`, use the computer's IP instead), and sign-in redirects are relative, so the phone stays on that address. The first time, allow Node.js through the Windows firewall for **private** networks. Don't set `AUTH_URL` for local development: it would pin redirects to one host.
+
 ## Production database (Neon) — Phase 11
 
 Development runs on the local PostgreSQL database above. At deployment (Phase 11) we create a [Neon](https://neon.tech) project (region closest to Ghana, e.g. AWS Europe (Frankfurt)) and switch the two connection strings in Vercel's environment variables:

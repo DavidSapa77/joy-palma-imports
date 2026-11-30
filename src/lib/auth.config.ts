@@ -43,7 +43,17 @@ export const authConfig = {
         const target = user.mustChangePassword ? SET_PASSWORD_PATH : HOME_PATH;
         return Response.redirect(new URL(target, request.nextUrl));
       }
-      if (!user) return false; // → /login?callbackUrl=…
+      if (!user) {
+        // → /login?callbackUrl=/the/page. A relative callback, not Auth.js's absolute
+        // one: in `next dev` that carries the server's bind address (localhost,
+        // 0.0.0.0), which would send a phone on the LAN to its own localhost.
+        const login = new URL(LOGIN_PATH, request.nextUrl);
+        login.search = new URLSearchParams({
+          callbackUrl: `${pathname}${request.nextUrl.search}`,
+        }).toString();
+        // Same host as the request, so Next.js sends a relative Location header.
+        return Response.redirect(login);
+      }
 
       if (user.mustChangePassword && pathname !== SET_PASSWORD_PATH) {
         return Response.redirect(new URL(SET_PASSWORD_PATH, request.nextUrl));
