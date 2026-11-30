@@ -1,8 +1,8 @@
-/** Public auth screens: centred card on a soft teal gradient (UI spec §4.1). */
+/**
+ * Public auth screens (UI spec §4.1). `.dark` + `.auth-theme` switch the shared
+ * components to the sign-in colours; each page renders <AuthShell> for the
+ * split brand layout.
+ */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="flex min-h-dvh items-center justify-center bg-linear-to-br from-primary/15 via-secondary to-primary/30 px-4 py-10">
-      <div className="w-full max-w-sm">{children}</div>
-    </main>
-  );
+  return <div className="dark auth-theme min-h-dvh bg-background">{children}</div>;
 }

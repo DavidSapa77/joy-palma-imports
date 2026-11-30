@@ -1,30 +1,30 @@
 import type { Metadata } from "next";
 
-import { BrandMark } from "@/components/brand-mark";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { AuthCard, AuthShell } from "@/components/auth/auth-shell";
 import { safeCallbackUrl } from "@/lib/validators/auth";
-import { getBusinessName } from "@/server/queries/settings";
+import { getSettings } from "@/server/queries/settings";
 
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Sign in · Joy Palma Imports" };
 
+/** Sign in (UI spec §4.1): split brand layout on desktop, compact header on phones. */
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ callbackUrl?: string | string[] }>;
 }) {
-  const [{ callbackUrl }, businessName] = await Promise.all([searchParams, getBusinessName()]);
+  const [{ callbackUrl }, settings] = await Promise.all([searchParams, getSettings()]);
 
   return (
-    <Card className="gap-6">
-      <CardHeader className="justify-items-center gap-3 text-center">
-        <BrandMark />
-        <h1 className="text-2xl font-semibold text-foreground">{businessName}</h1>
-      </CardHeader>
-      <CardContent>
+    <AuthShell brand={{ name: settings.businessName, logoUrl: settings.logoUrl }}>
+      <AuthCard>
+        <h1 className="text-3xl font-bold tracking-tight">Sign in</h1>
         <LoginForm callbackUrl={safeCallbackUrl(callbackUrl)} />
-      </CardContent>
-    </Card>
+        <p className="border-t pt-5 text-center text-sm text-muted-foreground">
+          New staff member? Ask the owner to create your account.
+        </p>
+      </AuthCard>
+    </AuthShell>
   );
 }

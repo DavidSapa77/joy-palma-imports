@@ -1,32 +1,81 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { e2eUsers, E2E_PASSWORD } from "./fixtures";
-import { expectNoHorizontalScroll, SCREENSHOTS, signIn, signOut } from "./helpers";
+import {
+  expectNoHorizontalScroll,
+  SCREENSHOTS,
+  SERVER_ACTION_TIMEOUT,
+  signIn,
+  signOut,
+} from "./helpers";
 
 /** The form's error banner (Next.js also renders an empty role=alert route announcer). */
 const formAlert = (page: Page) => page.locator('[data-slot="form-alert"]');
 
+const isMobile = (projectName: string) => projectName === "mobile-360";
+
 test("login page layout", async ({ page }, testInfo) => {
+  const project = testInfo.project.name;
   await page.goto("/login");
-  await expect(page.getByRole("heading", { name: /Joy Palma Imports/ })).toBeVisible();
-  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+  const email = page.getByLabel("Email address");
+  const password = page.getByLabel("Password", { exact: true });
+  await expect(email).toHaveAttribute("placeholder", "you@joypalma.com");
+  await expect(password).toBeVisible();
+  await expect(
+    page.getByText("New staff member? Ask the owner to create your account."),
+  ).toBeVisible();
+
+  // Desktop: split screen with the brand panel; phones: compact header instead.
+  const panel = page.getByTestId("auth-brand-panel");
+  if (isMobile(project)) {
+    await expect(panel).toBeHidden();
+    await expect(page.getByText("Welcome back.")).toBeVisible();
+  } else {
+    await expect(panel).toBeVisible();
+    await expect(panel.getByTestId("auth-headline")).toContainText(/^Welcome\s*to\s*.+\.$/);
+    await expect(panel).toContainText("Imports • Inventory • Sales");
+    await expect(panel).toContainText("Your stock, sales and best sellers — all in one place.");
+    await expect(panel).toContainText(/Secure access for .+ staff only\./);
+    const [panelBox, viewport] = [await panel.boundingBox(), page.viewportSize()!];
+    expect(panelBox!.width / viewport.width).toBeGreaterThan(0.4);
+    expect(panelBox!.width / viewport.width).toBeLessThan(0.5);
+  }
+
+  // Full-width button: as wide as the email field (with its icon).
   const signInButton = page.getByRole("button", { name: "Sign in" });
-  await expect(signInButton).toBeVisible();
-  await expectNoHorizontalScroll(page);
-
-  // Full-width button: as wide as the email field.
-  const [button, field] = await Promise.all([
-    signInButton.boundingBox(),
-    page.getByLabel("Email").boundingBox(),
-  ]);
+  const emailGroup = page.locator('[data-slot="input-group"]').filter({ has: email });
+  const [button, field] = await Promise.all([signInButton.boundingBox(), emailGroup.boundingBox()]);
   expect(Math.round(button!.width)).toBe(Math.round(field!.width));
-  // Touch targets ≥ 44px on phones.
-  if (testInfo.project.name === "mobile-360") expect(button!.height).toBeGreaterThanOrEqual(44);
 
-  await page.screenshot({
-    path: `${SCREENSHOTS}/login-${testInfo.project.name}.png`,
-    fullPage: true,
-  });
+  // Touch targets ≥ 44px on phones.
+  if (isMobile(project)) {
+    for (const control of [
+      emailGroup,
+      page.locator('[data-slot="input-group"]').filter({ has: password }),
+      page.getByRole("button", { name: "Show password" }),
+      page.getByRole("button", { name: "Forgot password?" }),
+      signInButton,
+    ]) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await expectNoHorizontalScroll(page);
+  await page.screenshot({ path: `${SCREENSHOTS}/login-${project}.png`, fullPage: true });
+});
+
+test("forgot password explains that the owner resets passwords", async ({ page }, testInfo) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  const dialog = page.getByRole("dialog", { name: "Forgot your password?" });
+  await expect(dialog).toContainText(
+    "For security, passwords are reset by the business owner. Please contact the owner or your manager to get a temporary password.",
+  );
+  await expectNoHorizontalScroll(page);
+  await page.screenshot({ path: `${SCREENSHOTS}/login-forgot-${testInfo.project.name}.png` });
+  await dialog.getByRole("button", { name: "OK" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/\/login/);
 });
 
 test("password show/hide toggle", async ({ page }) => {
@@ -45,7 +94,7 @@ test("wrong password and unknown email show the same generic message", async ({
 }, testInfo) => {
   await signIn(page, e2eUsers.active, "wrong-password");
   await expect(formAlert(page)).toHaveText("Email or password is incorrect");
-  await expect(page.getByLabel("Email")).toHaveValue(e2eUsers.active); // email kept
+  await expect(page.getByLabel("Email address")).toHaveValue(e2eUsers.active); // email kept
   await page.screenshot({
     path: `${SCREENSHOTS}/login-error-${testInfo.project.name}.png`,
     fullPage: true,
@@ -129,12 +178,12 @@ test("users who must change their password are forced to set a new one", async (
   await newPassword.fill(E2E_PASSWORD);
   await confirm.fill(E2E_PASSWORD);
   await save.click();
-  await expect(page.getByText(/haven't used/)).toBeVisible();
+  await expect(page.getByText(/haven't used/)).toBeVisible({ timeout: SERVER_ACTION_TIMEOUT });
 
   await newPassword.fill("A-fresh-password-1");
   await confirm.fill("A-fresh-password-1");
-  await save.click();
-  await expect(page).toHaveURL("/dashboard");
+  await save.click(); // hashes the new password: slow on a busy machine
+  await expect(page).toHaveURL("/dashboard", { timeout: SERVER_ACTION_TIMEOUT });
   await expect(page.getByText("Signed in as Nana New")).toBeVisible();
 
   // Sign in again with the new password: no more forced change.

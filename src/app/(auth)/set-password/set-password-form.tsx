@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle, Lock } from "lucide-react";
 import { useActionState, useState, type FormEvent } from "react";
 
 import { PasswordInput } from "@/components/auth/password-input";
@@ -8,6 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NEW_PASSWORD_MIN_LENGTH, setPasswordSchema } from "@/lib/validators/auth";
 import { setPasswordAction, type SetPasswordState } from "@/server/actions/auth";
+
+/** Tall fields on the auth card (≥ 44px at every width), as on the sign-in form. */
+const FIELD = "h-12 sm:h-12";
 
 export function SetPasswordForm() {
   const [state, formAction, pending] = useActionState<SetPasswordState, FormData>(
@@ -45,7 +48,7 @@ export function SetPasswordForm() {
       action={formAction}
       onSubmit={validateBeforeSubmit}
       noValidate
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-5"
     >
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="newPassword">New password</Label>
@@ -56,6 +59,8 @@ export function SetPasswordForm() {
           required
           minLength={NEW_PASSWORD_MIN_LENGTH}
           autoFocus
+          leadingIcon={<Lock />}
+          className={FIELD}
           aria-invalid={errors.newPassword ? true : undefined}
           aria-describedby="newPassword-hint"
         />
@@ -74,6 +79,8 @@ export function SetPasswordForm() {
           name="confirmPassword"
           autoComplete="new-password"
           required
+          leadingIcon={<Lock />}
+          className={FIELD}
           aria-invalid={errors.confirmPassword ? true : undefined}
           aria-describedby={errors.confirmPassword ? "confirmPassword-error" : undefined}
         />
@@ -84,8 +91,15 @@ export function SetPasswordForm() {
         )}
       </div>
 
-      <Button type="submit" size="lg" className="mt-2 w-full sm:h-10" disabled={pending}>
-        {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+      <Button
+        type="submit"
+        size="lg"
+        className="mt-1 h-12 w-full text-base font-semibold sm:h-12"
+        disabled={pending}
+      >
+        {pending && (
+          <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+        )}
         {pending ? "Saving…" : "Save new password"}
       </Button>
     </form>

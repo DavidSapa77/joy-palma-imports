@@ -102,10 +102,16 @@ Menus and route guards share one source of truth (`src/lib/routes.ts`): an item 
 ## 4. Screen specifications
 
 ### 4.1 Login
-- Centred card on soft teal gradient; logo + "Joy Palma Imports".
-- Fields: Email, Password (show/hide toggle). "Sign in" button full width.
-- Errors: generic "Email or password is incorrect" (don't reveal which). After 5 failures: "Too many attempts, try again in 15 minutes."
-- If `mustChangePassword`, redirect to **Set new password** screen.
+Brand colours only (§2.1: deep teal `#0F4C5C`, gold `#E09F3E`) on a dark teal backdrop; business name and logo come from Settings.
+
+- **Desktop (≥1024px) — split screen:**
+  - *Left brand panel* (~45% width, full height, deep teal): logo + business name (first word white, rest gold); small uppercase letter-spaced eyebrow "IMPORTS • INVENTORY • SALES"; very large bold headline on three lines "Welcome / to / {business name}." (legal suffixes such as "Limited" dropped; full stop in gold; responsive `clamp()` size so it never overflows); subtitle "Your stock, sales and best sellers — all in one place."; thin divider, then muted "Secure access for {business name} staff only."; a thin decorative gold circle partly off the bottom-right edge (`aria-hidden`).
+  - *Right side* (darker, very soft radial glow): centred card (~400 px, rounded, thin border, a shade lighter than the backdrop) with title **Sign in**; "Email address" (mail icon, placeholder `you@joypalma.com`); "Password" with **Forgot password?** on the same row (lock icon, show/hide eye); tall full-width gold **Sign in** button with dark text and a spinner while signing in; thin divider, then "New staff member? Ask the owner to create your account."
+- **Phones and tablets (<1024px):** no split. Compact brand header (logo, name, eyebrow, one-line "Welcome back."), then the card full width. Works at 360 px; fields and buttons ≥ 44 px; no sideways scroll.
+- **Forgot password?** opens a small dialog: "For security, passwords are reset by the business owner. Please contact the owner or your manager to get a temporary password." (No email reset; the Owner resets passwords under Admin → Users.)
+- Errors: generic "Email or password is incorrect" (don't reveal which). After 5 failures: "Too many attempts, try again in 15 minutes." Deactivated accounts: "This account has been deactivated. Please ask the owner to reactivate it."
+- If `mustChangePassword`, redirect to **Set new password**, which uses the same layout and card style.
+- Accessibility: every input has a visible label; icons are `aria-hidden`; gold focus ring; AA contrast on both panels (small gold text uses the lighter gold `#F2C57C`; full gold only for large text and the button background with dark text); the spinner stops when the user prefers reduced motion.
 
 ### 4.2 App shell
 - **Desktop (≥1024px):** left sidebar 240 px (collapsible to 72 px icons), top bar with page title, global product search (⌘K), "New Sale" button, user menu (name, role badge, change password, sign out).

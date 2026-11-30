@@ -194,6 +194,37 @@
   }
 }
 
+/*
+ * Sign-in screens (UI spec §4.1): brand teal and gold on a dark teal backdrop.
+ * Applied together with `.dark` (so components use their dark styling) and
+ * scoped to the auth pages only. Contrast (WCAG AA):
+ * - --gold-light #F2C57C on brand teal #0F4C5C ≈ 5.9:1 → small gold text on the
+ *   brand panel; full gold #E09F3E (≈ 4.2:1) only for large text (≥ 24px).
+ * - Text #1A202C on the gold button ≈ 7.2:1; --danger #F28B82 on the card ≈ 6.4:1;
+ *   --muted-foreground #A9B8BE on the card ≈ 7:1.
+ */
+.auth-theme {
+  --background: #0b1d23;
+  --foreground: #f1f5f6;
+  --card: #12282f;
+  --card-foreground: #f1f5f6;
+  --popover: #12282f;
+  --popover-foreground: #f1f5f6;
+  --primary: #e09f3e;
+  --primary-foreground: #1a202c;
+  --muted-foreground: #a9b8be;
+  --border: #24414a;
+  --input: #2e4d57;
+  --ring: #e09f3e;
+  --destructive: #f28b82;
+  --danger: #f28b82;
+  --gold: #e09f3e;
+  --gold-light: #f2c57c;
+  --brand-panel: #0f4c5c;
+  --brand-panel-foreground: #ffffff;
+  --brand-panel-muted: #c9d8dc;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
