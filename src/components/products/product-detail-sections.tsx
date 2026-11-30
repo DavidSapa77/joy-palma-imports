@@ -1,20 +1,10 @@
 import type { MovementType, RequestStatus } from "@prisma/client";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { StockBadge } from "@/components/products/product-list";
+import { Pager, ResponsiveList, type Column } from "@/components/ui/responsive-list";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import type { Formatters } from "@/lib/formatters";
 import { formatMarginPercent, marginPercent } from "@/lib/product-rules";
 import { cn } from "@/lib/utils";
@@ -99,151 +89,6 @@ function Stat({
       </dd>
       {note && <dd className="text-xs text-muted-foreground">{note}</dd>}
     </Card>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Shared table/card scaffolding
-
-type Column<Row> = {
-  id: string;
-  header: string;
-  cell: (row: Row) => ReactNode;
-  align?: "right";
-  /** Shown in the phone card's top line instead of as a labelled line. */
-  primary?: boolean;
-};
-
-function ResponsiveList<Row extends { id: string }>({
-  rows,
-  columns,
-  empty,
-  testId,
-}: {
-  rows: Row[];
-  columns: Column<Row>[];
-  empty: string;
-  testId: string;
-}) {
-  if (rows.length === 0) {
-    return (
-      <p
-        className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground"
-        data-testid={`${testId}-empty`}
-      >
-        {empty}
-      </p>
-    );
-  }
-  const primary = columns.filter((c) => c.primary);
-  const rest = columns.filter((c) => !c.primary);
-  return (
-    <>
-      <Card className="hidden py-0 sm:block">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {columns.map((c) => (
-                <TableHead
-                  key={c.id}
-                  className={cn("first:pl-4 last:pr-4", c.align === "right" && "text-right")}
-                >
-                  {c.header}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.id} data-testid={`${testId}-row`}>
-                {columns.map((c) => (
-                  <TableCell
-                    key={c.id}
-                    data-column={c.id}
-                    className={cn(
-                      "first:pl-4 last:pr-4",
-                      c.align === "right" && "text-right tabular-nums",
-                    )}
-                  >
-                    {c.cell(row)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
-      <ul className="flex flex-col gap-2 sm:hidden">
-        {rows.map((row) => (
-          <li key={row.id} data-testid={`${testId}-card`}>
-            <Card className="gap-1.5 px-4 py-3 text-sm">
-              <div className="flex items-start justify-between gap-3 font-medium">
-                {primary.map((c) => (
-                  <span key={c.id} data-column={c.id} className="min-w-0 last:text-right">
-                    {c.cell(row)}
-                  </span>
-                ))}
-              </div>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-                {rest.map((c) => (
-                  <div key={c.id} className="contents">
-                    <dt className="text-muted-foreground">{c.header}</dt>
-                    <dd data-column={c.id} className="min-w-0 text-right break-words tabular-nums">
-                      {c.cell(row)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </Card>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-function Pager({
-  page,
-  pageCount,
-  href,
-}: {
-  page: number;
-  pageCount: number;
-  href: (p: number) => string;
-}) {
-  if (pageCount <= 1) return null;
-  return (
-    <nav aria-label="Movement pages" className="flex items-center justify-between gap-3">
-      {page > 1 ? (
-        <Button asChild variant="outline">
-          <Link href={href(page - 1)} scroll={false}>
-            <ChevronLeft aria-hidden="true" />
-            Newer
-          </Link>
-        </Button>
-      ) : (
-        <Button variant="outline" disabled>
-          <ChevronLeft aria-hidden="true" />
-          Newer
-        </Button>
-      )}
-      <p className="text-sm text-muted-foreground tabular-nums">
-        Page {page} of {pageCount}
-      </p>
-      {page < pageCount ? (
-        <Button asChild variant="outline">
-          <Link href={href(page + 1)} scroll={false}>
-            Older
-            <ChevronRight aria-hidden="true" />
-          </Link>
-        </Button>
-      ) : (
-        <Button variant="outline" disabled>
-          Older
-          <ChevronRight aria-hidden="true" />
-        </Button>
-      )}
-    </nav>
   );
 }
 
@@ -357,7 +202,7 @@ export function MovementsList({
       {data.total > 0 && (
         <ResponsiveList rows={data.rows} columns={columns} empty="" testId="movement" />
       )}
-      <Pager page={data.page} pageCount={data.pageCount} href={pageHref} />
+      <Pager page={data.page} pageCount={data.pageCount} href={pageHref} label="Movement pages" />
     </div>
   );
 }

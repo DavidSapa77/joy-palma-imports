@@ -49,6 +49,15 @@ import { createProductAction, updateProductAction } from "@/server/actions/produ
 import type { CategoryOption } from "@/server/queries/categories";
 import type { ProductDetail } from "@/server/queries/products";
 
+/** A product just created from the form (prices in pesewas, as saved). */
+export type CreatedProduct = {
+  id: string;
+  name: string;
+  sku: string;
+  unit: ProductFormData["unit"];
+  costPrice: number | null;
+};
+
 const NO_CATEGORY = "__none";
 type FieldName = keyof ProductFormValues;
 const FIELD_NAMES = new Set<string>(Object.keys(initialValues(null, "")));
@@ -83,6 +92,8 @@ export function ProductForm({
   categories,
   suggestedSku,
   defaultLowStockThreshold,
+  onCreated,
+  onCancel,
 }: {
   mode: ProductFormMode;
   /** The product being edited (null when creating). */
@@ -91,6 +102,13 @@ export function ProductForm({
   categories: CategoryOption[];
   suggestedSku: string;
   defaultLowStockThreshold: number;
+  /**
+   * Embedded use (e.g. "+ New product" on the stock-in form): called after a
+   * create instead of offering a stock-in and leaving the page.
+   */
+  onCreated?: (product: CreatedProduct) => void;
+  /** Embedded use: Cancel closes the host instead of going back to the products list. */
+  onCancel?: () => void;
 }) {
   const router = useRouter();
   const role = useRole();
@@ -113,7 +131,7 @@ export function ProductForm({
   // Free the object URL of a previewed file.
   useEffect(() => () => void (filePreview && URL.revokeObjectURL(filePreview)), [filePreview]);
 
-  const submit = form.handleSubmit(() => {
+  const submit = form.handleSubmit((parsed) => {
     const raw = form.getValues();
     const formData = new FormData();
     for (const [key, value] of Object.entries(raw)) formData.set(key, value ?? "");
@@ -139,6 +157,17 @@ export function ProductForm({
         return;
       }
       setError(null);
+      if ("sku" in result && onCreated) {
+        toast.success(`${result.name} added`);
+        onCreated({
+          id: result.productId,
+          name: result.name,
+          sku: result.sku,
+          unit: parsed.unit,
+          costPrice: isEditable(rules.costPrice) ? parsed.costPrice : null,
+        });
+        return;
+      }
       if ("sku" in result) {
         setCreated({ id: result.productId, name: result.name, sku: result.sku });
         return;
@@ -390,9 +419,15 @@ export function ProductForm({
         </Section>
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button asChild variant="outline">
-            <Link href={product ? `/products/${product.id}` : "/products"}>Cancel</Link>
-          </Button>
+          {onCancel ? (
+            <Button type="button" variant="outline" onClick={onCancel}>
+              Cancel
+            </Button>
+          ) : (
+            <Button asChild variant="outline">
+              <Link href={product ? `/products/${product.id}` : "/products"}>Cancel</Link>
+            </Button>
+          )}
           <Button type="submit" disabled={pending}>
             {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
             {product ? "Save changes" : "Add product"}

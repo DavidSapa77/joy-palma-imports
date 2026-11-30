@@ -81,7 +81,8 @@ test("Owner creates a product, is offered a stock-in, then changes its price", a
   await expect(prompt).toContainText(name);
   await prompt.getByRole("link", { name: "Receive stock" }).click();
   await expect(page).toHaveURL(/\/stock\/in\/new\?productId=/);
-  await expect(page.getByTestId("page-placeholder")).toContainText(name);
+  await expect(page.getByRole("combobox", { name: `Product, line 1: ${name}` })).toBeVisible();
+  await expect(page.getByLabel("Unit cost, line 1")).toHaveValue("800.00");
 
   // Find it in the list and open it by tapping the row / card.
   await page.goto(`/products?q=${encodeURIComponent(name)}`);

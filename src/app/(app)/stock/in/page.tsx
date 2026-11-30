@@ -1,17 +1,39 @@
 import type { Metadata } from "next";
 
-import { PagePlaceholder } from "@/components/layout/page-placeholder";
+import { StockInList } from "@/components/stock/stock-in-list";
+import { can } from "@/lib/permissions";
 import { guardRoute } from "@/lib/route-guard.server";
+import { businessToday } from "@/lib/stock-in-rules";
+import { parseStockInListParams } from "@/lib/validators/stock-in";
+import { getFormatters, getSettings } from "@/server/queries/settings";
+import { listStockIns, listSuppliers } from "@/server/queries/stock-in";
 
 export const metadata: Metadata = { title: "Stock-In · Joy Palma Imports" };
 
-export default async function StockInPage() {
-  await guardRoute("/stock/in");
+/** Stock-in history (UI spec §4.10): Owner, Manager, Viewer (stock.view). */
+export default async function StockInPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { user } = await guardRoute("/stock/in");
+  const params = parseStockInListParams(await searchParams);
+  const [settings, format] = await Promise.all([getSettings(), getFormatters()]);
+  const [result, suppliers] = await Promise.all([
+    listStockIns(params, {
+      role: user.role,
+      timeZone: settings.timeZone,
+      today: businessToday(new Date(), settings.timeZone),
+    }),
+    listSuppliers(),
+  ]);
   return (
-    <PagePlaceholder
-      heading="Receive stock"
-      description="Record a shipment: products, quantities and unit costs, plus the stock-in history."
-      plannedFor="Phase 5"
+    <StockInList
+      params={{ ...params, page: result.page }}
+      result={result}
+      suppliers={suppliers}
+      format={format}
+      canReceive={can(user.role, "stock.in")}
     />
   );
 }
