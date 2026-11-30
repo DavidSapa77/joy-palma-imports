@@ -28,6 +28,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Can, useCan } from "@/components/auth/can";
 import { ProductActionsMenu } from "@/components/products/product-actions";
 import { useFormatters } from "@/components/settings/settings-provider";
+import { StockBadge } from "@/components/products/stock-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -48,7 +49,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { stockBadgeLabel, type StockStatus } from "@/lib/stock-status";
 import { UNIT_LABELS } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import {
@@ -80,29 +80,6 @@ const SORTABLE: Partial<Record<string, ProductSortKey>> = {
 const ALIGN_RIGHT = new Set(["price", "cost", "sold", "actions"]);
 
 const productHref = (id: string) => `/products/${encodeURIComponent(id)}`;
-
-const STOCK_BADGE_VARIANT: Record<StockStatus, "success" | "warning" | "danger"> = {
-  IN_STOCK: "success",
-  LOW: "warning",
-  OUT: "danger",
-};
-
-export function StockBadge({
-  row,
-}: {
-  row: Pick<ProductListRow, "quantityInStock" | "stockStatus">;
-}) {
-  return (
-    <Badge
-      variant={STOCK_BADGE_VARIANT[row.stockStatus]}
-      data-testid="stock-badge"
-      data-status={row.stockStatus}
-      className="tabular-nums"
-    >
-      {stockBadgeLabel(row.quantityInStock, row.stockStatus)}
-    </Badge>
-  );
-}
 
 function ProductThumb({ row }: { row: ProductListRow }) {
   return (

@@ -1,7 +1,7 @@
 import type { RequestStatus } from "@prisma/client";
 import type { ReactNode } from "react";
 
-import { StockBadge } from "@/components/products/product-list";
+import { StockBadge } from "@/components/products/stock-badge";
 import { Pager, ResponsiveList, type Column } from "@/components/ui/responsive-list";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
