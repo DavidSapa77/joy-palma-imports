@@ -1,4 +1,4 @@
-import type { Role } from "@prisma/client";
+import type { PaymentMethod, Role } from "@prisma/client";
 
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 
@@ -21,6 +21,15 @@ export const PAYMENT_METHOD_SHORT_LABELS: Readonly<Record<SalePaymentMethod, str
   MOBILE_MONEY: "MoMo",
   BANK_TRANSFER: "Bank",
   CARD: "Card",
+};
+
+/** Full names for receipts and the sales history (every stored method, incl. OTHER). */
+export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
+  CASH: "Cash",
+  MOBILE_MONEY: "Mobile Money",
+  BANK_TRANSFER: "Bank Transfer",
+  CARD: "Card",
+  OTHER: "Other",
 };
 
 // ---------------------------------------------------------------------------

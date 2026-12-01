@@ -728,7 +728,9 @@ export function NewSaleForm({
           <DialogFooter>
             {recorded && (
               <Button asChild variant="outline">
-                <Link href={`/sales/${encodeURIComponent(recorded.saleId)}`}>Print receipt</Link>
+                <Link href={`/sales/${encodeURIComponent(recorded.saleId)}?print=1`}>
+                  Print receipt
+                </Link>
               </Button>
             )}
             <Button type="button" autoFocus onClick={() => setRecorded(null)}>

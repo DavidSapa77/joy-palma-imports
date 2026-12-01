@@ -244,3 +244,22 @@
     cursor: pointer;
   }
 }
+
+/*
+ * Printing (receipts, UI spec §4.6). The app shell hides its chrome with
+ * print:hidden; the sale page sets the @page size for 80 mm or A4 paper.
+ */
+@media print {
+  body {
+    background: #fff;
+  }
+  /* Keep the red VOID stamp and dashed rules when "background graphics" is off. */
+  .receipt,
+  .receipt * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+}

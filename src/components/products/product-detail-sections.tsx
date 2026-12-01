@@ -1,5 +1,6 @@
 import type { RequestStatus } from "@prisma/client";
 import type { ReactNode } from "react";
+import Link from "next/link";
 
 import { StockBadge } from "@/components/products/stock-badge";
 import { Pager, ResponsiveList, type Column } from "@/components/ui/responsive-list";
@@ -95,6 +96,20 @@ function Stat({
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
+/** A receipt number linking to the sale (only rendered for roles that can open it). */
+function ReceiptLink({ saleId, label }: { saleId?: string; label?: string }) {
+  if (!label) return "";
+  if (!saleId) return label;
+  return (
+    <Link
+      href={`/sales/${encodeURIComponent(saleId)}`}
+      className="inline-flex min-h-11 items-center font-medium text-primary tabular-nums underline-offset-4 hover:underline sm:min-h-0"
+    >
+      {label}
+    </Link>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Sales tab: recent lines
 
@@ -111,7 +126,13 @@ export function RecentSalesList({
   const columns: Column<SaleLineRow>[] = [
     { id: "date", header: "Date", cell: (r) => format.dateTime(r.soldAt), primary: true },
     ...(access.saleDetails
-      ? [{ id: "receipt", header: "Receipt", cell: (r: SaleLineRow) => r.receiptNumber ?? "" }]
+      ? [
+          {
+            id: "receipt",
+            header: "Receipt",
+            cell: (r: SaleLineRow) => <ReceiptLink saleId={r.saleId} label={r.receiptNumber} />,
+          },
+        ]
       : []),
     { id: "qty", header: "Qty", cell: (r) => r.quantity.toLocaleString("en-GB"), align: "right" },
     ...(access.saleAmounts
@@ -185,7 +206,11 @@ export function MovementsList({
       ),
     },
     { id: "balance", header: "Balance after", cell: (r) => r.balanceAfter, align: "right" },
-    { id: "reference", header: "Reference", cell: (r) => r.reference },
+    {
+      id: "reference",
+      header: "Reference",
+      cell: (r) => (r.saleId ? <ReceiptLink saleId={r.saleId} label={r.reference} /> : r.reference),
+    },
     { id: "user", header: "By", cell: (r) => r.userName },
   ];
   return (

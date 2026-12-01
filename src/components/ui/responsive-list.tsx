@@ -8,6 +8,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableFooter,
   TableHead,
   TableHeader,
   TableRow,
@@ -28,16 +29,24 @@ export type Column<Row> = {
   primary?: boolean;
 };
 
+/**
+ * An optional totals row: `cells` by column id under the table (desktop), and
+ * `card` as a last card on phones.
+ */
+export type ListFooter = { cells: Partial<Record<string, ReactNode>>; card: ReactNode };
+
 export function ResponsiveList<Row extends { id: string }>({
   rows,
   columns,
   empty,
   testId,
+  footer,
 }: {
   rows: Row[];
   columns: Column<Row>[];
   empty: string;
   testId: string;
+  footer?: ListFooter;
 }) {
   if (rows.length === 0) {
     return (
@@ -85,6 +94,24 @@ export function ResponsiveList<Row extends { id: string }>({
               </TableRow>
             ))}
           </TableBody>
+          {footer && (
+            <TableFooter>
+              <TableRow data-testid={`${testId}-footer`}>
+                {columns.map((c) => (
+                  <TableCell
+                    key={c.id}
+                    data-column={c.id}
+                    className={cn(
+                      "font-semibold first:pl-4 last:pr-4",
+                      c.align === "right" && "text-right tabular-nums",
+                    )}
+                  >
+                    {footer.cells[c.id]}
+                  </TableCell>
+                ))}
+              </TableRow>
+            </TableFooter>
+          )}
         </Table>
       </Card>
       <ul className="flex flex-col gap-2 sm:hidden">
@@ -111,6 +138,11 @@ export function ResponsiveList<Row extends { id: string }>({
             </Card>
           </li>
         ))}
+        {footer && (
+          <li data-testid={`${testId}-footer-card`}>
+            <Card className="gap-1.5 bg-muted/50 px-4 py-3 text-sm">{footer.card}</Card>
+          </li>
+        )}
       </ul>
     </>
   );

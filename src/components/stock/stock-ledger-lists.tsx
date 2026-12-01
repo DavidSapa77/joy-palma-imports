@@ -118,8 +118,14 @@ function Reference({ reference }: { reference: MovementReference }) {
         </Link>
       );
     case "sale":
-      // The sale detail page arrives with Phase 6 (PLAN 6.5); until then the receipt number is shown.
-      return <span className="tabular-nums">{reference.label}</span>;
+      return (
+        <Link
+          href={`/sales/${encodeURIComponent(reference.id)}`}
+          className={cn(LINK, "tabular-nums")}
+        >
+          {reference.label}
+        </Link>
+      );
     default:
       return <span className="text-muted-foreground">{reference.label}</span>;
   }

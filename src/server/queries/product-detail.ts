@@ -67,7 +67,8 @@ export type SaleLineRow = {
   id: string;
   soldAt: Date;
   quantity: number;
-  /** Only with sale.viewAll. */
+  /** Only with sale.viewAll (links to /sales/[saleId]). */
+  saleId?: string;
   receiptNumber?: string;
   soldByName?: string;
   /** Pesewas; only with report.revenue. */
@@ -85,6 +86,8 @@ export type MovementRow = {
   balanceAfter: number;
   /** Receipt number, stock-in reference or adjustment reason. */
   reference: string;
+  /** Sales and voids: the sale, for a link to its receipt. */
+  saleId?: string;
   /** Adjustment reason, for adjustments. */
   reason?: AdjustmentReason;
   userName: string;
@@ -192,6 +195,7 @@ async function loadSales(productId: string, access: ProductPageAccess): Promise<
       lineCost: access.profit,
       sale: {
         select: {
+          id: true,
           soldAt: true,
           receiptNumber: access.saleDetails,
           soldBy: access.saleDetails ? { select: { name: true } } : false,
@@ -202,6 +206,7 @@ async function loadSales(productId: string, access: ProductPageAccess): Promise<
   return lines.map((l) => {
     const row: SaleLineRow = { id: l.id, soldAt: l.sale.soldAt, quantity: l.quantity };
     if (access.saleDetails) {
+      row.saleId = l.sale.id;
       row.receiptNumber = l.sale.receiptNumber;
       row.soldByName = l.sale.soldBy?.name;
     }
@@ -273,6 +278,8 @@ async function loadMovements(productId: string, requestedPage: number): Promise<
               : "—"
             : (receipt.get(m.referenceId) ?? "—"),
       ...(adjustmentReason && { reason: adjustmentReason }),
+      ...((m.type === "SALE" || m.type === "SALE_VOID") &&
+        receipt.has(m.referenceId) && { saleId: m.referenceId }),
       userName: m.user.name,
     };
   });

@@ -48,12 +48,12 @@ export function AppShell({
   }
 
   return (
-    <div className="flex min-h-dvh bg-background">
+    <div className="flex min-h-dvh bg-background print:min-h-0 print:bg-white">
       {/* Desktop sidebar */}
       <aside
         data-collapsed={collapsed}
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex",
+          "sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex print:hidden",
           collapsed ? "w-[72px]" : "w-60",
         )}
       >
@@ -86,7 +86,7 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur lg:h-16 lg:gap-3 lg:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur lg:h-16 lg:gap-3 lg:px-6 print:hidden">
           <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-foreground lg:text-2xl">
             {pageTitle(pathname)}
           </h1>
@@ -102,7 +102,8 @@ export function AppShell({
           <UserMenu user={user} />
         </header>
 
-        <main className="mx-auto w-full max-w-[1280px] flex-1 p-4 pb-28 sm:p-6 sm:pb-28 lg:pb-6">
+        {/* Printing (receipts): only the page content, no app chrome. */}
+        <main className="mx-auto w-full max-w-[1280px] flex-1 p-4 pb-28 sm:p-6 sm:pb-28 lg:pb-6 print:max-w-none print:p-0">
           {children}
         </main>
       </div>

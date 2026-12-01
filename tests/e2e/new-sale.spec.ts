@@ -161,7 +161,7 @@ test("Sales Staff sells two products: total is right and stock drops on both", a
   );
   await expect(dialog.getByRole("link", { name: "Print receipt" })).toHaveAttribute(
     "href",
-    /^\/sales\/[^/]+$/,
+    /^\/sales\/[^/?]+\?print=1$/,
   );
   await page.screenshot({ path: `${SCREENSHOTS}/new-sale-done-${project}.png` });
 
