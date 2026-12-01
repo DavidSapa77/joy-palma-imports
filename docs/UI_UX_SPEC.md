@@ -230,7 +230,7 @@ Each chart has an accessible table alternative and tooltips with exact values.
 Table: Name, Email, Role badge, Status, Last login. Actions: Add user (name, email, role, temporary password generated & shown once), Edit role, Reset password, Deactivate/Reactivate. Owner cannot deactivate themselves or remove the last Owner.
 
 ### 4.15 Admin — Settings
-Sections: Business profile (name, logo, address, phone, email), Regional (currency code & symbol, time zone), Inventory (default low-stock threshold), Receipt (footer text, preview).
+Sections: Business profile (name, logo, address, phone, email), Regional (currency code & symbol, time zone), Inventory (default low-stock threshold, import lead time in days — how far restock suggestions look ahead for seasonal peaks, default 90), Receipt (footer text, preview).
 
 ### 4.16 Admin — Audit Log
 Filterable list: When, Who, Action, Entity, summary ("Changed price of Product A from ₵40.00 to ₵45.00"). Expand for before/after JSON diff.

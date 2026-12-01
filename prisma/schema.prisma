@@ -302,6 +302,7 @@ model Setting {
   currencySymbol           String   @default("₵")
   timeZone                 String   @default("Africa/Accra")
   defaultLowStockThreshold Int      @default(5)
+  importLeadTimeDays       Int      @default(90)
   receiptFooter            String?
   updatedAt                DateTime @updatedAt
 }

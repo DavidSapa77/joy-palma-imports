@@ -464,8 +464,14 @@ const ACTION_BADGE: Record<RestockAction, "success" | "gold" | "secondary" | "da
   STOP_IMPORTING: "danger",
 };
 
-export async function RestockCard({ ctx }: { ctx: DashboardContext }) {
-  const rows = (await getRestockSuggestions(ctx)).slice(0, 5);
+export async function RestockCard({
+  ctx,
+  leadTimeDays,
+}: {
+  ctx: DashboardContext;
+  leadTimeDays: number;
+}) {
+  const rows = (await getRestockSuggestions(ctx, { leadTimeDays })).slice(0, 5);
   return (
     <DashCard testId="restock-card" title="Restock suggestions">
       {rows.length === 0 ? (

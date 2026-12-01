@@ -28,6 +28,7 @@ const SELECT = {
   currencySymbol: true,
   timeZone: true,
   defaultLowStockThreshold: true,
+  importLeadTimeDays: true,
   receiptFooter: true,
 } as const;
 

@@ -6,9 +6,11 @@ import {
   calendarDaysBetween,
   compareRestock,
   detectSeason,
+  detectYearlyPeak,
   expectedUnits,
   marginPct,
   monthSpanLabel,
+  monthSpanWithYears,
   percentChange,
   percentOf,
   restockAction,
@@ -233,6 +235,7 @@ describe("seasons (look ahead to last year's coming 90 days)", () => {
 
   it("detects a peak: ≥ 5 units and ≥ 1.5× the normal 90-day pace", () => {
     expect(umbrellaSeason).toEqual({
+      lookaheadDays: 90,
       upcomingUnits: 22,
       normalUnits: 5.7, // 23 a year ≈ 5.7 per 90 days
       ratio: 3.9,
@@ -339,5 +342,100 @@ describe("restockReason", () => {
       "Air fryer":
         "No sales in the last 60 days, not carried, 1 open request; too few requests to import yet",
     });
+  });
+});
+
+describe("lead time (Settings → Import lead time)", () => {
+  it("compares last year's look-ahead window with the pace for that many days", () => {
+    const months = [{ month: "2022-07", units: 8 }];
+    // 8 in the window, 9 a year: normal for 90 days = 2.2 → 3.6×; for 150 days = 3.7 → 2.2×.
+    expect(detectSeason({ upcomingUnits: 8, yearUnits: 9, upcomingMonths: months })).toMatchObject({
+      lookaheadDays: 90,
+      ratio: 3.6,
+    });
+    const long = detectSeason({
+      upcomingUnits: 8,
+      yearUnits: 9,
+      upcomingMonths: months,
+      lookaheadDays: 150,
+    });
+    expect(long).toMatchObject({ lookaheadDays: 150, normalUnits: 3.7, ratio: 2.2 });
+    // A long window needs proportionally more: 8 of 20 a year is 1.6× for 90 days, 0.97× for 150.
+    expect(detectSeason({ upcomingUnits: 8, yearUnits: 20, upcomingMonths: months })).toMatchObject(
+      { ratio: 1.6 },
+    );
+    expect(
+      detectSeason({ upcomingUnits: 8, yearUnits: 20, upcomingMonths: months, lookaheadDays: 150 }),
+    ).toBeNull();
+    expect(expectedUnits({ ...base(), season: long })).toBe(3); // 8 per 150 days ≈ 3 per 60
+  });
+
+  function base() {
+    return { inCatalogue: true, unitsSold: 0, stock: 3, openRequests: 0 };
+  }
+});
+
+describe("yearly peaks (never Stop importing)", () => {
+  const year = (units: number[], startYear = 2025, startMonth = 12) =>
+    units.map((u, i) => {
+      const d = new Date(Date.UTC(startYear, startMonth - 1 + i, 1));
+      return {
+        month: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`,
+        units: u,
+      };
+    });
+  // Kids' school shoes, Dec 2025 → Nov 2026: Jan 1, Mar 1, May 1, Aug 4, Sep 5, Oct 2.
+  const shoes = year([0, 1, 0, 1, 0, 1, 0, 0, 4, 5, 2, 0]);
+
+  it("finds the best month ≥ 1.5× the normal monthly pace and its strong neighbours", () => {
+    expect(detectYearlyPeak(shoes, "2026-12")).toEqual({
+      peakFrom: "2026-08",
+      peakTo: "2026-09", // October's 2 is less than half of September's 5
+      peakUnits: 9,
+      normalMonthly: 1.2,
+      nextPeak: "2027-08",
+    });
+  });
+
+  it("needs ≥ 5 units in the peak and ≥ 1.5× the pace", () => {
+    expect(detectYearlyPeak(year([0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0]), "2026-12")).toBeNull();
+    // Flat sales: no month stands out.
+    expect(detectYearlyPeak(year(Array.from({ length: 12 }, () => 3)), "2026-12")).toBeNull();
+    expect(detectYearlyPeak(year(Array.from({ length: 12 }, () => 0)), "2026-12")).toBeNull();
+    expect(detectYearlyPeak(year([5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), "2026-12")).toMatchObject({
+      peakFrom: "2025-12",
+      nextPeak: "2026-12", // this month
+    });
+  });
+
+  it("keeps a peaked product from Stop importing and labels the next peak", () => {
+    const yearlyPeak = detectYearlyPeak(shoes, "2026-12");
+    const [row, plain] = scoreRestock([
+      { inCatalogue: true, unitsSold: 2, stock: 21, openRequests: 0, yearlyPeak, name: "Shoes" },
+      { inCatalogue: true, unitsSold: 2, stock: 21, openRequests: 0, name: "Plain" },
+      { inCatalogue: true, unitsSold: 40, stock: 10, openRequests: 0, name: "Top" },
+    ]);
+    expect(plain!.action).toBe("STOP_IMPORTING");
+    expect(row).toMatchObject({ action: "HOLD", score: 3 });
+    expect(restockActionLabel(row!.action, null, "2026-12", yearlyPeak)).toBe(
+      "Seasonal — next peak August",
+    );
+    expect(restockReason(row!)).toBe(
+      "Sold 9 in Aug–Sep 2026; next peak in Aug — 2 sold in the last 60 days, 21 in stock (~630 days)",
+    );
+    expect(restockActionLabel("HOLD", null, "2026-08", yearlyPeak)).toBe(
+      "Seasonal — next peak August",
+    );
+    const now = detectYearlyPeak(year([16, 0, 0, 2, 2, 2, 2, 2, 2, 2, 2, 2]), "2026-12");
+    expect(restockActionLabel("HOLD", null, "2026-12", now)).toBe("Seasonal — peak this month");
+    // A plain Hold or another action keeps its usual label.
+    expect(restockActionLabel("HOLD", null, "2026-12", null)).toBe("Hold");
+    expect(restockActionLabel("IMPORT_MORE", null, "2026-12", yearlyPeak)).toBe("Import more");
+  });
+
+  it("writes spans across a new year with both years", () => {
+    expect(monthSpanWithYears("2026-08", "2026-09")).toBe("Aug–Sep 2026");
+    expect(monthSpanWithYears("2026-08", "2026-08")).toBe("Aug 2026");
+    expect(monthSpanWithYears("2025-12", "2026-01")).toBe("Dec 2025–Jan 2026");
   });
 });

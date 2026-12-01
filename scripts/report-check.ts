@@ -20,8 +20,12 @@ const RUNS = 3;
 
 async function main() {
   if (existsSync(".env")) process.loadEnvFile(".env");
-  const setting = await prisma.setting.findUnique({ where: { id: 1 }, select: { timeZone: true } });
+  const setting = await prisma.setting.findUnique({
+    where: { id: 1 },
+    select: { timeZone: true, importLeadTimeDays: true },
+  });
   const timeZone = setting?.timeZone ?? DEFAULT_TIME_ZONE;
+  const leadTimeDays = setting?.importLeadTimeDays ?? 90;
   const ctx: reports.ReportContext = { role: "OWNER", timeZone };
   const year = getPeriodRange("last12Months", timeZone);
   const month = getPeriodRange("thisMonth", timeZone);
@@ -39,7 +43,7 @@ async function main() {
     ["getSeasonality (12 months)", () => reports.getSeasonality("last12Months", {}, ctx)],
     ["getCategoryPerformance (12 months)", () => reports.getCategoryPerformance(year, ctx)],
     ["getMostRequested (12 months)", () => reports.getMostRequested(year, {}, ctx)],
-    ["getRestockSuggestions", () => reports.getRestockSuggestions(ctx)],
+    ["getRestockSuggestions", () => reports.getRestockSuggestions(ctx, { leadTimeDays })],
     ["getStaffActivity (12 months)", () => reports.getStaffActivity(year, ctx)],
   ];
 
@@ -84,7 +88,7 @@ async function main() {
     );
   }
 
-  const restock = await reports.getRestockSuggestions(ctx);
+  const restock = await reports.getRestockSuggestions(ctx, { leadTimeDays });
   const line = (r: reports.RestockSuggestion) =>
     `  ${String(r.score).padStart(3)}/100 ${r.actionLabel}: ${r.name}` +
     `${r.inCatalogue ? "" : " (not carried)"} — ${r.reason}`;
@@ -102,7 +106,7 @@ async function main() {
     if (rows.length) console.log(`\n${RESTOCK_ACTION_LABELS[action]} (${rows.length}):`);
     rows.forEach((r) => console.log(line(r)));
   }
-  const otherSeasons = restock.filter((r) => r.season && r.action !== "SEASONAL");
+  const otherSeasons = restock.filter((r) => (r.season || r.yearlyPeak) && r.action !== "SEASONAL");
   if (otherSeasons.length) console.log("\nSeasonal products with another action:");
   otherSeasons.forEach((r) => console.log(line(r)));
 

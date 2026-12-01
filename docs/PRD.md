@@ -156,6 +156,7 @@ The system will be used by roughly 4–10 people, each with their own login. Acc
 - Business name, logo, address, phone (shown on receipts).
 - Currency (default **GHS ₵**; display-only setting, the system is single-currency).
 - Default low-stock threshold.
+- Import lead time in days (default 90): how far ahead restock suggestions look for seasonal peaks.
 - Time zone (default Africa/Accra).
 
 ### 5.2 Out of scope (v1)

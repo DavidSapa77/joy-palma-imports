@@ -53,7 +53,8 @@ vi.mock("next/cache", () => ({
 
 const categories = await import("@/server/actions/categories");
 const { saveSettingsAction } = await import("@/server/actions/settings");
-const { getSettings, getFormatters, SETTINGS_TAG } = await import("@/server/queries/settings");
+const { getSettings, getFormatters, loadSettings, SETTINGS_TAG } =
+  await import("@/server/queries/settings");
 const { listCategories } = await import("@/server/queries/categories");
 const { DEFAULT_SETTINGS } = await import("@/lib/validators/settings");
 const { revalidateTag, revalidatePath } = await import("next/cache");
@@ -248,6 +249,7 @@ const form = (overrides: Record<string, string | File> = {}) => {
     currencySymbol: "₵",
     timeZone: "Africa/Accra",
     defaultLowStockThreshold: "5",
+    importLeadTimeDays: "90",
     receiptFooter: "Thank you!",
     ...overrides,
   };
@@ -322,8 +324,28 @@ describe("settings", () => {
     expect(await audits("Setting", "1")).toHaveLength(count);
   });
 
+  it("saves the import lead time (7–365 days), and the database refuses anything else", async () => {
+    await actAs("OWNER");
+    expect((await saveSettingsAction(form())).ok).toBe(true); // known baseline
+    expect(await saveSettingsAction(form({ importLeadTimeDays: "120" }))).toMatchObject({
+      ok: true,
+      changed: ["importLeadTimeDays"],
+    });
+    expect((await loadSettings()).importLeadTimeDays).toBe(120);
+
+    const tooShort = await saveSettingsAction(form({ importLeadTimeDays: "3" }));
+    expect(tooShort.ok).toBe(false);
+    if (!tooShort.ok)
+      expect(Object.keys(tooShort.fieldErrors ?? {})).toEqual(["importLeadTimeDays"]);
+    await expect(
+      prisma.setting.update({ where: { id: 1 }, data: { importLeadTimeDays: 400 } }),
+    ).rejects.toThrow();
+
+    expect((await saveSettingsAction(form())).ok).toBe(true); // back to 90
+    expect((await loadSettings()).importLeadTimeDays).toBe(90);
+  });
+
   it("falls back to defaults when no settings row exists", async () => {
-    const { loadSettings } = await import("@/server/queries/settings");
     const row = await prisma.setting.findUnique({ where: { id: 1 } });
     await prisma.setting.deleteMany({ where: { id: 1 } });
     try {

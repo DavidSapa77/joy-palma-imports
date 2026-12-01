@@ -17,6 +17,7 @@ const valid: SettingsInput = {
   currencySymbol: "₵",
   timeZone: "Africa/Accra",
   defaultLowStockThreshold: "5",
+  importLeadTimeDays: "90",
   receiptFooter: "  Thank you!  ",
 };
 
@@ -39,6 +40,7 @@ describe("settings validation", () => {
       currencySymbol: "₵",
       timeZone: "Africa/Accra",
       defaultLowStockThreshold: 5,
+      importLeadTimeDays: 90,
       receiptFooter: "Thank you!",
     });
   });
@@ -66,6 +68,10 @@ describe("settings validation", () => {
     [{ defaultLowStockThreshold: "2.5" }, "defaultLowStockThreshold"],
     [{ defaultLowStockThreshold: "lots" }, "defaultLowStockThreshold"],
     [{ defaultLowStockThreshold: "100001" }, "defaultLowStockThreshold"],
+    [{ importLeadTimeDays: "6" }, "importLeadTimeDays"],
+    [{ importLeadTimeDays: "366" }, "importLeadTimeDays"],
+    [{ importLeadTimeDays: "45.5" }, "importLeadTimeDays"],
+    [{ importLeadTimeDays: "" }, "importLeadTimeDays"],
     [{ phone: "call me" }, "phone"],
     [{ email: "not-an-email" }, "email"],
     [{ receiptFooter: "x".repeat(301) }, "receiptFooter"],

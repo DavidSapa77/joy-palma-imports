@@ -27,6 +27,7 @@ type Values = {
   currencySymbol: string;
   timeZone: string;
   defaultLowStockThreshold: string;
+  importLeadTimeDays: string;
   receiptFooter: string;
 };
 
@@ -40,6 +41,7 @@ const toValues = (s: AppSettings): Values => ({
   currencySymbol: s.currencySymbol,
   timeZone: s.timeZone,
   defaultLowStockThreshold: String(s.defaultLowStockThreshold),
+  importLeadTimeDays: String(s.importLeadTimeDays),
   receiptFooter: s.receiptFooter ?? "",
 });
 
@@ -270,6 +272,19 @@ export function SettingsForm({
               className: "sm:max-w-40",
             }),
             "Products with this many units or fewer show as low stock, unless the product sets its own.",
+          )}
+          {field(
+            "importLeadTimeDays",
+            "Import lead time (days)",
+            input("importLeadTimeDays", {
+              type: "number",
+              inputMode: "numeric",
+              min: 7,
+              max: 365,
+              step: 1,
+              className: "sm:max-w-40",
+            }),
+            "How long a shipment takes to arrive. Restock suggestions look this far ahead for seasonal peaks.",
           )}
         </Section>
 

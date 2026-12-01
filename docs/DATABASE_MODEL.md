@@ -234,6 +234,7 @@ Index: `(entityType, entityId)`, `(createdAt)`.
 | currencySymbol | String | default `₵` |
 | timeZone | String | default `Africa/Accra` |
 | defaultLowStockThreshold | Int | default 5 |
+| importLeadTimeDays | Int | default 90; 7–365 (CHECK). Days a shipment takes to arrive: restock suggestions look this far ahead for seasonal peaks (§7.1). Added in Phase 8 |
 | receiptFooter | String? | |
 | updatedAt | DateTime | |
 
@@ -558,6 +559,7 @@ model Setting {
   currencySymbol           String   @default("₵")
   timeZone                 String   @default("Africa/Accra")
   defaultLowStockThreshold Int      @default(5)
+  importLeadTimeDays       Int      @default(90)
   receiptFooter            String?
   updatedAt                DateTime @updatedAt
 }
@@ -577,6 +579,8 @@ ALTER TABLE "SaleItem"    ADD CONSTRAINT saleitem_qty_pos       CHECK ("quantity
 ALTER TABLE "StockInItem" ADD CONSTRAINT stockinitem_qty_pos    CHECK ("quantity" > 0);
 ALTER TABLE "Sale"        ADD CONSTRAINT sale_discount_valid    CHECK ("discount" >= 0 AND "discount" <= "subtotal");
 ALTER TABLE "Setting"     ADD CONSTRAINT setting_single_row     CHECK ("id" = 1);
+-- Phase 8 (migration 20261202090000_import_lead_time):
+ALTER TABLE "Setting"     ADD CONSTRAINT setting_lead_time_range CHECK ("importLeadTimeDays" BETWEEN 7 AND 365);
 ```
 
 ## 6. Transaction flows
@@ -663,22 +667,24 @@ Implemented in `src/server/queries/reports.ts` (SQL) and `src/lib/report-math.ts
 
 **Restock suggestions** (`getRestockSuggestions`, window = the 60 days ending now). Candidates: every unarchived product, plus items with open requests in the window that aren't carried (free text, or an archived product).
 
-- **Seasons (look-ahead).** Imports take weeks to arrive, so for each unarchived product the query compares the units sold in the **coming 90 days last year** (from today's business date one year ago, e.g. now = 1 Dec 2026 → 1 Dec 2025 – 1 Mar 2026) with its **normal pace** (units in the last 365 days × 90 ÷ 365). The product is **seasonal** when that period sold **≥ 5 units and ≥ 1.5×** the normal pace (`SEASON_RULES`). Its *peak* is the best month of that period plus the neighbouring months that sold at least half as much (e.g. "Aug–Sep").
-- **Expected units** = units sold in the window; for a seasonal product, the larger of that and last year's coming 90 days scaled to 60 days. Velocity and days of stock left use expected units.
+- **Seasons (look-ahead).** Imports take weeks to arrive, so for each unarchived product the query compares the units sold in the **coming L days last year** — L = Settings → **Import lead time (days)**, default 90 — from today's business date one year ago (e.g. now = 1 Dec 2026, L = 90 → 1 Dec 2025 – 1 Mar 2026), with its **normal pace** for L days (units in the last 365 days × L ÷ 365). The product is **seasonal** when that period sold **≥ 5 units and ≥ 1.5×** the normal pace (`detectSeason`, `SEASON_RULES`). Its *peak* is the best month of that period plus the neighbouring months that sold at least half as much (e.g. "Aug–Sep").
+- **Yearly peaks.** Separately, over the **12 complete months before this one** (business months), a product has a **yearly peak** when a month sold **≥ 1.5× its normal monthly pace** (total ÷ 12), the peak — that best month plus neighbouring months that are also ≥ 1.5× the pace and sold at least half as much — totals **≥ 5 units** (`detectYearlyPeak`). Its *next peak* is the next time the peak's first calendar month comes round (this month counts). A product with a yearly peak is **never "Stop importing"**.
+- **Expected units** = units sold in the window; for a seasonal product, the larger of that and last year's coming L days scaled to 60 days. Velocity and days of stock left use expected units.
 - Normalisation is against the best value in the same list: velocity = expected units ÷ most expected units of any candidate; demand = open requests ÷ most open requests.
 - Days of stock left = ⌊stock × 60 ÷ expected units⌋. Out of stock and wanted (sold or requested) = 0 days (scarcity 1). No estimate (nothing sold, or out of stock and nobody asked) = scarcity 0.
 - Score = round(100 × (0.5 velocity + 0.3 scarcity + 0.2 demand)).
 
 | Suggested action | Rule |
 |---|---|
-| **Seasonal — import before ‹month›** | seasonal **and** stock < units sold in last year's coming 90 days. The month is the start of the peak ("Seasonal — in season now" when the peak starts this month) |
+| **Seasonal — import before ‹month›** | seasonal (look-ahead) **and** stock < units sold in last year's coming L days. The month is the start of the peak ("Seasonal — in season now" when the peak starts this month) |
 | **Import more** | score ≥ 40 **and** days of stock left ≤ 60 (out of stock = 0) **and**, if nothing sold or is expected, ≥ 3 open requests |
-| **Stop importing** | **not seasonal**, in the catalogue and in stock, **no** open requests, sells at < 25% of the best seller's pace (velocity < 0.25), **and** ≥ 180 days of stock left (or nothing sold in the window) |
+| **Stop importing** | **no peak of either kind**, in the catalogue and in stock, **no** open requests, sells at < 25% of the best seller's pace (velocity < 0.25), **and** ≥ 180 days of stock left (or nothing sold in the window) |
 | **Hold** | everything else (good sellers with plenty of stock, items with a few requests, seasonal products whose stock already covers last year's season) |
+| **Hold** shown as **Seasonal — next peak ‹month›** | a Hold for a product with a yearly peak and no look-ahead season ("Seasonal — peak this month" when the next peak is this month) |
 
-A seasonal product is never "Stop importing". Every suggestion carries a one-line **reason** (`restockReason`), e.g. "Sold 5 in the last 60 days, out of stock, 3 open requests"; "Sold 24 in Aug–Sep last year (about 2.1× its normal pace); 3 in stock"; "Sold 14 in the last 60 days, 54 in stock (~231 days); enough stock for now"; "No sales in the last 60 days, 10 in stock, nobody asking".
+A product with a peak of either kind is never "Stop importing". Every suggestion carries a one-line **reason** (`restockReason`), e.g. "Sold 5 in the last 60 days, out of stock, 3 open requests"; "Sold 24 in Aug–Sep last year (about 2.1× its normal pace); 3 in stock"; "Sold 9 in Aug–Sep 2026; next peak in Aug — 2 sold in the last 60 days, 21 in stock (~630 days)"; "Sold 14 in the last 60 days, 54 in stock (~231 days); enough stock for now"; "No sales in the last 60 days, 10 in stock, nobody asking".
 
-Sorted by score, then Import more → Seasonal → Hold → Stop importing, then units sold. Thresholds live in `RESTOCK_THRESHOLDS` and `SEASON_RULES` (`lib/report-math.ts`); change both places together. Limit: the look-ahead is 90 days, so a peak further away (e.g. back-to-school in August, seen from December) is not flagged yet — it is from about three months before.
+Sorted by score, then Import more → Seasonal → Hold → Stop importing, then units sold. Thresholds live in `RESTOCK_THRESHOLDS` and `SEASON_RULES` (`lib/report-math.ts`); change both places together. Limit: with less than a year of history every month with a burst of sales looks like a peak, so many products show "Seasonal — next peak" at first; the yearly-peak rule only affects Hold vs Stop importing, never asks to import.
 
 `pnpm reports:check` runs every report against the database in `DATABASE_URL` (the seeded dev data), prints top sellers / slow movers / restock suggestions and fails if any query takes over 300 ms.
 

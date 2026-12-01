@@ -16,6 +16,8 @@ export type AppSettings = {
   currencySymbol: string;
   timeZone: string;
   defaultLowStockThreshold: number;
+  /** Days an import takes to arrive: how far restock suggestions look ahead for a seasonal peak. */
+  importLeadTimeDays: number;
   receiptFooter: string | null;
 };
 
@@ -30,8 +32,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   currencySymbol: DEFAULT_CURRENCY_SYMBOL,
   timeZone: DEFAULT_TIME_ZONE,
   defaultLowStockThreshold: 5,
+  importLeadTimeDays: 90,
   receiptFooter: null,
 };
+
+/** Import lead time limits (also a CHECK constraint on Setting). */
+export const MIN_LEAD_TIME_DAYS = 7;
+export const MAX_LEAD_TIME_DAYS = 365;
 
 /** Every IANA time zone this runtime knows (Node 22 / modern browsers). */
 export function timeZoneList(): string[] {
@@ -113,6 +120,11 @@ export const settingsSchema = z.object({
     .int("Enter a whole number")
     .min(0, "Can't be negative")
     .max(100_000, "Use at most 100,000"),
+  importLeadTimeDays: z.coerce
+    .number({ message: "Enter a whole number of days" })
+    .int("Enter a whole number of days")
+    .min(MIN_LEAD_TIME_DAYS, `Use at least ${MIN_LEAD_TIME_DAYS} days`)
+    .max(MAX_LEAD_TIME_DAYS, `Use at most ${MAX_LEAD_TIME_DAYS} days`),
   receiptFooter: optionalText(300, "Receipt footer"),
 });
 

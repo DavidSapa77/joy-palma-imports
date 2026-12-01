@@ -125,15 +125,18 @@ export const RESTOCK_THRESHOLDS = {
 
 /**
  * Seasons: imports take weeks to arrive, so the score looks at what sold in
- * the coming 90 days LAST year (from today's date last year) against the
- * product's normal pace (its average 90 days over the last 365 days).
+ * the coming lead-time days LAST year (from today's date last year; the
+ * "Import lead time" setting, default 90) against the product's normal pace
+ * (its average over the last 365 days). Separately, a peak anywhere in the
+ * last 12 months keeps a product from ever being "Stop importing".
  */
 export const SEASON_RULES = {
-  lookaheadDays: 90,
+  /** Default look-ahead: Settings → Import lead time (days). */
+  defaultLookaheadDays: 90,
   baseDays: 365,
-  /** Last year's coming period sold at least this many units… */
+  /** A peak sold at least this many units… */
   minUnits: 5,
-  /** …and at least this many times the normal 90-day pace. */
+  /** …and at least this many times the normal pace (2 × units ≥ 3 × normal). */
   minRatio: 1.5,
 } as const;
 
@@ -180,17 +183,21 @@ const monthIndex = (key: string) => Number(key.slice(5, 7)) - 1;
 export type MonthUnitsEntry = { /** "2025-08" */ month: string; units: number };
 
 export type SeasonInput = {
-  /** Units sold in the 90 days starting on today's date last year. */
+  /** Units sold in the look-ahead window starting on today's date last year. */
   upcomingUnits: number;
   /** Units sold in the last 365 days. */
   yearUnits: number;
   /** Those upcoming units by business month, oldest first. */
   upcomingMonths: readonly MonthUnitsEntry[];
+  /** Length of the look-ahead window (Import lead time); default 90. */
+  lookaheadDays?: number;
 };
 
 export type Season = {
+  /** Length of the look-ahead window, days. */
+  lookaheadDays: number;
   upcomingUnits: number;
-  /** Average units per 90 days over the last 365 days (display, one decimal). */
+  /** Average units per look-ahead window over the last 365 days (display, one decimal). */
   normalUnits: number;
   /** upcomingUnits ÷ normalUnits (display, one decimal). */
   ratio: number;
@@ -200,38 +207,104 @@ export type Season = {
   peakUnits: number;
 };
 
-/** Null unless last year's coming 90 days were clearly above the normal pace (SEASON_RULES). */
+/**
+ * The best month among those that `qualifies`, plus the neighbouring months
+ * that also qualify and sold at least half as much (earliest best month on a
+ * tie). Null when no month qualifies.
+ */
+function peakAround(
+  months: readonly MonthUnitsEntry[],
+  qualifies: (m: MonthUnitsEntry) => boolean,
+): MonthUnitsEntry[] | null {
+  let best = -1;
+  months.forEach((m, i) => {
+    if (m.units > 0 && qualifies(m) && (best < 0 || m.units > months[best]!.units)) best = i;
+  });
+  if (best < 0) return null;
+  const half = months[best]!.units / 2;
+  const joins = (m: MonthUnitsEntry | undefined) =>
+    m !== undefined && m.units > 0 && m.units >= half && qualifies(m);
+  let from = best;
+  let to = best;
+  while (joins(months[from - 1])) from -= 1;
+  while (joins(months[to + 1])) to += 1;
+  return months.slice(from, to + 1);
+}
+
+/** Null unless last year's coming look-ahead window was clearly above the normal pace (SEASON_RULES). */
 export function detectSeason({
   upcomingUnits,
   yearUnits,
   upcomingMonths,
+  lookaheadDays = SEASON_RULES.defaultLookaheadDays,
 }: SeasonInput): Season | null {
   const r = SEASON_RULES;
   if (upcomingUnits < r.minUnits || yearUnits <= 0) return null;
-  // upcoming ÷ (year × 90/365) ≥ 1.5, in integers.
-  if (upcomingUnits * r.baseDays * 2 < 3 * yearUnits * r.lookaheadDays) return null;
+  // upcoming ÷ (year × days/365) ≥ 1.5, in integers.
+  if (upcomingUnits * r.baseDays * 2 < 3 * yearUnits * lookaheadDays) return null;
 
-  const months = upcomingMonths;
-  let best = 0;
-  months.forEach((m, i) => {
-    if (m.units > months[best]!.units) best = i;
-  });
-  const half = (months[best]?.units ?? 0) / 2;
-  let from = best;
-  let to = best;
-  while (from > 0 && months[from - 1]!.units >= half && months[from - 1]!.units > 0) from -= 1;
-  while (to < months.length - 1 && months[to + 1]!.units >= half && months[to + 1]!.units > 0)
-    to += 1;
-  const peak = months.slice(from, to + 1);
-  const normal = (yearUnits * r.lookaheadDays) / r.baseDays;
+  const peak = peakAround(upcomingMonths, () => true) ?? [];
+  const normal = (yearUnits * lookaheadDays) / r.baseDays;
   return {
+    lookaheadDays,
     upcomingUnits,
     normalUnits: Math.round(normal * 10) / 10,
-    ratio: Math.round((upcomingUnits * r.baseDays * 10) / (yearUnits * r.lookaheadDays)) / 10,
+    ratio: Math.round((upcomingUnits * r.baseDays * 10) / (yearUnits * lookaheadDays)) / 10,
     peakFrom: peak[0]?.month ?? "",
     peakTo: peak.at(-1)?.month ?? "",
     peakUnits: peak.reduce((sum, m) => sum + m.units, 0),
   };
+}
+
+export type YearlyPeak = {
+  /** The peak in the last 12 months, "2026-08" … "2026-09". */
+  peakFrom: string;
+  peakTo: string;
+  peakUnits: number;
+  /** Average units per month over those 12 months (display, one decimal). */
+  normalMonthly: number;
+  /** When that peak's first month comes round again: "2027-08" (this month counts). */
+  nextPeak: string;
+};
+
+/**
+ * A clear seasonal peak in the last 12 complete months (`months`, oldest
+ * first, ending with last month): a month that sold ≥ 1.5× the normal
+ * monthly pace — plus neighbouring months that did too and sold at least
+ * half as much — totalling ≥ 5 units. `currentMonth` is this business month,
+ * "2026-12".
+ */
+export function detectYearlyPeak(
+  months: readonly MonthUnitsEntry[],
+  currentMonth: string,
+): YearlyPeak | null {
+  const r = SEASON_RULES;
+  const total = months.reduce((sum, m) => sum + m.units, 0);
+  if (total <= 0 || months.length === 0) return null;
+  // units ≥ 1.5 × total / n, in integers.
+  const peak = peakAround(months, (m) => m.units * months.length * 2 >= 3 * total);
+  if (!peak) return null;
+  const peakUnits = peak.reduce((sum, m) => sum + m.units, 0);
+  if (peakUnits < r.minUnits) return null;
+
+  const peakFrom = peak[0]!.month;
+  const year = Number(currentMonth.slice(0, 4));
+  const nextYear = monthIndex(peakFrom) >= monthIndex(currentMonth) ? year : year + 1;
+  return {
+    peakFrom,
+    peakTo: peak.at(-1)!.month,
+    peakUnits,
+    normalMonthly: Math.round((total * 10) / months.length) / 10,
+    nextPeak: `${String(nextYear).padStart(4, "0")}-${peakFrom.slice(5, 7)}`,
+  };
+}
+
+/** "Aug–Sep 2026", "Aug 2026", or across a new year "Dec 2025–Jan 2026". */
+export function monthSpanWithYears(from: string, to: string): string {
+  const year = (key: string) => key.slice(0, 4);
+  if (year(from) === year(to)) return `${monthSpanLabel(from, to)} ${year(to)}`;
+  const name = (key: string) => MONTH_SHORT[monthIndex(key)] ?? key;
+  return `${name(from)} ${year(from)}–${name(to)} ${year(to)}`;
 }
 
 /** "Aug–Sep" or "Aug". */
@@ -252,6 +325,8 @@ export type RestockCandidate = {
   openRequests: number;
   /** Seasonal products (detectSeason); null/absent otherwise. */
   season?: Season | null;
+  /** A peak in the last 12 months (detectYearlyPeak): never "Stop importing". */
+  yearlyPeak?: YearlyPeak | null;
 };
 
 export type RestockScore = {
@@ -278,9 +353,7 @@ export type RestockScore = {
 /** See RestockScore.expectedUnits. */
 export function expectedUnits({ unitsSold, season }: RestockCandidate): number {
   if (!season) return unitsSold;
-  const scaled = Math.round(
-    (season.upcomingUnits * RESTOCK_WINDOW_DAYS) / SEASON_RULES.lookaheadDays,
-  );
+  const scaled = Math.round((season.upcomingUnits * RESTOCK_WINDOW_DAYS) / season.lookaheadDays);
   return Math.max(unitsSold, scaled);
 }
 
@@ -332,9 +405,10 @@ export function scoreRestock<T extends RestockCandidate>(
 }
 
 /**
- * - Seasonal: last year's coming 90 days were a peak (detectSeason) and the
- *   stock is below what sold then. A seasonal product is never "Stop
- *   importing" (stock that covers the season → Hold).
+ * - Seasonal: last year's coming look-ahead window was a peak (detectSeason)
+ *   and the stock is below what sold then (stock that covers it → Hold).
+ * - A product with either kind of peak (detectSeason, detectYearlyPeak) is
+ *   never "Stop importing": it holds until its season comes round.
  * - Import more: score ≥ 40, stock runs out within 60 days (or is gone), and
  *   — when nothing sold or is expected — at least 3 open requests.
  * - Stop importing: a catalogue item in stock that nobody asked for, selling
@@ -356,6 +430,7 @@ export function restockAction(
   const lastsLong = input.daysLeft === null || input.daysLeft >= t.stopMinDaysLeft;
   if (
     !input.season &&
+    !input.yearlyPeak &&
     input.inCatalogue &&
     input.stock > 0 &&
     input.openRequests === 0 &&
@@ -376,7 +451,12 @@ export function restockActionLabel(
   action: RestockAction,
   season: Season | null | undefined,
   currentMonth: string,
+  yearlyPeak?: YearlyPeak | null,
 ): string {
+  if (action === "HOLD" && !season && yearlyPeak) {
+    if (yearlyPeak.nextPeak === currentMonth) return "Seasonal — peak this month";
+    return `Seasonal — next peak ${MONTH_LONG[monthIndex(yearlyPeak.nextPeak)] ?? yearlyPeak.nextPeak}`;
+  }
   if (action !== "SEASONAL" || !season) return RESTOCK_ACTION_LABELS[action];
   if (monthIndex(season.peakFrom) === monthIndex(currentMonth)) return "Seasonal — in season now";
   return `Seasonal — import before ${MONTH_LONG[monthIndex(season.peakFrom)] ?? season.peakFrom}`;
@@ -414,6 +494,17 @@ export function restockReason(row: RestockCandidate & RestockScore): string {
       return `${sales}, ${stock}, nobody asking`;
     case "HOLD": {
       const t = RESTOCK_THRESHOLDS;
+      const peak = !row.season ? row.yearlyPeak : null;
+      if (peak) {
+        const span = monthSpanWithYears(peak.peakFrom, peak.peakTo);
+        const next = MONTH_SHORT[monthIndex(peak.nextPeak)] ?? peak.nextPeak;
+        const now = [
+          row.unitsSold > 0 ? `${row.unitsSold} sold in the last 60 days` : "none sold in 60 days",
+          stock,
+          requests,
+        ];
+        return `Sold ${peak.peakUnits} in ${span}; next peak in ${next} — ${now.filter(Boolean).join(", ")}`;
+      }
       const why = row.season
         ? `${season} — stock covers it`
         : row.daysLeft !== null && row.daysLeft > t.importMaxDaysLeft

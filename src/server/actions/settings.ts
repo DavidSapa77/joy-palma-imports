@@ -22,6 +22,7 @@ const TEXT_FIELDS = [
   "currencySymbol",
   "timeZone",
   "defaultLowStockThreshold",
+  "importLeadTimeDays",
   "receiptFooter",
 ] as const;
 

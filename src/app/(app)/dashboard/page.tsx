@@ -152,7 +152,7 @@ export default async function DashboardPage({
           <NotSellingCard ctx={ctx} />
         </Suspense>
         <Suspense fallback={<CardSkeleton title="Restock suggestions" />}>
-          <RestockCard ctx={ctx} />
+          <RestockCard ctx={ctx} leadTimeDays={settings.importLeadTimeDays} />
         </Suspense>
         {access.recentSales && (
           <Suspense fallback={<CardSkeleton title="Recent sales" />}>

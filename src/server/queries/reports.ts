@@ -16,6 +16,7 @@ import {
   bucketKeys,
   calendarDaysBetween,
   detectSeason,
+  detectYearlyPeak,
   compareRestock,
   marginPct,
   percentChange,
@@ -29,6 +30,7 @@ import {
   type Granularity,
   type RestockAction,
   type Season,
+  type YearlyPeak,
 } from "@/lib/report-math";
 import type { RequestGroup } from "@/lib/request-rules";
 import { loadRequestGroups } from "@/server/queries/requests";
@@ -806,8 +808,10 @@ export type RestockSuggestion = {
   actionLabel: string;
   /** Why, in one short sentence. */
   reason: string;
-  /** Set when last year's coming 90 days were a peak. */
+  /** Set when last year's coming look-ahead window was a peak. */
   season: Season | null;
+  /** Set when the last 12 months had a clear peak (never "Stop importing"). */
+  yearlyPeak: YearlyPeak | null;
 };
 
 type RestockItem = {
@@ -820,18 +824,26 @@ type RestockItem = {
   stock: number;
   openRequests: number;
   season: Season | null;
+  yearlyPeak: YearlyPeak | null;
 };
 
 /**
- * Last year's coming period — the 90 days from today's date last year
- * (business time zone) — and the 365 days ending now, for the normal pace.
+ * The windows the season rules read (business time zone):
+ * - upcoming: the look-ahead (Import lead time, default 90 days) from today's
+ *   date last year;
+ * - year: the 365 days ending now, for the normal pace;
+ * - months: the 12 complete months before this one, for a yearly peak.
  */
-export function seasonWindows(now: Date, timeZone: string) {
+export function seasonWindows(
+  now: Date,
+  timeZone: string,
+  lookaheadDays: number = SEASON_RULES.defaultLookaheadDays,
+) {
   const today = toBusinessDate(now, timeZone);
   const upcoming: DateRange = {
     start: startOfBusinessDay({ ...today, year: today.year - 1 }, timeZone),
     end: startOfBusinessDay(
-      { ...today, year: today.year - 1, day: today.day + SEASON_RULES.lookaheadDays },
+      { ...today, year: today.year - 1, day: today.day + lookaheadDays },
       timeZone,
     ),
   };
@@ -839,54 +851,89 @@ export function seasonWindows(now: Date, timeZone: string) {
     start: new Date(now.getTime() - SEASON_RULES.baseDays * DAY_MS),
     end: now,
   };
-  return { upcoming, year };
+  const months: DateRange = {
+    start: startOfBusinessDay({ year: today.year, month: today.month - 12, day: 1 }, timeZone),
+    end: startOfBusinessDay({ year: today.year, month: today.month, day: 1 }, timeZone),
+  };
+  return { upcoming, year, months };
 }
 
-async function loadSeasons(now: Date, timeZone: string): Promise<Map<string, Season>> {
-  const { upcoming, year } = seasonWindows(now, timeZone);
-  const from = new Date(Math.min(year.start.getTime(), upcoming.start.getTime()));
+type ProductSeasons = { season: Season | null; yearlyPeak: YearlyPeak | null };
+
+async function loadSeasons(
+  now: Date,
+  timeZone: string,
+  lookaheadDays: number,
+): Promise<Map<string, ProductSeasons>> {
+  const { upcoming, year, months } = seasonWindows(now, timeZone, lookaheadDays);
+  const from = new Date(
+    Math.min(year.start.getTime(), upcoming.start.getTime(), months.start.getTime()),
+  );
   const rows = await prisma.$queryRaw<
-    { productId: string; month: string; units: DbInt; upcoming: DbInt }[]
+    { productId: string; month: string; units: DbInt; upcoming: DbInt; month_units: DbInt }[]
   >`
     SELECT si."productId",
            to_char(${local(Prisma.sql`s."soldAt"`, timeZone)}, 'YYYY-MM') AS month,
            SUM(si.quantity) FILTER (WHERE s."soldAt" >= ${utc(year.start)}) AS units,
            SUM(si.quantity) FILTER (
              WHERE s."soldAt" >= ${utc(upcoming.start)} AND s."soldAt" < ${utc(upcoming.end)}
-           ) AS upcoming
+           ) AS upcoming,
+           SUM(si.quantity) FILTER (
+             WHERE s."soldAt" >= ${utc(months.start)} AND s."soldAt" < ${utc(months.end)}
+           ) AS month_units
     FROM "SaleItem" si JOIN "Sale" s ON s.id = si."saleId"
     WHERE s.status = 'COMPLETED' AND s."soldAt" >= ${utc(from)} AND s."soldAt" < ${utc(year.end)}
     GROUP BY 1, 2`;
 
-  const upcomingMonths = bucketKeys(upcoming, timeZone, "month");
-  const byProduct = new Map<string, { year: number; months: Map<string, number> }>();
+  const upcomingKeys = bucketKeys(upcoming, timeZone, "month");
+  const monthKeys = bucketKeys(months, timeZone, "month");
+  const currentMonth = bucketKey(toBusinessDate(now, timeZone), "month");
+  type Entry = { year: number; upcoming: Map<string, number>; months: Map<string, number> };
+  const byProduct = new Map<string, Entry>();
   for (const r of rows) {
-    const entry = byProduct.get(r.productId) ?? { year: 0, months: new Map<string, number>() };
+    const entry = byProduct.get(r.productId) ?? {
+      year: 0,
+      upcoming: new Map<string, number>(),
+      months: new Map<string, number>(),
+    };
     byProduct.set(r.productId, entry);
     entry.year += int(r.units);
-    if (int(r.upcoming) > 0) entry.months.set(r.month, int(r.upcoming));
+    if (int(r.upcoming) > 0) entry.upcoming.set(r.month, int(r.upcoming));
+    if (int(r.month_units) > 0) entry.months.set(r.month, int(r.month_units));
   }
-  const seasons = new Map<string, Season>();
+  const result = new Map<string, ProductSeasons>();
   for (const [productId, entry] of byProduct) {
-    const months = upcomingMonths.map((month) => ({ month, units: entry.months.get(month) ?? 0 }));
+    const upcomingMonths = upcomingKeys.map((month) => ({
+      month,
+      units: entry.upcoming.get(month) ?? 0,
+    }));
     const season = detectSeason({
-      upcomingUnits: months.reduce((sum, m) => sum + m.units, 0),
+      upcomingUnits: upcomingMonths.reduce((sum, m) => sum + m.units, 0),
       yearUnits: entry.year,
-      upcomingMonths: months,
+      upcomingMonths,
+      lookaheadDays,
     });
-    if (season) seasons.set(productId, season);
+    const yearlyPeak = detectYearlyPeak(
+      monthKeys.map((month) => ({ month, units: entry.months.get(month) ?? 0 })),
+      currentMonth,
+    );
+    if (season || yearlyPeak) result.set(productId, { season, yearlyPeak });
   }
-  return seasons;
+  return result;
 }
 
 /**
  * Restock score for every unarchived product, plus requested items that
  * aren't carried (or are archived), over the last 60 days ending now, looking
- * ahead to last year's coming 90 days for seasonal products — see
+ * ahead `leadTimeDays` (Settings → Import lead time, default 90) to last
+ * year's season, and at peaks in the last 12 months — see
  * lib/report-math.ts and DATABASE_MODEL §7.1 for the formula, thresholds and
  * reasons. Highest score first.
  */
-export async function getRestockSuggestions(ctx: ReportContext): Promise<RestockSuggestion[]> {
+export async function getRestockSuggestions(
+  ctx: ReportContext,
+  { leadTimeDays = SEASON_RULES.defaultLookaheadDays }: { leadTimeDays?: number } = {},
+): Promise<RestockSuggestion[]> {
   assertCan(ctx.role, "report.revenue");
   const now = ctx.now ?? new Date();
   const window: DateRange = {
@@ -903,7 +950,7 @@ export async function getRestockSuggestions(ctx: ReportContext): Promise<Restock
       FROM "Product" p LEFT JOIN l ON l."productId" = p.id
       WHERE p."isArchived" = FALSE OR l.units > 0`,
     loadRequestGroups({ status: "OPEN", requestedAt: { gte: window.start, lt: window.end } }),
-    loadSeasons(now, ctx.timeZone),
+    loadSeasons(now, ctx.timeZone, leadTimeDays),
   ]);
 
   const requestsByProduct = new Map<string, number>();
@@ -924,7 +971,8 @@ export async function getRestockSuggestions(ctx: ReportContext): Promise<Restock
       stock: p.stock,
       openRequests: requestsByProduct.get(p.id) ?? 0,
       // Archived products are listed only because they sold or were asked for: no seasons.
-      season: p.isArchived ? null : (seasons.get(p.id) ?? null),
+      season: p.isArchived ? null : (seasons.get(p.id)?.season ?? null),
+      yearlyPeak: p.isArchived ? null : (seasons.get(p.id)?.yearlyPeak ?? null),
     });
   }
   // Requested items not in the list yet: archived products and items not carried.
@@ -940,6 +988,7 @@ export async function getRestockSuggestions(ctx: ReportContext): Promise<Restock
       stock: g.product?.quantityInStock ?? 0,
       openRequests: g.times,
       season: null,
+      yearlyPeak: null,
     });
   }
 
@@ -962,9 +1011,10 @@ export async function getRestockSuggestions(ctx: ReportContext): Promise<Restock
       scarcity: c.scarcity,
       demand: c.demand,
       action: c.action,
-      actionLabel: restockActionLabel(c.action, c.season, currentMonth),
+      actionLabel: restockActionLabel(c.action, c.season, currentMonth, c.yearlyPeak),
       reason: restockReason(c),
       season: c.season,
+      yearlyPeak: c.yearlyPeak,
     }));
 }
 
