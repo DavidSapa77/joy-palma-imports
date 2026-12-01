@@ -3,7 +3,7 @@ import "server-only";
 import type { AdjustmentReason, MovementType, Prisma, UnitOfMeasure } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
-import { getPeriodRange } from "@/lib/dates";
+import { dateRangeWhere, type DateRangeFilter } from "@/lib/date-filter";
 import { REASON_LABELS } from "@/lib/stock-adjustment-rules";
 import type { AdjustmentListParams, MovementListParams } from "@/lib/validators/stock-adjustment";
 
@@ -14,18 +14,10 @@ import type { AdjustmentListParams, MovementListParams } from "@/lib/validators/
  */
 
 export const LEDGER_PAGE_SIZE = 25;
-const FIRST_DAY = "2000-01-01";
 
-type DateFilter = { from: string; to: string };
-
-/** Half-open UTC range for inclusive business-time-zone dates, or null for no date filter. */
-function dateRange({ from, to }: DateFilter, timeZone: string, today: string) {
-  if (!from && !to) return null;
-  const range = getPeriodRange("custom", timeZone, {
-    from: from || FIRST_DAY,
-    to: to || (from > today ? from : today),
-  });
-  return { gte: range.start, lt: range.end };
+/** Half-open UTC range for the (already validated) date filter, or null (lib/date-filter.ts). */
+function dateRange(filter: DateRangeFilter, timeZone: string, today: string) {
+  return dateRangeWhere(filter, { timeZone, today });
 }
 
 function productFilter(q: string, productId: string): Prisma.ProductWhereInput | null {

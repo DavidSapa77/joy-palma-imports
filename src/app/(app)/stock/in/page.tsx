@@ -17,13 +17,14 @@ export default async function StockInPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { user } = await guardRoute("/stock/in");
-  const params = parseStockInListParams(await searchParams);
   const [settings, format] = await Promise.all([getSettings(), getFormatters()]);
+  const today = businessToday(new Date(), settings.timeZone);
+  const params = parseStockInListParams(await searchParams, { today });
   const [result, suppliers] = await Promise.all([
     listStockIns(params, {
       role: user.role,
       timeZone: settings.timeZone,
-      today: businessToday(new Date(), settings.timeZone),
+      today,
     }),
     listSuppliers(),
   ]);

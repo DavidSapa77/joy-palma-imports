@@ -18,11 +18,12 @@ export default async function MovementsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await guardRoute("/stock/movements");
-  const params = parseMovementListParams(await searchParams);
   const [settings, format] = await Promise.all([getSettings(), getFormatters()]);
+  const today = businessToday(new Date(), settings.timeZone);
+  const params = parseMovementListParams(await searchParams, { today });
   const result = await listMovements(params, {
     timeZone: settings.timeZone,
-    today: businessToday(new Date(), settings.timeZone),
+    today,
   });
   const filtered =
     params.from !== "" ||

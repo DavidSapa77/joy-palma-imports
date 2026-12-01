@@ -36,7 +36,7 @@ vi.mock("next/cache", () => ({
 
 const { ForbiddenError } = await import("@/lib/permissions");
 const { businessToday } = await import("@/lib/stock-in-rules");
-const { parseSaleListParams } = await import("@/lib/validators/sale-history");
+const { parseSaleListParams: parseParams } = await import("@/lib/validators/sale-history");
 const { ActionError } = await import("@/server/action-runner");
 const { voidSaleAction } = await import("@/server/actions/sales");
 const { getSaleDetail, listSales } = await import("@/server/queries/sales");
@@ -123,6 +123,9 @@ async function rejection(promise: Promise<unknown>) {
 
 const DAY = 24 * 60 * 60 * 1000;
 
+const listParams = (raw: Record<string, string>) =>
+  parseParams(raw, { today: businessToday(new Date(), TZ) });
+
 beforeAll(async () => {
   prisma = new PrismaClient({ datasourceUrl: testUrl });
   for (const role of ["OWNER", "MANAGER", "SALES", "VIEWER", "SALES2"] as const) {
@@ -162,7 +165,7 @@ describe("who sees which sales (server-enforced)", () => {
     });
 
     // Whatever the URL asks for (other staff, old dates), only today's own sales come back.
-    const asked = parseSaleListParams({ from: "2000-01-01", staff: users.SALES2, q: tag });
+    const asked = listParams({ from: "2000-01-01", staff: users.SALES2, q: tag });
     const list = await listSales(asked, viewer("SALES"), context());
     expect(list.rows.map((r) => r.id)).toEqual([mine.id]);
     expect(list.ownTodayOnly).toBe(true);
@@ -175,7 +178,7 @@ describe("who sees which sales (server-enforced)", () => {
 
     // Owner, Manager and Viewer see all three.
     for (const role of ["OWNER", "MANAGER", "VIEWER"] as const) {
-      const all = await listSales(parseSaleListParams({ q: tag }), viewer(role), context());
+      const all = await listSales(listParams({ q: tag }), viewer(role), context());
       expect(new Set(all.rows.map((r) => r.id))).toEqual(
         new Set([mine.id, colleagues.id, myOld.id]),
       );
@@ -214,7 +217,7 @@ describe("list filters and footer", () => {
     const c = await sell(users.OWNER, [{ productId: p.id, quantity: 1 }], { customerName: tag });
     await voidSaleAs(prisma, actor("MANAGER"), { saleId: c.id, reason: "Test" });
 
-    const list = await listSales(parseSaleListParams({ q: tag }), viewer("OWNER"), context());
+    const list = await listSales(listParams({ q: tag }), viewer("OWNER"), context());
     expect(list.total).toBe(3); // voided sales stay in the list…
     expect(list.rows.find((r) => r.id === c.id)?.status).toBe("VOIDED");
     expect(list.footer).toEqual({ count: 2, total: a.total + b.total }); // …but not in the totals
@@ -222,7 +225,7 @@ describe("list filters and footer", () => {
     expect(list.rows.find((r) => r.id === b.id)?.itemCount).toBe(3);
 
     const voided = await listSales(
-      parseSaleListParams({ q: tag, status: "VOIDED" }),
+      listParams({ q: tag, status: "VOIDED" }),
       viewer("OWNER"),
       context(),
     );
@@ -230,7 +233,7 @@ describe("list filters and footer", () => {
     expect(voided.footer).toEqual({ count: 0, total: 0 });
 
     const byOwner = await listSales(
-      parseSaleListParams({ q: tag, staff: users.OWNER }),
+      listParams({ q: tag, staff: users.OWNER }),
       viewer("VIEWER"),
       context(),
     );
@@ -243,14 +246,14 @@ describe("list filters and footer", () => {
       soldAt: new Date(Date.now() - 10 * DAY),
     });
     const byReceipt = await listSales(
-      parseSaleListParams({ q: old.receiptNumber.toLowerCase() }),
+      listParams({ q: old.receiptNumber.toLowerCase() }),
       viewer("OWNER"),
       context(),
     );
     expect(byReceipt.rows.map((r) => r.id)).toEqual([old.id]);
 
     const lastThreeDays = await listSales(
-      parseSaleListParams({
+      listParams({
         q: old.receiptNumber,
         from: businessToday(new Date(Date.now() - 3 * DAY), TZ),
       }),
@@ -260,7 +263,7 @@ describe("list filters and footer", () => {
     expect(lastThreeDays.rows).toEqual([]);
 
     const card = await listSales(
-      parseSaleListParams({ q: old.receiptNumber, payment: "CARD" }),
+      listParams({ q: old.receiptNumber, payment: "CARD" }),
       viewer("OWNER"),
       context(),
     );

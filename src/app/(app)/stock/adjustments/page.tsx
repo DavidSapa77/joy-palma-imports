@@ -28,13 +28,14 @@ export default async function AdjustmentsPage({
 }) {
   const { user } = await guardRoute("/stock/adjustments");
   const raw = await searchParams;
-  const params = parseAdjustmentListParams(raw);
   const canAdjust = can(user.role, "stock.adjust");
   const [settings, format] = await Promise.all([getSettings(), getFormatters()]);
+  const today = businessToday(new Date(), settings.timeZone);
+  const params = parseAdjustmentListParams(raw, { today });
   const [result, products] = await Promise.all([
     listAdjustments(params, {
       timeZone: settings.timeZone,
-      today: businessToday(new Date(), settings.timeZone),
+      today,
     }),
     canAdjust ? listStockInProductOptions(user.role) : Promise.resolve([]),
   ]);

@@ -20,15 +20,16 @@ export default async function SalesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { user } = await guardRoute("/sales");
-  const params = parseSaleListParams(await searchParams);
   const [settings, format] = await Promise.all([getSettings(), getFormatters()]);
   const now = new Date();
+  const today = businessToday(now, settings.timeZone);
+  const params = parseSaleListParams(await searchParams, { today });
   const viewAll = can(user.role, "sale.viewAll");
   const [result, sellers] = await Promise.all([
     listSales(params, user, {
       timeZone: settings.timeZone,
       now,
-      today: businessToday(now, settings.timeZone),
+      today,
     }),
     viewAll ? listSellers() : Promise.resolve([]),
   ]);

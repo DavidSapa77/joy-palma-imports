@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isIsoDate, parseDateRange } from "@/lib/date-filter";
 import { moneyText } from "@/lib/validators/product-form";
 
 /**
@@ -11,8 +12,6 @@ import { moneyText } from "@/lib/validators/product-form";
 
 export const MAX_STOCK_IN_LINES = 100;
 export const MAX_LINE_QUANTITY = 1_000_000;
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const optionalText = (max: number, label: string) =>
   z
@@ -41,10 +40,7 @@ export const stockInLineSchema = z.object({
 
 export const stockInFormSchema = z.object({
   /** "yyyy-MM-dd" in the business time zone. */
-  date: z
-    .string()
-    .trim()
-    .refine((v) => ISO_DATE.test(v) && !Number.isNaN(Date.parse(v)), "Choose a valid date"),
+  date: z.string().trim().refine(isIsoDate, "Choose a valid date"),
   supplier: optionalText(120, "Supplier / shipment ref"),
   note: optionalText(500, "Note"),
   /** Also set each product's cost price to this unit cost (stock.in.updateCost). */
@@ -72,29 +68,19 @@ export type StockInListParams = {
 };
 
 const firstValue = (value: unknown) => (Array.isArray(value) ? value[0] : value);
-const isoDateParam = z
-  .preprocess(
-    firstValue,
-    z.string().refine((v) => ISO_DATE.test(v) && !Number.isNaN(Date.parse(v))),
-  )
-  .catch("");
 
 const listParamsSchema = z.object({
-  from: isoDateParam,
-  to: isoDateParam,
   supplier: z.preprocess(firstValue, z.string().trim().max(120)).catch(""),
   page: z.preprocess(firstValue, z.coerce.number().int().min(1).max(100_000)).catch(1),
 });
 
+/** Bad dates reset the date filter (lib/date-filter.ts); `today` is the business date. */
 export function parseStockInListParams(
   input: Record<string, string | string[] | undefined>,
+  options: { today: string },
 ): StockInListParams {
-  const params = listParamsSchema.parse(input);
-  // A reversed range is read the way it was meant.
-  if (params.from && params.to && params.from > params.to) {
-    return { ...params, from: params.to, to: params.from };
-  }
-  return params;
+  const { from, to } = parseDateRange(input.from, input.to, options);
+  return { from, to, ...listParamsSchema.parse(input) };
 }
 
 /** "?from=2026-11-01&supplier=accra&page=2", leaving empty values out. */

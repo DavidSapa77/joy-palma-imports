@@ -201,16 +201,18 @@ describe("stockInFormSchema", () => {
 });
 
 describe("history filters", () => {
-  it("keeps valid filters, drops invalid ones and swaps a reversed range", () => {
+  const today = { today: "2026-12-01" };
+  it("keeps valid filters and drops invalid ones; a reversed range resets the dates", () => {
     expect(
-      parseStockInListParams({
-        from: "2026-11-30",
-        to: "2026-11-01",
-        supplier: " Accra ",
-        page: "2",
-      }),
+      parseStockInListParams(
+        { from: "2026-11-01", to: "2026-11-30", supplier: " Accra ", page: "2" },
+        today,
+      ),
     ).toEqual({ from: "2026-11-01", to: "2026-11-30", supplier: "Accra", page: 2 });
-    expect(parseStockInListParams({ from: "yesterday", page: "-1" })).toEqual({
+    expect(
+      parseStockInListParams({ from: "2026-11-30", to: "2026-11-01", supplier: "x" }, today),
+    ).toEqual({ from: "", to: "", supplier: "x", page: 1 });
+    expect(parseStockInListParams({ from: "yesterday", page: "-1" }, today)).toEqual({
       from: "",
       to: "",
       supplier: "",

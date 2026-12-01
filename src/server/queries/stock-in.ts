@@ -3,7 +3,7 @@ import "server-only";
 import type { Prisma, Role, UnitOfMeasure } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
-import { getPeriodRange } from "@/lib/dates";
+import { dateRangeWhere } from "@/lib/date-filter";
 import { can } from "@/lib/permissions";
 import type { StockInListParams } from "@/lib/validators/stock-in";
 
@@ -73,21 +73,13 @@ export type StockInListPage = {
   showCost: boolean;
 };
 
-/** Earliest date the "from" filter falls back to when only "to" is given. */
-const FIRST_DAY = "2000-01-01";
-
 export function stockInListWhere(
   params: Pick<StockInListParams, "from" | "to" | "supplier">,
   { timeZone, today }: { timeZone: string; today: string },
 ): Prisma.StockInWhereInput {
   const and: Prisma.StockInWhereInput[] = [];
-  if (params.from || params.to) {
-    const range = getPeriodRange("custom", timeZone, {
-      from: params.from || FIRST_DAY,
-      to: params.to || (params.from > today ? params.from : today),
-    });
-    and.push({ receivedAt: { gte: range.start, lt: range.end } });
-  }
+  const range = dateRangeWhere(params, { timeZone, today });
+  if (range) and.push({ receivedAt: range });
   if (params.supplier) {
     and.push({ supplier: { contains: params.supplier, mode: "insensitive" } });
   }

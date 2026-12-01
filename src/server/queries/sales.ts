@@ -3,7 +3,7 @@ import "server-only";
 import type { PaymentMethod, Prisma, Role, SaleStatus, UnitOfMeasure } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
-import { getPeriodRange } from "@/lib/dates";
+import { dateRangeWhere } from "@/lib/date-filter";
 import { can } from "@/lib/permissions";
 import { saleScope, scopeAllows, type SaleScope } from "@/lib/sale-history";
 import type { SaleListParams } from "@/lib/validators/sale-history";
@@ -37,9 +37,6 @@ function scopeWhere(scope: SaleScope): Prisma.SaleWhereInput {
   }
 }
 
-/** Earliest date the "from" filter falls back to when only "to" is given. */
-const FIRST_DAY = "2000-01-01";
-
 /** The visibility scope AND the user's filters. */
 export function saleListWhere(
   params: SaleListParams,
@@ -48,13 +45,8 @@ export function saleListWhere(
 ): Prisma.SaleWhereInput {
   const scope = saleScope(viewer, { now, timeZone });
   const and: Prisma.SaleWhereInput[] = [scopeWhere(scope)];
-  if (params.from || params.to) {
-    const range = getPeriodRange("custom", timeZone, {
-      from: params.from || FIRST_DAY,
-      to: params.to || (params.from > today ? params.from : today),
-    });
-    and.push({ soldAt: { gte: range.start, lt: range.end } });
-  }
+  const range = dateRangeWhere(params, { timeZone, today });
+  if (range) and.push({ soldAt: range });
   if (params.staff && scope.kind === "all") and.push({ soldById: params.staff });
   if (params.payment) and.push({ paymentMethod: params.payment });
   if (params.status) and.push({ status: params.status });

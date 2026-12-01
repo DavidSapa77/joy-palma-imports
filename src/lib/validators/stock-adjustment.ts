@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ADJUSTMENT_MODES, ADJUSTMENT_REASONS, MOVEMENT_TYPES } from "@/lib/stock-adjustment-rules";
+import { parseDateRange } from "@/lib/date-filter";
 
 /**
  * Stock adjustment dialog (UI spec §4.11) and the adjustments / movements
@@ -50,25 +51,14 @@ export type AdjustStockData = z.output<typeof adjustStockSchema>;
 // ---------------------------------------------------------------------------
 // List filters (kept in the URL; anything invalid falls back to "no filter")
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const firstValue = (value: unknown) => (Array.isArray(value) ? value[0] : value);
-const isoDate = z
-  .preprocess(
-    firstValue,
-    z.string().refine((v) => ISO_DATE.test(v) && !Number.isNaN(Date.parse(v))),
-  )
-  .catch("");
 const text = (max: number) => z.preprocess(firstValue, z.string().trim().max(max)).catch("");
 const id = z.preprocess(firstValue, z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)).catch("");
 const page = z.preprocess(firstValue, z.coerce.number().int().min(1).max(100_000)).catch(1);
 
 type RawParams = Record<string, string | string[] | undefined>;
-
-function orderedRange<T extends { from: string; to: string }>(params: T): T {
-  return params.from && params.to && params.from > params.to
-    ? { ...params, from: params.to, to: params.from }
-    : params;
-}
+/** Business "today" ("yyyy-MM-dd"), for the date-range checks (lib/date-filter.ts). */
+type ParseOptions = { today: string };
 
 function toQuery(params: Record<string, string | number>): string {
   const query = new URLSearchParams();
@@ -94,8 +84,6 @@ export type AdjustmentListParams = {
 };
 
 const adjustmentParamsSchema = z.object({
-  from: isoDate,
-  to: isoDate,
   q: text(100),
   productId: id,
   reason: z.preprocess(firstValue, z.union([z.enum(ADJUSTMENT_REASONS), z.literal("")])).catch(""),
@@ -103,8 +91,12 @@ const adjustmentParamsSchema = z.object({
   page,
 });
 
-export function parseAdjustmentListParams(input: RawParams): AdjustmentListParams {
-  return orderedRange(adjustmentParamsSchema.parse(input));
+export function parseAdjustmentListParams(
+  input: RawParams,
+  options: ParseOptions,
+): AdjustmentListParams {
+  const { from, to } = parseDateRange(input.from, input.to, options);
+  return { from, to, ...adjustmentParamsSchema.parse(input) };
 }
 
 export function adjustmentListQuery(params: Partial<AdjustmentListParams>): string {
@@ -129,16 +121,18 @@ export type MovementListParams = {
 };
 
 const movementParamsSchema = z.object({
-  from: isoDate,
-  to: isoDate,
   q: text(100),
   productId: id,
   type: z.preprocess(firstValue, z.union([z.enum(MOVEMENT_TYPES), z.literal("")])).catch(""),
   page,
 });
 
-export function parseMovementListParams(input: RawParams): MovementListParams {
-  return orderedRange(movementParamsSchema.parse(input));
+export function parseMovementListParams(
+  input: RawParams,
+  options: ParseOptions,
+): MovementListParams {
+  const { from, to } = parseDateRange(input.from, input.to, options);
+  return { from, to, ...movementParamsSchema.parse(input) };
 }
 
 export function movementListQuery(params: Partial<MovementListParams>): string {

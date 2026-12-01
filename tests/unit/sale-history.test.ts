@@ -53,10 +53,14 @@ describe("saleScope", () => {
   });
 });
 
+const TODAY = "2026-12-01";
+const parse = (raw: Record<string, string | string[]>) =>
+  parseSaleListParams(raw, { today: TODAY });
+
 describe("parseSaleListParams", () => {
   it("reads valid filters", () => {
     expect(
-      parseSaleListParams({
+      parse({
         from: "2026-11-01",
         to: "2026-11-30",
         staff: "user1",
@@ -78,7 +82,7 @@ describe("parseSaleListParams", () => {
 
   it("drops bad values instead of failing", () => {
     expect(
-      parseSaleListParams({
+      parse({
         from: "yesterday",
         to: "2026-02-30",
         payment: "BITCOIN",
@@ -88,9 +92,9 @@ describe("parseSaleListParams", () => {
     ).toEqual({ from: "", to: "", staff: "", payment: "", status: "", q: "", page: 1 });
   });
 
-  it("swaps a reversed date range and takes the first of repeated values", () => {
-    const params = parseSaleListParams({ from: "2026-11-30", to: "2026-11-01", q: ["a", "b"] });
-    expect(params).toMatchObject({ from: "2026-11-01", to: "2026-11-30", q: "a" });
+  it("resets a reversed date range and takes the first of repeated values", () => {
+    const params = parse({ from: "2026-11-30", to: "2026-11-01", q: ["a", "b"] });
+    expect(params).toMatchObject({ from: "", to: "", q: "a" });
   });
 });
 
@@ -103,17 +107,15 @@ describe("saleListQuery / hasSaleFilters", () => {
   });
 
   it("round-trips through the parser", () => {
-    const params = parseSaleListParams({ from: "2026-11-01", payment: "CARD", page: "4" });
-    const again = parseSaleListParams(
-      Object.fromEntries(new URLSearchParams(saleListQuery(params).slice(1))),
-    );
+    const params = parse({ from: "2026-11-01", payment: "CARD", page: "4" });
+    const again = parse(Object.fromEntries(new URLSearchParams(saleListQuery(params).slice(1))));
     expect(again).toEqual(params);
   });
 
   it("knows when the list is filtered", () => {
-    expect(hasSaleFilters(parseSaleListParams({}))).toBe(false);
-    expect(hasSaleFilters(parseSaleListParams({ page: "2" }))).toBe(false);
-    expect(hasSaleFilters(parseSaleListParams({ status: "VOIDED" }))).toBe(true);
+    expect(hasSaleFilters(parse({}))).toBe(false);
+    expect(hasSaleFilters(parse({ page: "2" }))).toBe(false);
+    expect(hasSaleFilters(parse({ status: "VOIDED" }))).toBe(true);
   });
 });
 

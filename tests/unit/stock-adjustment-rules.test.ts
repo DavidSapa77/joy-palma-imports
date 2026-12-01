@@ -93,15 +93,19 @@ describe("adjustStockSchema", () => {
 });
 
 describe("list filters", () => {
-  it("adjustments: keeps valid filters, drops invalid ones, orders the range", () => {
+  const today = { today: "2026-12-01" };
+  it("adjustments: keeps valid filters, drops invalid ones", () => {
     expect(
-      parseAdjustmentListParams({
-        from: "2026-11-30",
-        to: "2026-11-01",
-        q: " lamp ",
-        reason: "THEFT",
-        page: "3",
-      }),
+      parseAdjustmentListParams(
+        {
+          from: "2026-11-01",
+          to: "2026-11-30",
+          q: " lamp ",
+          reason: "THEFT",
+          page: "3",
+        },
+        today,
+      ),
     ).toEqual({
       from: "2026-11-01",
       to: "2026-11-30",
@@ -112,17 +116,19 @@ describe("list filters", () => {
       page: 3,
     });
     expect(
-      parseAdjustmentListParams({ reason: "BROKEN", productId: "a b", page: "x" }),
+      parseAdjustmentListParams({ reason: "BROKEN", productId: "a b", page: "x" }, today),
     ).toMatchObject({ reason: "", productId: "", page: 1 });
     expect(adjustmentListQuery({ reason: "LOST", page: 2 })).toBe("?reason=LOST&page=2");
   });
 
   it("movements: type filter and query string", () => {
-    expect(parseMovementListParams({ type: "SALE_VOID", productId: "abc123" })).toMatchObject({
+    expect(
+      parseMovementListParams({ type: "SALE_VOID", productId: "abc123" }, today),
+    ).toMatchObject({
       type: "SALE_VOID",
       productId: "abc123",
     });
-    expect(parseMovementListParams({ type: "REFUND" }).type).toBe("");
+    expect(parseMovementListParams({ type: "REFUND" }, today).type).toBe("");
     expect(movementListQuery({ type: "STOCK_IN", q: "fan", page: 1 })).toBe("?q=fan&type=STOCK_IN");
     expect(movementListQuery({})).toBe("");
   });
