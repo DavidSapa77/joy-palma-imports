@@ -649,6 +649,34 @@ scarcity_score   = 1 − min(days_of_stock_left / 60, 1)         weight 0.3
 demand_score     = normalised(open request count last 60 days) weight 0.2
 ```
 
+### 7.1 Implementation notes (Task 8.1)
+
+Implemented in `src/server/queries/reports.ts` (SQL) and `src/lib/report-math.ts` (pure calculations, unit-tested). Every function takes the viewer's role: reports need `report.revenue` (Most requested: `request.view`; Staff activity: `report.staff`); profit, COGS and margin are removed on the server unless the role has `report.profit` and `product.cost.view`, and stock value at cost unless it has `product.cost.view`. Sorting best sellers by profit without that access is refused.
+
+- **Time zones.** `DateTime` columns are `timestamp` without time zone holding UTC. Raw SQL passes range bounds as `($1::timestamptz AT TIME ZONE 'UTC')`, never as a bare parameter, because the database session's `TimeZone` may not be UTC (the local dev server runs in `Africa/Lagos`). Day/month buckets use `("soldAt" AT TIME ZONE 'UTC') AT TIME ZONE <business tz>`. Empty days/months are filled with zero.
+- **Profit basis.** Best sellers, categories: line totals − line costs (**before discounts**). KPIs, revenue trend, monthly summary: sale totals (**after discounts**). Share of revenue % is of all rows matching the same period and category filter.
+- **KPIs** compare with `getPreviousPeriod`. Change % is `null` when the previous period was 0 (UI shows "new"), 0 when both are 0.
+- **Slow movers:** unarchived, in stock, ≤ N units sold in the period (default 2). "Days since" = calendar days since the last completed sale; for a product never sold, since its first stock-in (or creation). Longest idle first. Stock value at cost = stock × current cost price.
+- **Sell-through:** opening stock = Σ ledger movements before the period start (never below 0); received = stock-in lines in the period.
+- **Most requested:** same grouping as the requests list (`lib/request-rules.ts`); default status `OPEN`, or any single status / all.
+- **Staff activity:** active users whose role can record sales, plus anyone with activity. Sales, items and revenue count completed sales; "voided sales" are the person's sales in the period that were later voided; "voids performed" are voids they made in the period.
+
+**Restock suggestions** (`getRestockSuggestions`, window = the 60 days ending now). Candidates: every unarchived product, plus items with open requests in the window that aren't carried (free text, or an archived product).
+
+- Normalisation is against the best value in the same list: velocity = units ÷ most units sold by any candidate; demand = open requests ÷ most open requests.
+- Days of stock left = ⌊stock × 60 ÷ units sold⌋. Out of stock and wanted (sold or requested) = 0 days (scarcity 1). No estimate (nothing sold, or out of stock and nobody asked) = scarcity 0.
+- Score = round(100 × (0.5 velocity + 0.3 scarcity + 0.2 demand)).
+
+| Suggested action | Rule |
+|---|---|
+| **Import more** | score ≥ 40 **and** days of stock left ≤ 60 (out of stock = 0) **and**, if nothing sold in the window, ≥ 3 open requests |
+| **Stop importing** | in the catalogue and in stock, **no** open requests, sells at < 25% of the best seller's pace (velocity < 0.25), **and** ≥ 180 days of stock left (or nothing sold in the window) |
+| **Hold** | everything else (e.g. good sellers with plenty of stock, items with a few requests) |
+
+Sorted by score, then Import more → Hold → Stop importing, then units sold. Thresholds live in `RESTOCK_THRESHOLDS` (`lib/report-math.ts`); change both places together. Known limit: the 60-day window can't anticipate seasons — a seasonal product just after its peak can show "Stop importing" (see the Seasonality report before acting).
+
+`pnpm reports:check` runs every report against the database in `DATABASE_URL` (the seeded dev data), prints top sellers / slow movers / restock suggestions and fails if any query takes over 300 ms.
+
 ## 8. Seed data
 - 1 Owner (email/password from env vars `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD`).
 - Settings row.

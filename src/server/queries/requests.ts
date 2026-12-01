@@ -61,13 +61,16 @@ export function requestListWhere(
   return { AND: and };
 }
 
-export async function listRequestGroups(
-  params: RequestListParams,
-  context: { role: Role; timeZone: string; today: string },
-): Promise<RequestGroupsPage> {
-  assertCan(context.role, "request.view");
+/**
+ * Requests matching `where`, grouped by item (lib/request-rules.ts). Shared
+ * by the requests list and the "Most requested" / restock reports. Callers
+ * check permissions.
+ */
+export async function loadRequestGroups(
+  where: Prisma.CustomerRequestWhereInput,
+): Promise<RequestGroup[]> {
   const rows = await prisma.customerRequest.findMany({
-    where: requestListWhere(params, context),
+    where,
     orderBy: [{ requestedAt: "desc" }, { id: "desc" }],
     select: {
       id: true,
@@ -85,17 +88,26 @@ export async function listRequestGroups(
     where: { id: { in: productIds } },
     select: { id: true, name: true, quantityInStock: true, isArchived: true },
   });
-  const groups = groupRequests(
+  return groupRequests(
     rows.map(({ loggedBy, ...r }) => ({ ...r, loggedByName: loggedBy.name })),
     new Map<string, GroupProduct>(products.map((p) => [p.id, p])),
   );
+}
+
+export async function listRequestGroups(
+  params: RequestListParams,
+  context: { role: Role; timeZone: string; today: string },
+): Promise<RequestGroupsPage> {
+  assertCan(context.role, "request.view");
+  const groups = await loadRequestGroups(requestListWhere(params, context));
+  const requestCount = groups.reduce((sum, g) => sum + g.times, 0);
 
   const pageCount = Math.max(1, Math.ceil(groups.length / REQUEST_GROUPS_PAGE_SIZE));
   const page = Math.min(params.page, pageCount);
   return {
     groups: groups.slice((page - 1) * REQUEST_GROUPS_PAGE_SIZE, page * REQUEST_GROUPS_PAGE_SIZE),
     total: groups.length,
-    requestCount: rows.length,
+    requestCount,
     page,
     pageCount,
   };
