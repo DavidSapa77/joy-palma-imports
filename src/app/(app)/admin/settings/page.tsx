@@ -11,5 +11,12 @@ export default async function SettingsPage() {
   await guardRoute("/admin/settings");
   // Uncached read: the form must show exactly what is stored.
   const settings = await loadSettings();
-  return <SettingsForm settings={settings} timeZones={timeZoneList()} />;
+  // The preview's date comes from the server, so the HTML and the hydrated page agree.
+  return (
+    <SettingsForm
+      settings={settings}
+      timeZones={timeZoneList()}
+      serverNow={new Date().toISOString()}
+    />
+  );
 }

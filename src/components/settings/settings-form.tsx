@@ -50,9 +50,16 @@ const selectClass =
 export function SettingsForm({
   settings,
   timeZones,
+  serverNow,
 }: {
   settings: AppSettings;
   timeZones: string[];
+  /**
+   * The preview's date/time, from the server. Reading the clock while rendering
+   * would give the server's and the browser's render different minutes
+   * (hydration error #418).
+   */
+  serverNow: string;
 }) {
   const [values, setValues] = useState<Values>(() => toValues(settings));
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<string, string>>>({});
@@ -61,7 +68,7 @@ export function SettingsForm({
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
-  const now = useMemo(() => new Date(), []);
+  const now = useMemo(() => new Date(serverNow), [serverNow]);
 
   // Free the object URL of a previewed file.
   useEffect(() => () => void (filePreview && URL.revokeObjectURL(filePreview)), [filePreview]);
