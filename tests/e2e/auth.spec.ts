@@ -134,7 +134,11 @@ test("signed-out users are sent to the login page", async ({ page }) => {
 test("correct login lands in the app, sign out returns to login", async ({ page }) => {
   await signIn(page, e2eUsers.active, E2E_PASSWORD);
   await expect(page).toHaveURL("/dashboard");
-  await expect(page.getByText("Signed in as Esi Active · Sales Staff")).toBeVisible();
+  // The Sales Staff dashboard greets the signed-in user by first name.
+  await expect(
+    page.getByRole("heading", { name: /^Good (morning|afternoon|evening), Esi$/ }),
+  ).toBeVisible();
+  await expect(page.getByTestId("sales-dashboard")).toBeVisible();
 
   await page.goto("/login"); // already signed in → back to the app
   await expect(page).toHaveURL("/dashboard");
@@ -184,7 +188,9 @@ test("users who must change their password are forced to set a new one", async (
   await confirm.fill("A-fresh-password-1");
   await save.click(); // hashes the new password: slow on a busy machine
   await expect(page).toHaveURL("/dashboard", { timeout: SERVER_ACTION_TIMEOUT });
-  await expect(page.getByText("Signed in as Nana New")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /^Good (morning|afternoon|evening), Nana$/ }),
+  ).toBeVisible();
 
   // Sign in again with the new password: no more forced change.
   await signOut(page);
