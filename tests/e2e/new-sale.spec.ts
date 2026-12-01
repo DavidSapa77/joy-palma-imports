@@ -135,6 +135,17 @@ test("Sales Staff sells two products: total is right and stock drops on both", a
     ]) {
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
+    // The ✕ sits on the same line as the quantity stepper, inside the row.
+    const stepper = (await mangoLine
+      .getByRole("button", { name: `Increase quantity of ${mango!.name}` })
+      .boundingBox())!;
+    const remove = (await mangoLine
+      .getByRole("button", { name: `Remove ${mango!.name}` })
+      .boundingBox())!;
+    const row = (await mangoLine.boundingBox())!;
+    expect(Math.abs(remove.y - stepper.y)).toBeLessThanOrEqual(2);
+    expect(remove.width).toBeGreaterThanOrEqual(44);
+    expect(remove.x + remove.width).toBeLessThanOrEqual(row.x + row.width);
     await expect(page.getByTestId("sale-sticky-bar")).toBeInViewport();
   }
   await page.screenshot({ path: `${SCREENSHOTS}/new-sale-cart-${project}.png`, fullPage: true });

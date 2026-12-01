@@ -440,19 +440,21 @@ export function NewSaleForm({
                         data-testid="cart-line"
                         data-product-id={line.productId}
                         data-error={serverError || over ? "true" : undefined}
+                        // Phones: name + line total on the first row, stepper + ✕ on
+                        // the second. From 640px: name · stepper · line total · ✕.
                         className={cn(
-                          "flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border p-3",
+                          "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_auto_6rem_auto]",
                           (serverError || over) && "border-danger bg-danger/5",
                         )}
                       >
-                        <div className="min-w-0 flex-1 basis-40">
+                        <div className="col-start-1 row-start-1 min-w-0">
                           <p className="truncate font-medium">{name}</p>
                           <p className="text-xs text-muted-foreground tabular-nums">
                             {format.money(line.product?.sellingPrice ?? 0)} × {line.quantity || 0} ={" "}
                             {format.money(line.lineTotal)}
                           </p>
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="col-start-1 row-start-2 flex items-center gap-1 sm:col-start-2 sm:row-start-1">
                           <Button
                             type="button"
                             variant="outline"
@@ -490,7 +492,7 @@ export function NewSaleForm({
                           </Button>
                         </div>
                         <p
-                          className="w-24 text-right font-semibold tabular-nums"
+                          className="col-start-2 row-start-1 text-right font-semibold tabular-nums sm:col-start-3"
                           data-testid="line-total"
                         >
                           {format.money(line.lineTotal)}
@@ -501,13 +503,14 @@ export function NewSaleForm({
                           size="icon"
                           aria-label={`Remove ${name}`}
                           onClick={() => removeLine(line.productId)}
+                          className="col-start-2 row-start-2 justify-self-end sm:col-start-4 sm:row-start-1"
                         >
                           <X aria-hidden="true" />
                         </Button>
                         {(serverError || atCap) && (
                           <p
                             className={cn(
-                              "w-full text-xs",
+                              "col-span-full text-xs",
                               serverError || over ? "text-danger" : "text-warning-text",
                             )}
                             role={serverError ? "alert" : undefined}
