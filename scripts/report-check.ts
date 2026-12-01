@@ -85,14 +85,11 @@ async function main() {
   }
 
   const restock = await reports.getRestockSuggestions(ctx);
-  console.log("\nTop 3 restock suggestions (last 60 days):");
-  for (const r of restock.slice(0, 3)) {
-    console.log(
-      `  ${r.score}/100 ${RESTOCK_ACTION_LABELS[r.action]}: ${r.name}${r.inCatalogue ? "" : " (not carried)"} — ` +
-        `${r.unitsSold} sold, ${r.stockLeft} left, ` +
-        `${r.daysLeft === null ? "no estimate" : `${r.daysLeft} days left`}, ${r.openRequests} open requests`,
-    );
-  }
+  const line = (r: reports.RestockSuggestion) =>
+    `  ${String(r.score).padStart(3)}/100 ${r.actionLabel}: ${r.name}` +
+    `${r.inCatalogue ? "" : " (not carried)"} — ${r.reason}`;
+  console.log("\nTop 3 restock suggestions (last 60 days, looking ahead to last year's season):");
+  restock.slice(0, 3).forEach((r) => console.log(line(r)));
   const counts = Object.fromEntries(
     Object.entries(RESTOCK_ACTION_LABELS).map(([action, label]) => [
       label,
@@ -100,8 +97,14 @@ async function main() {
     ]),
   );
   console.log(`  Actions: ${JSON.stringify(counts)}`);
-  const stops = restock.filter((r) => r.action === "STOP_IMPORTING").slice(0, 3);
-  if (stops.length) console.log(`  Stop importing e.g.: ${stops.map((r) => r.name).join(", ")}`);
+  for (const action of ["SEASONAL", "STOP_IMPORTING"] as const) {
+    const rows = restock.filter((r) => r.action === action);
+    if (rows.length) console.log(`\n${RESTOCK_ACTION_LABELS[action]} (${rows.length}):`);
+    rows.forEach((r) => console.log(line(r)));
+  }
+  const otherSeasons = restock.filter((r) => r.season && r.action !== "SEASONAL");
+  if (otherSeasons.length) console.log("\nSeasonal products with another action:");
+  otherSeasons.forEach((r) => console.log(line(r)));
 
   if (slow > 0) {
     console.error(`\n${slow} quer${slow === 1 ? "y is" : "ies are"} over ${BUDGET_MS} ms`);

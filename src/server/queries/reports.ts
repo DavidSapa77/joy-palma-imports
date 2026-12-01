@@ -2,21 +2,33 @@ import "server-only";
 
 import { Prisma, type RequestStatus, type Role } from "@prisma/client";
 
-import { getPeriodRange, getPreviousPeriod, type DateRange } from "@/lib/dates";
+import {
+  getPeriodRange,
+  getPreviousPeriod,
+  startOfBusinessDay,
+  toBusinessDate,
+  type DateRange,
+} from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { assertCan, can, ForbiddenError, ROLES } from "@/lib/permissions";
 import {
+  bucketKey,
   bucketKeys,
   calendarDaysBetween,
+  detectSeason,
   compareRestock,
   marginPct,
   percentChange,
   percentOf,
   RESTOCK_WINDOW_DAYS,
+  restockActionLabel,
+  restockReason,
   scoreRestock,
+  SEASON_RULES,
   sellThroughPct,
   type Granularity,
   type RestockAction,
+  type Season,
 } from "@/lib/report-math";
 import type { RequestGroup } from "@/lib/request-rules";
 import { loadRequestGroups } from "@/server/queries/requests";
@@ -778,6 +790,8 @@ export type RestockSuggestion = {
   inCatalogue: boolean;
   /** Units sold in the last 60 days. */
   unitsSold: number;
+  /** Units the score used (see RestockScore.expectedUnits). */
+  expectedUnits: number;
   stockLeft: number;
   /** See RestockScore.daysLeft. */
   daysLeft: number | null;
@@ -788,14 +802,14 @@ export type RestockSuggestion = {
   scarcity: number;
   demand: number;
   action: RestockAction;
+  /** Badge text, e.g. "Import more", "Seasonal — import before August". */
+  actionLabel: string;
+  /** Why, in one short sentence. */
+  reason: string;
+  /** Set when last year's coming 90 days were a peak. */
+  season: Season | null;
 };
 
-/**
- * Restock score for every unarchived product, plus requested items that
- * aren't carried (or are archived), over the last 60 days ending now —
- * see lib/report-math.ts and DATABASE_MODEL §7 for the formula and the
- * suggested-action thresholds. Highest score first.
- */
 type RestockItem = {
   key: string;
   productId: string | null;
@@ -805,8 +819,73 @@ type RestockItem = {
   unitsSold: number;
   stock: number;
   openRequests: number;
+  season: Season | null;
 };
 
+/**
+ * Last year's coming period — the 90 days from today's date last year
+ * (business time zone) — and the 365 days ending now, for the normal pace.
+ */
+export function seasonWindows(now: Date, timeZone: string) {
+  const today = toBusinessDate(now, timeZone);
+  const upcoming: DateRange = {
+    start: startOfBusinessDay({ ...today, year: today.year - 1 }, timeZone),
+    end: startOfBusinessDay(
+      { ...today, year: today.year - 1, day: today.day + SEASON_RULES.lookaheadDays },
+      timeZone,
+    ),
+  };
+  const year: DateRange = {
+    start: new Date(now.getTime() - SEASON_RULES.baseDays * DAY_MS),
+    end: now,
+  };
+  return { upcoming, year };
+}
+
+async function loadSeasons(now: Date, timeZone: string): Promise<Map<string, Season>> {
+  const { upcoming, year } = seasonWindows(now, timeZone);
+  const from = new Date(Math.min(year.start.getTime(), upcoming.start.getTime()));
+  const rows = await prisma.$queryRaw<
+    { productId: string; month: string; units: DbInt; upcoming: DbInt }[]
+  >`
+    SELECT si."productId",
+           to_char(${local(Prisma.sql`s."soldAt"`, timeZone)}, 'YYYY-MM') AS month,
+           SUM(si.quantity) FILTER (WHERE s."soldAt" >= ${utc(year.start)}) AS units,
+           SUM(si.quantity) FILTER (
+             WHERE s."soldAt" >= ${utc(upcoming.start)} AND s."soldAt" < ${utc(upcoming.end)}
+           ) AS upcoming
+    FROM "SaleItem" si JOIN "Sale" s ON s.id = si."saleId"
+    WHERE s.status = 'COMPLETED' AND s."soldAt" >= ${utc(from)} AND s."soldAt" < ${utc(year.end)}
+    GROUP BY 1, 2`;
+
+  const upcomingMonths = bucketKeys(upcoming, timeZone, "month");
+  const byProduct = new Map<string, { year: number; months: Map<string, number> }>();
+  for (const r of rows) {
+    const entry = byProduct.get(r.productId) ?? { year: 0, months: new Map<string, number>() };
+    byProduct.set(r.productId, entry);
+    entry.year += int(r.units);
+    if (int(r.upcoming) > 0) entry.months.set(r.month, int(r.upcoming));
+  }
+  const seasons = new Map<string, Season>();
+  for (const [productId, entry] of byProduct) {
+    const months = upcomingMonths.map((month) => ({ month, units: entry.months.get(month) ?? 0 }));
+    const season = detectSeason({
+      upcomingUnits: months.reduce((sum, m) => sum + m.units, 0),
+      yearUnits: entry.year,
+      upcomingMonths: months,
+    });
+    if (season) seasons.set(productId, season);
+  }
+  return seasons;
+}
+
+/**
+ * Restock score for every unarchived product, plus requested items that
+ * aren't carried (or are archived), over the last 60 days ending now, looking
+ * ahead to last year's coming 90 days for seasonal products — see
+ * lib/report-math.ts and DATABASE_MODEL §7.1 for the formula, thresholds and
+ * reasons. Highest score first.
+ */
 export async function getRestockSuggestions(ctx: ReportContext): Promise<RestockSuggestion[]> {
   assertCan(ctx.role, "report.revenue");
   const now = ctx.now ?? new Date();
@@ -815,7 +894,7 @@ export async function getRestockSuggestions(ctx: ReportContext): Promise<Restock
     end: now,
   };
 
-  const [products, groups] = await Promise.all([
+  const [products, groups, seasons] = await Promise.all([
     prisma.$queryRaw<
       { id: string; name: string; sku: string; stock: number; isArchived: boolean; units: DbInt }[]
     >`
@@ -824,6 +903,7 @@ export async function getRestockSuggestions(ctx: ReportContext): Promise<Restock
       FROM "Product" p LEFT JOIN l ON l."productId" = p.id
       WHERE p."isArchived" = FALSE OR l.units > 0`,
     loadRequestGroups({ status: "OPEN", requestedAt: { gte: window.start, lt: window.end } }),
+    loadSeasons(now, ctx.timeZone),
   ]);
 
   const requestsByProduct = new Map<string, number>();
@@ -843,6 +923,8 @@ export async function getRestockSuggestions(ctx: ReportContext): Promise<Restock
       unitsSold: int(p.units),
       stock: p.stock,
       openRequests: requestsByProduct.get(p.id) ?? 0,
+      // Archived products are listed only because they sold or were asked for: no seasons.
+      season: p.isArchived ? null : (seasons.get(p.id) ?? null),
     });
   }
   // Requested items not in the list yet: archived products and items not carried.
@@ -857,9 +939,11 @@ export async function getRestockSuggestions(ctx: ReportContext): Promise<Restock
       unitsSold: 0,
       stock: g.product?.quantityInStock ?? 0,
       openRequests: g.times,
+      season: null,
     });
   }
 
+  const currentMonth = bucketKey(toBusinessDate(now, ctx.timeZone), "month");
   return scoreRestock(candidates)
     .sort(compareRestock)
     .map((c) => ({
@@ -869,6 +953,7 @@ export async function getRestockSuggestions(ctx: ReportContext): Promise<Restock
       sku: c.sku,
       inCatalogue: c.inCatalogue,
       unitsSold: c.unitsSold,
+      expectedUnits: c.expectedUnits,
       stockLeft: c.stock,
       daysLeft: c.daysLeft,
       openRequests: c.openRequests,
@@ -877,6 +962,9 @@ export async function getRestockSuggestions(ctx: ReportContext): Promise<Restock
       scarcity: c.scarcity,
       demand: c.demand,
       action: c.action,
+      actionLabel: restockActionLabel(c.action, c.season, currentMonth),
+      reason: restockReason(c),
+      season: c.season,
     }));
 }
 

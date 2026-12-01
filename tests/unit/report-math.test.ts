@@ -5,11 +5,16 @@ import {
   bucketKeys,
   calendarDaysBetween,
   compareRestock,
+  detectSeason,
+  expectedUnits,
   marginPct,
+  monthSpanLabel,
   percentChange,
   percentOf,
   restockAction,
+  restockActionLabel,
   restockDaysLeft,
+  restockReason,
   scoreRestock,
   sellThroughPct,
   type RestockCandidate,
@@ -210,5 +215,129 @@ describe("restockAction thresholds", () => {
     expect(restockAction({ ...slow, daysLeft: 400, velocity: 0.25 })).toBe("HOLD");
     expect(restockAction({ ...slow, daysLeft: 400, inCatalogue: false })).toBe("HOLD");
     expect(restockAction({ ...slow, stock: 0, daysLeft: null })).toBe("HOLD");
+  });
+});
+
+describe("seasons (look ahead to last year's coming 90 days)", () => {
+  const months = (entries: [string, number][]) =>
+    entries.map(([month, units]) => ({ month, units }));
+  const umbrellaSeason = detectSeason({
+    upcomingUnits: 22,
+    yearUnits: 23,
+    upcomingMonths: months([
+      ["2022-03", 0],
+      ["2022-04", 14],
+      ["2022-05", 8],
+    ]),
+  });
+
+  it("detects a peak: ≥ 5 units and ≥ 1.5× the normal 90-day pace", () => {
+    expect(umbrellaSeason).toEqual({
+      upcomingUnits: 22,
+      normalUnits: 5.7, // 23 a year ≈ 5.7 per 90 days
+      ratio: 3.9,
+      peakFrom: "2022-04",
+      peakTo: "2022-05", // May sold 8, at least half of April's 14
+      peakUnits: 22,
+    });
+    // Exactly 1.5×: 135 in 90 days against 365 a year.
+    const flat = months([["2025-12", 135]]);
+    expect(
+      detectSeason({ upcomingUnits: 135, yearUnits: 365, upcomingMonths: flat }),
+    ).not.toBeNull();
+    expect(detectSeason({ upcomingUnits: 134, yearUnits: 365, upcomingMonths: flat })).toBeNull();
+    // Clearly above normal, but too few units to trust.
+    expect(
+      detectSeason({ upcomingUnits: 4, yearUnits: 4, upcomingMonths: months([["2025-12", 4]]) }),
+    ).toBeNull();
+  });
+
+  it("names only the months around the best one", () => {
+    const season = detectSeason({
+      upcomingUnits: 11,
+      yearUnits: 14,
+      upcomingMonths: months([
+        ["2025-08", 4],
+        ["2025-09", 5],
+        ["2025-10", 2],
+      ]),
+    });
+    expect(season).toMatchObject({ peakFrom: "2025-08", peakTo: "2025-09", peakUnits: 9 });
+    expect(monthSpanLabel("2025-08", "2025-09")).toBe("Aug–Sep");
+    expect(monthSpanLabel("2025-12", "2025-12")).toBe("Dec");
+    expect(monthSpanLabel("2025-12", "2026-01")).toBe("Dec–Jan");
+  });
+
+  it("scores a seasonal product on its expected pace and marks it Seasonal", () => {
+    const umbrella = {
+      inCatalogue: true,
+      unitsSold: 0,
+      stock: 7,
+      openRequests: 0,
+      season: umbrellaSeason,
+    };
+    expect(expectedUnits(umbrella)).toBe(15); // 22 in 90 days ≈ 15 in 60
+    const [scored] = scoreRestock([
+      { ...umbrella, name: "Umbrella" },
+      { inCatalogue: true, unitsSold: 15, stock: 85, openRequests: 0, name: "Lotion" },
+    ]);
+    expect(scored).toMatchObject({ score: 66, velocity: 1, daysLeft: 28, action: "SEASONAL" });
+    expect(restockReason(scored!)).toBe(
+      "Sold 22 in Apr–May last year (about 3.9× its normal pace); 7 in stock",
+    );
+  });
+
+  it("is never Stop importing: Hold when the stock already covers the season", () => {
+    const [covered] = scoreRestock([
+      { inCatalogue: true, unitsSold: 1, stock: 30, openRequests: 0, season: umbrellaSeason },
+      { inCatalogue: true, unitsSold: 60, stock: 10, openRequests: 0 },
+    ]);
+    expect(covered).toMatchObject({ action: "HOLD", velocity: 0.25 });
+    expect(restockReason(covered!)).toBe(
+      "Sold 1 in the last 60 days, 30 in stock (~120 days); Sold 22 in Apr–May last year — stock covers it",
+    );
+    // The same product without a season would be "Stop importing".
+    const [plain] = scoreRestock([
+      { inCatalogue: true, unitsSold: 1, stock: 30, openRequests: 0 },
+      { inCatalogue: true, unitsSold: 60, stock: 10, openRequests: 0 },
+    ]);
+    expect(plain!.action).toBe("STOP_IMPORTING");
+  });
+
+  it("labels the badge with the month to import before", () => {
+    expect(restockActionLabel("SEASONAL", umbrellaSeason, "2023-03")).toBe(
+      "Seasonal — import before April",
+    );
+    expect(restockActionLabel("SEASONAL", umbrellaSeason, "2023-04")).toBe(
+      "Seasonal — in season now",
+    );
+    expect(restockActionLabel("IMPORT_MORE", null, "2023-04")).toBe("Import more");
+    expect(restockActionLabel("STOP_IMPORTING", null, "2023-04")).toBe("Stop importing");
+  });
+});
+
+describe("restockReason", () => {
+  const scored = scoreRestock([
+    { name: "Blender", inCatalogue: true, stock: 54, unitsSold: 14, openRequests: 0 },
+    { name: "Lotion", inCatalogue: true, stock: 85, unitsSold: 15, openRequests: 0 },
+    { name: "Kettle", inCatalogue: true, stock: 36, unitsSold: 3, openRequests: 0 },
+    { name: "Fan", inCatalogue: true, stock: 10, unitsSold: 0, openRequests: 0 },
+    { name: "Iron", inCatalogue: true, stock: 0, unitsSold: 5, openRequests: 3 },
+    { name: "Rice cooker", inCatalogue: false, stock: 0, unitsSold: 0, openRequests: 2 },
+    { name: "Air fryer", inCatalogue: false, stock: 0, unitsSold: 0, openRequests: 1 },
+  ]);
+
+  it("explains every action in one line", () => {
+    expect(Object.fromEntries(scored.map((s) => [s.name, restockReason(s)]))).toEqual({
+      Blender: "Sold 14 in the last 60 days, 54 in stock (~231 days); enough stock for now",
+      Lotion: "Sold 15 in the last 60 days, 85 in stock (~340 days); enough stock for now",
+      Kettle: "Sold 3 in the last 60 days, 36 in stock (~720 days), nobody asking",
+      Fan: "No sales in the last 60 days, 10 in stock, nobody asking",
+      Iron: "Sold 5 in the last 60 days, out of stock, 3 open requests",
+      "Rice cooker":
+        "No sales in the last 60 days, not carried, 2 open requests; too few requests to import yet",
+      "Air fryer":
+        "No sales in the last 60 days, not carried, 1 open request; too few requests to import yet",
+    });
   });
 });

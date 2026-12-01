@@ -16,7 +16,10 @@ import { getTestDatabaseUrl } from "./test-env";
  *
  * Expected figures (pesewas). Products: selling / cost
  *   Blender 10000/6000 · Kettle 5000/3000 · Iron 8000/4000 (Kitchen)
- *   Lotion 2000/1500 · Fan 20000/12000 (Beauty)
+ *   Lotion 2000/1500 · Fan 20000/12000 · Umbrella 2500/1000 (Beauty)
+ * Umbrella (seasonal): 30 received 1 Mar 2022; sold 8 + 6 in Apr, 8 in May,
+ *   1 in Aug 2022 → 7 left. On 1 Mar 2023 last year's coming 90 days
+ *   (1 Mar–30 May 2022) sold 22, about 3.9× its normal pace.
  * Stock-ins: 15 Dec 2022 Blender 50, Kettle 40, Lotion 100, Fan 10, Iron 5;
  *            10 Feb 2023 Blender 20.
  * Sales:
@@ -77,12 +80,13 @@ const users: Record<"owner" | "manager" | "s1" | "s2" | "viewer", string> = {
   s2: "",
   viewer: "",
 };
-const ids: Record<"blender" | "kettle" | "iron" | "lotion" | "fan", string> = {
+const ids: Record<"blender" | "kettle" | "iron" | "lotion" | "fan" | "umbrella", string> = {
   blender: "",
   kettle: "",
   iron: "",
   lotion: "",
   fan: "",
+  umbrella: "",
 };
 let kitchenId = "";
 let beautyId = "";
@@ -148,6 +152,7 @@ beforeAll(async () => {
       await product("iron", 8000, 4000, kitchenId);
       await product("lotion", 2000, 1500, beautyId);
       await product("fan", 20000, 12000, beautyId);
+      await product("umbrella", 2500, 1000, beautyId);
 
       await receiveStock(tx, {
         items: [
@@ -175,6 +180,18 @@ beforeAll(async () => {
           discount,
           timeZone: TZ,
         });
+
+      // Umbrella's season, a year before the fixture's "now".
+      await receiveStock(tx, {
+        items: [{ productId: ids.umbrella, quantity: 30, unitCost: 1000 }],
+        updateCostPrice: false,
+        receivedById: users.manager,
+        receivedAt: at("2022-03-01T09:00:00Z"),
+      });
+      await sell(users.s2, "2022-04-10T10:00:00Z", [["umbrella", 8]]);
+      await sell(users.s2, "2022-04-20T10:00:00Z", [["umbrella", 6]]);
+      await sell(users.s2, "2022-05-05T10:00:00Z", [["umbrella", 8]]);
+      await sell(users.s2, "2022-08-10T10:00:00Z", [["umbrella", 1]]);
 
       await sell(users.s1, "2022-12-20T10:00:00Z", [
         ["blender", 2],
@@ -399,6 +416,17 @@ describe("getSlowMovers", () => {
     const rows = mine(await reports.getSlowMovers(FEB, { maxUnits: 1 }, ctx("OWNER")));
     expect(rows).toEqual([
       {
+        productId: ids.umbrella,
+        name: name("umbrella"),
+        sku: expect.any(String),
+        categoryName: `RPT ${run} Beauty`,
+        inStock: 7,
+        unitsSold: 0,
+        lastSoldAt: at("2022-08-10T10:00:00Z"),
+        daysSince: 203,
+        stockValueAtCost: 7000,
+      },
+      {
         productId: ids.fan,
         name: name("fan"),
         sku: expect.any(String),
@@ -452,6 +480,7 @@ describe("getSellThrough", () => {
       ["lotion", 100, 0, 15, 15],
       ["kettle", 39, 0, 3, 7.7],
       ["fan", 10, 0, 0, 0],
+      ["umbrella", 7, 0, 0, 0],
     ]);
   });
 
@@ -652,11 +681,13 @@ describe("getMostRequested", () => {
 });
 
 describe("getRestockSuggestions", () => {
-  it("scores the last 60 days and suggests an action", async () => {
-    const rows = await reports.getRestockSuggestions(ctx("OWNER"));
-    const fixture = rows.filter(
+  const fixtureRows = async () =>
+    (await reports.getRestockSuggestions(ctx("OWNER"))).filter(
       (r) => (r.productId && Object.values(ids).includes(r.productId)) || r.key.endsWith(` ${run}`),
     );
+
+  it("scores the last 60 days, looks ahead to last year's season and suggests an action", async () => {
+    const fixture = await fixtureRows();
     expect(
       fixture.map((r) => [
         r.name,
@@ -669,6 +700,7 @@ describe("getRestockSuggestions", () => {
       ]),
     ).toEqual([
       [name("iron"), 67, 5, 0, 0, 3, "IMPORT_MORE"], // sold out and still asked for
+      [name("umbrella"), 66, 0, 7, 28, 0, "SEASONAL"], // quiet now, but last year's Apr–May peak
       [name("lotion"), 50, 15, 85, 340, 0, "HOLD"],
       [name("blender"), 47, 14, 54, 231, 0, "HOLD"], // sells well, but restocked on 10 Feb
       [`Rice cooker ${run}`, 43, 0, 0, 0, 2, "HOLD"], // not carried; 2 open requests
@@ -681,8 +713,56 @@ describe("getRestockSuggestions", () => {
       sku: expect.any(String),
       scarcity: 1,
       demand: 1,
+      season: null,
     });
-    expect(fixture[3]).toMatchObject({ productId: null, inCatalogue: false, sku: null });
+    expect(fixture[4]).toMatchObject({ productId: null, inCatalogue: false, sku: null });
+  });
+
+  it("explains each suggestion and labels the seasonal one", async () => {
+    const fixture = await fixtureRows();
+    expect(fixture.map((r) => [r.actionLabel, r.reason])).toEqual([
+      ["Import more", "Sold 5 in the last 60 days, out of stock, 3 open requests"],
+      [
+        "Seasonal — import before April",
+        "Sold 22 in Apr–May last year (about 3.9× its normal pace); 7 in stock",
+      ],
+      ["Hold", "Sold 15 in the last 60 days, 85 in stock (~340 days); enough stock for now"],
+      ["Hold", "Sold 14 in the last 60 days, 54 in stock (~231 days); enough stock for now"],
+      [
+        "Hold",
+        "No sales in the last 60 days, not carried, 2 open requests; too few requests to import yet",
+      ],
+      [
+        "Hold",
+        "No sales in the last 60 days, not carried, 1 open request; too few requests to import yet",
+      ],
+      ["Stop importing", "Sold 3 in the last 60 days, 36 in stock (~720 days), nobody asking"],
+      ["Stop importing", "No sales in the last 60 days, 10 in stock, nobody asking"],
+    ]);
+    expect(fixture[1]).toMatchObject({
+      expectedUnits: 15, // 22 in 90 days ≈ 15 per 60 days
+      season: {
+        upcomingUnits: 22,
+        normalUnits: 5.7,
+        ratio: 3.9,
+        peakFrom: "2022-04",
+        peakTo: "2022-05",
+        peakUnits: 22,
+      },
+    });
+  });
+
+  it("uses the 90 days from today's date last year", () => {
+    const { upcoming, year } = reports.seasonWindows(NOW, TZ);
+    expect(upcoming).toEqual({
+      start: at("2022-03-01T00:00:00Z"),
+      end: at("2022-05-30T00:00:00Z"),
+    });
+    expect(reports.seasonWindows(at("2026-12-01T10:00:00Z"), TZ).upcoming).toEqual({
+      start: at("2025-12-01T00:00:00Z"),
+      end: at("2026-03-01T00:00:00Z"),
+    });
+    expect(year).toEqual({ start: at("2022-03-01T00:00:00Z"), end: NOW });
   });
 });
 
@@ -782,7 +862,7 @@ describe("permissions", () => {
       const slow = mine(
         await withoutProfit(() => reports.getSlowMovers(FEB, { maxUnits: 1 }, viewer)),
       );
-      expect(slow).toHaveLength(2);
+      expect(slow).toHaveLength(3);
       slow.forEach(expectNoProfit);
 
       const monthly = await withoutProfit(() => reports.getMonthlySummary(JAN_FEB, viewer));
