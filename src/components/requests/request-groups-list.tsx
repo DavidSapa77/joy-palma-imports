@@ -1,0 +1,255 @@
+import { ChevronDown, Search, X } from "lucide-react";
+import Link from "next/link";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Pager } from "@/components/ui/responsive-list";
+import type { Formatters } from "@/lib/formatters";
+import {
+  groupStatusSummary,
+  REQUEST_STATUSES,
+  REQUEST_STATUS_LABELS,
+  type RequestGroup,
+} from "@/lib/request-rules";
+import {
+  hasRequestFilters,
+  requestListQuery,
+  type RequestListParams,
+} from "@/lib/validators/request";
+import type { RequestGroupsPage } from "@/server/queries/requests";
+
+import { RequestStatusButtons } from "./request-status-buttons";
+
+/**
+ * Requests list (UI spec §4.12): one card per item, most requested first —
+ * times requested, total quantity wanted, first and last request, whether it
+ * is in the catalogue (with current stock) and the status. "Show requests"
+ * expands the individual requests. Owner/Manager get status buttons for the
+ * whole group and for each request.
+ */
+
+const selectClass =
+  "h-11 w-full rounded-md border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-8 sm:text-sm";
+
+const STATUS_VARIANT = { OPEN: "warning", FULFILLED: "success", DISMISSED: "secondary" } as const;
+
+function Catalogue({ group }: { group: RequestGroup }) {
+  if (!group.product) return <Badge variant="outline">Not in catalogue</Badge>;
+  const { product } = group;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <Badge variant="secondary">In catalogue</Badge>
+      {product.isArchived ? (
+        <Badge variant="outline">Archived</Badge>
+      ) : (
+        <Badge
+          variant={product.quantityInStock > 0 ? "success" : "danger"}
+          className="tabular-nums"
+        >
+          {product.quantityInStock > 0
+            ? `${product.quantityInStock.toLocaleString("en-GB")} in stock`
+            : "Out of stock"}
+        </Badge>
+      )}
+    </span>
+  );
+}
+
+function Stat({ label, value, testId }: { label: string; value: string; testId?: string }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="font-medium tabular-nums" data-testid={testId}>
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+export function RequestGroupsList({
+  params,
+  result,
+  format,
+  canManage,
+}: {
+  params: RequestListParams;
+  result: RequestGroupsPage;
+  format: Formatters;
+  canManage: boolean;
+}) {
+  const filtered = hasRequestFilters(params);
+  const empty = filtered ? "No requests match these filters." : "No customer requests yet.";
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardContent>
+          <form
+            method="get"
+            action="/requests"
+            aria-label="Filter requests"
+            className="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[10rem_10rem_1fr_1fr_auto]"
+          >
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="filter-from">From</Label>
+              <Input id="filter-from" name="from" type="date" defaultValue={params.from} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="filter-to">To</Label>
+              <Input id="filter-to" name="to" type="date" defaultValue={params.to} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="filter-status">Status</Label>
+              <select
+                id="filter-status"
+                name="status"
+                defaultValue={params.status}
+                className={selectClass}
+              >
+                <option value="">Any</option>
+                {REQUEST_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {REQUEST_STATUS_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="filter-catalogue">Catalogue</Label>
+              <select
+                id="filter-catalogue"
+                name="catalogue"
+                defaultValue={params.catalogue}
+                className={selectClass}
+              >
+                <option value="">All items</option>
+                <option value="in">In catalogue</option>
+                <option value="out">Not in catalogue</option>
+              </select>
+            </div>
+            <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
+              <Button type="submit" className="flex-1 sm:flex-none">
+                <Search aria-hidden="true" />
+                Filter
+              </Button>
+              {filtered && (
+                <Button asChild variant="outline" className="flex-1 sm:flex-none">
+                  <Link href="/requests">
+                    <X aria-hidden="true" />
+                    Clear
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <p className="text-sm text-muted-foreground" data-testid="request-count">
+        {result.total === 0
+          ? empty
+          : `${result.total.toLocaleString("en-GB")} item${result.total === 1 ? "" : "s"} from ${result.requestCount.toLocaleString("en-GB")} request${result.requestCount === 1 ? "" : "s"}, most requested first`}
+      </p>
+
+      {result.total > 0 && (
+        <ul className="flex flex-col gap-3" aria-label="Requested items">
+          {result.groups.map((group) => (
+            <li key={group.key}>
+              <Card className="gap-3 px-4 py-4 sm:px-6" data-testid="request-group">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h3 className="min-w-0 text-base font-semibold break-words">
+                    {group.product ? (
+                      <Link
+                        href={`/products/${group.product.id}?tab=requests`}
+                        className="text-primary underline-offset-4 hover:underline"
+                      >
+                        {group.itemName}
+                      </Link>
+                    ) : (
+                      group.itemName
+                    )}
+                  </h3>
+                  <Catalogue group={group} />
+                </div>
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-5">
+                  <Stat label="Times requested" value={String(group.times)} testId="group-times" />
+                  <Stat
+                    label="Qty wanted"
+                    value={group.quantityWanted > 0 ? String(group.quantityWanted) : "—"}
+                    testId="group-quantity"
+                  />
+                  <Stat label="First requested" value={format.date(group.firstAt)} />
+                  <Stat label="Last requested" value={format.date(group.lastAt)} />
+                  <Stat
+                    label="Status"
+                    value={groupStatusSummary(group.statusCounts)}
+                    testId="group-status"
+                  />
+                </dl>
+                {canManage && (
+                  <RequestStatusButtons
+                    requestIds={group.requests.map((r) => r.id)}
+                    statuses={group.requests.map((r) => r.status)}
+                    label={`all requests for ${group.itemName}`}
+                  />
+                )}
+                <details className="group/details rounded-md border">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium sm:min-h-9 [&::-webkit-details-marker]:hidden">
+                    Show {group.times} request{group.times === 1 ? "" : "s"}
+                    <ChevronDown
+                      className="size-4 transition-transform group-open/details:rotate-180"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <ul className="divide-y border-t text-sm">
+                    {group.requests.map((r) => (
+                      <li
+                        key={r.id}
+                        className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                        data-testid="request-row"
+                      >
+                        <div className="min-w-0">
+                          <p className="flex flex-wrap items-center gap-2">
+                            <span className="tabular-nums">{format.dateTime(r.requestedAt)}</span>
+                            <Badge variant={STATUS_VARIANT[r.status]}>
+                              {REQUEST_STATUS_LABELS[r.status]}
+                            </Badge>
+                          </p>
+                          <p className="text-muted-foreground">
+                            {r.quantityWanted !== null
+                              ? `Wants ${r.quantityWanted}`
+                              : "No quantity"}{" "}
+                            · logged by {r.loggedByName}
+                            {r.itemName !== group.itemName && ` · asked for “${r.itemName}”`}
+                          </p>
+                          {r.note && <p className="break-words">{r.note}</p>}
+                        </div>
+                        {canManage && (
+                          <RequestStatusButtons
+                            requestIds={[r.id]}
+                            statuses={[r.status]}
+                            label={`this request for ${group.itemName}`}
+                          />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Pager
+        page={result.page}
+        pageCount={result.pageCount}
+        href={(page) => `/requests${requestListQuery({ ...params, page })}`}
+        label="Request pages"
+      />
+    </div>
+  );
+}

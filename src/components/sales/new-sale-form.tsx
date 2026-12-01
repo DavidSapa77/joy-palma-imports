@@ -12,11 +12,20 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 
 import { FormAlert } from "@/components/auth/form-alert";
 import { useCan, useRole } from "@/components/auth/can";
+import { LogRequestDialog } from "@/components/requests/log-request-dialog";
 import { ProductSearch } from "@/components/sales/product-search";
 import { useFormatters, useSettings } from "@/components/settings/settings-provider";
 import { Button } from "@/components/ui/button";
@@ -46,6 +55,7 @@ import { cn } from "@/lib/utils";
 import type { CreateSaleValues } from "@/lib/validators/sale";
 import { createSaleAction } from "@/server/actions/sales";
 import type { SaleProductOption } from "@/server/queries/new-sale";
+import type { RequestProductOption } from "@/server/queries/requests";
 
 type CartLine = { productId: string; quantity: string };
 type Recorded = { saleId: string; receiptNumber: string; total: number };
@@ -78,10 +88,19 @@ export function NewSaleForm({
   products,
   quickAddIds,
   serverNow,
+  requestProducts,
+  initialProductId,
+  requestsPanel,
 }: {
   products: SaleProductOption[];
   quickAddIds: string[];
   serverNow: string;
+  /** Products for the "Log request" dialog (any status). */
+  requestProducts: RequestProductOption[];
+  /** ?add=<id> ("Add to sale" from a request elsewhere): starts the cart with it if in stock. */
+  initialProductId?: string;
+  /** "My requests today", rendered on the server. */
+  requestsPanel?: ReactNode;
 }) {
   const router = useRouter();
   const role = useRole();
@@ -94,7 +113,11 @@ export function NewSaleForm({
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const quickAdd = quickAddIds.flatMap((id) => byId.get(id) ?? []);
 
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const canLogRequest = useCan("request.create");
+  const [cart, setCart] = useState<CartLine[]>(() => {
+    const first = initialProductId ? byId.get(initialProductId) : undefined;
+    return first && first.quantityInStock > 0 ? [{ productId: first.id, quantity: "1" }] : [];
+  });
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
   const [paymentMethod, setPaymentMethod] = useState<SalePaymentMethod>("CASH");
   const [discountMode, setDiscountMode] = useState<DiscountMode>("amount");
@@ -397,16 +420,18 @@ export function NewSaleForm({
                 </div>
               )}
 
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                className="h-11 self-start px-0 text-muted-foreground sm:h-7"
-                onClick={() => setRequestOpen(true)}
-              >
-                <MessageSquarePlus aria-hidden="true" />
-                Customer asked for something we don&apos;t have?
-              </Button>
+              {canLogRequest && (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="h-11 self-start px-0 text-muted-foreground sm:h-7"
+                  onClick={() => setRequestOpen(true)}
+                >
+                  <MessageSquarePlus aria-hidden="true" />
+                  Customer asked for something we don&apos;t have?
+                </Button>
+              )}
             </CardContent>
           </Card>
 
@@ -529,6 +554,7 @@ export function NewSaleForm({
               )}
             </CardContent>
           </Card>
+          {requestsPanel}
         </div>
 
         {/* ---- Right: summary & payment ---- */}
@@ -740,22 +766,15 @@ export function NewSaleForm({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={requestOpen} onOpenChange={setRequestOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Log a customer request</DialogTitle>
-            <DialogDescription>
-              Soon you&apos;ll note here what the customer asked for, so the owner knows what to
-              import next. Coming in Phase 7.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" onClick={() => setRequestOpen(false)}>
-              OK
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <LogRequestDialog
+        open={requestOpen}
+        onOpenChange={setRequestOpen}
+        products={requestProducts}
+        onSellInstead={(productId) => {
+          addProduct(productId);
+          searchRef.current?.focus();
+        }}
+      />
     </div>
   );
 }

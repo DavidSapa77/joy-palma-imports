@@ -1,23 +1,51 @@
 import type { Metadata } from "next";
 
+import { MyRequestsToday } from "@/components/requests/my-requests-today";
 import { NewSaleForm } from "@/components/sales/new-sale-form";
+import { can } from "@/lib/permissions";
 import { guardRoute } from "@/lib/route-guard.server";
 import { listQuickAddProductIds, listSaleProductOptions } from "@/server/queries/new-sale";
-import { getSettings } from "@/server/queries/settings";
+import { listMyRequestsToday, listRequestProductOptions } from "@/server/queries/requests";
+import { getFormatters, getSettings } from "@/server/queries/settings";
 
 export const metadata: Metadata = { title: "New Sale · Joy Palma Imports" };
 
-/** New Sale (UI spec §4.4) — Owner, Manager and Sales Staff (sale.create). */
-export default async function NewSalePage() {
-  await guardRoute("/sales/new");
+/**
+ * New Sale (UI spec §4.4) — Owner, Manager and Sales Staff (sale.create).
+ * ?add=<productId> starts the cart with that product ("Add to sale" from the
+ * Log request dialog elsewhere). "My requests today" sits under the cart.
+ */
+export default async function NewSalePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { user } = await guardRoute("/sales/new");
   const now = new Date();
-  const settings = await getSettings();
-  const [products, quickAddIds] = await Promise.all([
+  const [settings, format, query] = await Promise.all([
+    getSettings(),
+    getFormatters(),
+    searchParams,
+  ]);
+  const canLogRequest = can(user.role, "request.create");
+  const [products, quickAddIds, requestProducts, myRequests] = await Promise.all([
     listSaleProductOptions(settings.defaultLowStockThreshold),
     listQuickAddProductIds(now),
+    canLogRequest ? listRequestProductOptions() : Promise.resolve([]),
+    canLogRequest
+      ? listMyRequestsToday(user.id, { timeZone: settings.timeZone, now })
+      : Promise.resolve(null),
   ]);
+  const add = Array.isArray(query.add) ? query.add[0] : query.add;
 
   return (
-    <NewSaleForm products={products} quickAddIds={quickAddIds} serverNow={now.toISOString()} />
+    <NewSaleForm
+      products={products}
+      quickAddIds={quickAddIds}
+      serverNow={now.toISOString()}
+      requestProducts={requestProducts}
+      initialProductId={add}
+      requestsPanel={myRequests && <MyRequestsToday rows={myRequests} format={format} />}
+    />
   );
 }
