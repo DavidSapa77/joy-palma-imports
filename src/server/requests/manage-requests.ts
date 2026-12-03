@@ -1,7 +1,7 @@
-import type { PrismaClient, Role } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 
 import { logAudit } from "@/lib/audit";
-import { assertCan } from "@/lib/permissions";
+import { type Access, assertCan } from "@/lib/permissions";
 import { cleanItemName } from "@/lib/request-rules";
 import type { LogRequestData, SetRequestStatusData } from "@/lib/validators/request";
 import { ActionError } from "@/server/action-runner";
@@ -17,7 +17,8 @@ import { ActionError } from "@/server/action-runner";
  *   Fulfilled / Dismissed, or reopen them; one audit row per changed request.
  */
 
-export type RequestActor = { id: string; role: Role; ipAddress?: string | null };
+/** Who does it: their role and effective permissions (role + overrides). */
+export type RequestActor = Access & { id: string; ipAddress?: string | null };
 
 export async function logRequestAs(
   db: PrismaClient,
@@ -25,7 +26,7 @@ export async function logRequestAs(
   data: LogRequestData,
   { now = new Date() }: { now?: Date } = {},
 ) {
-  assertCan(actor.role, "request.create");
+  assertCan(actor, "request.create");
 
   return db.$transaction(async (tx) => {
     let product: { id: string; name: string; quantityInStock: number; isArchived: boolean } | null =
@@ -83,7 +84,7 @@ export async function setRequestStatusAs(
   actor: RequestActor,
   data: SetRequestStatusData,
 ) {
-  assertCan(actor.role, "request.manage");
+  assertCan(actor, "request.manage");
   const ids = [...new Set(data.requestIds)];
 
   return db.$transaction(async (tx) => {

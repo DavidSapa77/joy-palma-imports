@@ -10,6 +10,7 @@ import {
   safeCallbackUrl,
   setPasswordSchema,
 } from "@/lib/validators/auth";
+import { roleAccess } from "@/lib/permissions";
 
 describe("loginSchema", () => {
   it("lower-cases and trims the email", () => {
@@ -166,7 +167,7 @@ describe("session settings", () => {
 describe("route protection (authorized callback)", () => {
   const user = (mustChangePassword: boolean): Session => ({
     expires: new Date(Date.now() + 3_600_000).toISOString(),
-    user: { id: "u1", name: "Ama", email: "a@b.c", role: "SALES", mustChangePassword },
+    user: { id: "u1", name: "Ama", email: "a@b.c", ...roleAccess("SALES"), mustChangePassword },
   });
   const check = (path: string, session: Session | null) =>
     authConfig.callbacks.authorized({
@@ -212,15 +213,18 @@ describe("route protection (authorized callback)", () => {
     expect(post).toBe(true);
   });
 
-  it("rewrites pages the role can't open to the 403 page (Sales Staff)", () => {
-    const rewriteTarget = (result: ReturnType<typeof check>) =>
-      result instanceof Response
-        ? new URL(result.headers.get("x-middleware-rewrite")!).pathname
-        : result;
-    for (const path of ["/admin", "/admin/users", "/stock", "/stock/in", "/reports"]) {
-      expect(rewriteTarget(check(path, user(false))), path).toBe("/forbidden");
-    }
-    for (const path of ["/dashboard", "/sales/new", "/products", "/requests"]) {
+  it("leaves permissions to the pages: no role check in the middleware (Task 9.3)", () => {
+    // The edge token can be stale (a permission given or taken away a moment
+    // ago), so pages check with guardRoute() against the re-read session
+    // (tests/unit/route-guards.test.ts makes sure every restricted page does).
+    for (const path of [
+      "/admin",
+      "/admin/users",
+      "/stock",
+      "/stock/in",
+      "/reports",
+      "/dashboard",
+    ]) {
       expect(check(path, user(false)), path).toBe(true);
     }
   });

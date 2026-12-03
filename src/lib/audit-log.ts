@@ -1,7 +1,8 @@
-import type { AuditAction, Role } from "@prisma/client";
+import type { AuditAction } from "@prisma/client";
 
 import { isSecretKey, REDACTED } from "@/lib/audit";
-import { ROLE_LABELS } from "@/lib/permissions";
+import { permissionLabel } from "@/lib/permission-catalog";
+import { type Access, ROLE_LABELS } from "@/lib/permissions";
 import { REQUEST_STATUS_LABELS } from "@/lib/request-rules";
 import { canAccessPath } from "@/lib/routes";
 import { PAYMENT_METHOD_LABELS } from "@/lib/sale-rules";
@@ -205,6 +206,12 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   defaultLowStockThreshold: "Default low-stock threshold",
   importLeadTimeDays: "Import lead time (days)",
   receiptFooter: "Receipt footer",
+  permission: "Permission",
+  permissions: "Permissions",
+  access: "Access",
+  until: "Until",
+  grantedRole: "Permissions of",
+  permissionsReset: "Reset to role defaults",
 };
 
 const MONEY_FIELDS = new Set([
@@ -219,7 +226,7 @@ const MONEY_FIELDS = new Set([
   "lineTotal",
   "lineCost",
 ]);
-const DATE_FIELDS = new Set(["soldAt", "receivedAt", "voidedAt"]);
+const DATE_FIELDS = new Set(["soldAt", "receivedAt", "voidedAt", "until"]);
 
 /** Ids are links, not facts: hidden from the diff (except the category, shown by name). */
 const isHiddenField = (key: string) => key === "id" || (key.endsWith("Id") && key !== "categoryId");
@@ -238,6 +245,8 @@ function lookup(labels: Readonly<Record<string, string>>, value: string) {
 function enumLabel(key: string, value: string): string {
   const byField: Record<string, Readonly<Record<string, string>>[]> = {
     role: [ROLE_LABELS],
+    grantedRole: [ROLE_LABELS],
+    access: [{ "role default": "Role default", extra: "Extra", removed: "Removed" }],
     status: [REQUEST_STATUS_LABELS, { COMPLETED: "Completed", VOIDED: "Voided" }],
     paymentMethod: [PAYMENT_METHOD_LABELS],
     reason: [REASON_LABELS, LOGIN_FAILURE_LABELS],
@@ -277,6 +286,7 @@ export function formatAuditValue(key: string, value: unknown, fmt: AuditFormat):
   }
   if (typeof value === "string") {
     if (key === "categoryId") return fmt.name(value) ?? "Unknown category";
+    if (key === "permission") return permissionLabel(value);
     if (DATE_FIELDS.has(key)) {
       const time = Date.parse(value);
       return Number.isNaN(time) ? value : fmt.dateTime(new Date(time));
@@ -284,6 +294,10 @@ export function formatAuditValue(key: string, value: unknown, fmt: AuditFormat):
     return enumLabel(key, value);
   }
   if (Array.isArray(value)) {
+    if (key === "permissions") {
+      const names = value.filter((x): x is string => typeof x === "string").map(permissionLabel);
+      return names.length > 0 ? names.join(", ") : "—";
+    }
     const rows = value.filter((x): x is Json => x !== null && typeof x === "object");
     return rows.length > 0 ? formatLines(rows, fmt) : "—";
   }
@@ -402,7 +416,43 @@ function summarizeProduct(
   }
 }
 
-function summarizeUser(entry: AuditEntry, name: string, before: Json, after: Json) {
+/** Per-user permission changes (Task 9.3): "Gave Ama 'Void sales' until 5 Dec 2026, 18:00". */
+function summarizePermissions(name: string, before: Json, after: Json, fmt: AuditFormat) {
+  const when = (iso: string | undefined) => {
+    const time = iso ? Date.parse(iso) : NaN;
+    return Number.isNaN(time) ? "" : ` until ${fmt.dateTime(new Date(time))}`;
+  };
+  const grantedRole = str(after, "grantedRole");
+  if (grantedRole) {
+    const label = lookup(ROLE_LABELS, grantedRole) ?? grantedRole;
+    return `Gave ${name} ${label} permissions${when(str(after, "until"))}`;
+  }
+  if (after.permissionsReset === true) {
+    const role = str(after, "role");
+    return `Reset ${name} to ${role ? (lookup(ROLE_LABELS, role) ?? role) : "role"} defaults`;
+  }
+  const permission = str(after, "permission");
+  if (!permission) return undefined;
+  const label = `'${permissionLabel(permission)}'`;
+  switch (str(after, "access")) {
+    case "extra":
+      return `Gave ${name} ${label}${when(str(after, "until"))}`;
+    case "removed":
+      return `Removed ${label} from ${name}`;
+    default:
+      return str(before, "access") === "removed"
+        ? `Gave back ${label} to ${name}`
+        : `Took back ${label} from ${name}`;
+  }
+}
+
+function summarizeUser(
+  entry: AuditEntry,
+  name: string,
+  before: Json,
+  after: Json,
+  fmt: AuditFormat,
+) {
   switch (entry.action) {
     case "LOGIN":
       return "Signed in";
@@ -426,6 +476,8 @@ function summarizeUser(entry: AuditEntry, name: string, before: Json, after: Jso
     case "PASSWORD_RESET":
       return `Reset the password of ${name}`;
     case "UPDATE": {
+      const permissions = summarizePermissions(name, before, after, fmt);
+      if (permissions) return permissions;
       if (after.passwordChanged === true) return "Changed their own password";
       const parts: string[] = [];
       const oldName = str(before, "name");
@@ -550,7 +602,7 @@ export function summarizeAudit(entry: AuditEntry, fmt: AuditFormat): string {
     entry.entityType === "Product"
       ? summarizeProduct(entry, name, before, after, fmt)
       : entry.entityType === "User"
-        ? summarizeUser(entry, name, before, after)
+        ? summarizeUser(entry, name, before, after, fmt)
         : summarizeOther(entry, name, before, after, fmt);
   return (
     summary ??
@@ -568,7 +620,7 @@ export function summarizeAudit(entry: AuditEntry, fmt: AuditFormat): string {
  */
 export function auditEntityHref(
   entry: Pick<AuditEntry, "entityType" | "entityId">,
-  role: Role,
+  role: Access,
   { requestGroup }: { requestGroup?: string } = {},
 ): string | null {
   const id = entry.entityId ? encodeURIComponent(entry.entityId) : null;

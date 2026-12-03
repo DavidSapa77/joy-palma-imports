@@ -1,7 +1,7 @@
-import type { PrismaClient, Role } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 
 import { logAudit } from "@/lib/audit";
-import { assertCan } from "@/lib/permissions";
+import { type Access, assertCan } from "@/lib/permissions";
 import { computeAdjustment } from "@/lib/stock-adjustment-rules";
 import type { AdjustStockData } from "@/lib/validators/stock-adjustment";
 import { ActionError } from "@/server/action-runner";
@@ -16,7 +16,8 @@ import { adjustStock, lockProducts } from "@/server/services/stock";
  * StockMovement) → audit row.
  */
 
-export type AdjustActor = { id: string; role: Role; ipAddress?: string | null };
+/** Who does it: their role and effective permissions (role + overrides). */
+export type AdjustActor = Access & { id: string; ipAddress?: string | null };
 
 export async function adjustStockAs(
   db: PrismaClient,
@@ -24,7 +25,7 @@ export async function adjustStockAs(
   data: AdjustStockData,
   { now = new Date() }: { now?: Date } = {},
 ) {
-  assertCan(actor.role, "stock.adjust");
+  assertCan(actor, "stock.adjust");
 
   return db.$transaction(async (tx) => {
     let product;

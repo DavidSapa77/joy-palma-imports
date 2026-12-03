@@ -92,6 +92,14 @@ The system will be used by roughly 4–10 people, each with their own login. Acc
 - *Staff Activity report* (owner decision, F8 "Owner/Manager"): needs `report.staff` (Owner, Manager); the route `/reports/staff-activity` is guarded by it. Viewers see every other report.
 - Users who still have to change their password are refused every action until they do.
 
+### 4.2 Per-user permission overrides (client decision, Task 9.3)
+Every user still has a role (required when the user is created), and the matrix above is each role's **default**. On top of that, the **Owner** can switch individual permissions **on** ("Extra") or **off** ("Removed") for one person — e.g. give a Sales Staff member Manager powers while the manager is away. Admin → Users → user → **Permissions**:
+
+- **Effective permissions = role permissions + active extras − removed ones.** An extra may end at a date and time (business time zone); it then stops by itself. "Give Manager permissions until…" adds everything a Manager has that the person lacks, until that time. "Reset to role defaults" ends all of them.
+- Every check uses the effective permissions: server actions (`requirePermission`), pages and menus (`lib/routes.ts`), reports and queries, hiding of cost and profit, and the `<Can>` / `useCan` UI. The list is in the session and re-read at most once a minute (and right when an extra ends), so changes apply without signing out.
+- **Never given to anyone:** managing users and permissions (`user.manage`) and business settings (`settings.manage`) stay Owner-only. The Owner role always has every permission and can't have any removed, so an Owner can't edit their own.
+- Only the Owner can change permissions (checked on the server). Every change is in the audit log with a readable summary ("Gave Ama 'Void sales' until 5 Dec 2026, 18:00", "Removed 'View reports' from Kofi", "Reset Ama to Sales Staff defaults"); expiries write nothing. The Users list marks people with custom permissions (and "temporary" ones).
+
 ## 5. Scope
 
 ### 5.1 In scope (v1)

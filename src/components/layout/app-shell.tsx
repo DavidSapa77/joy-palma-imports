@@ -5,11 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 
-import { Can, useRole } from "@/components/auth/can";
+import { Can, useAccess } from "@/components/auth/can";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ROLE_LABELS } from "@/lib/permissions";
-import { bottomNavForRole, navForRole, pageTitle, SIDEBAR_COOKIE } from "@/lib/navigation";
+import { bottomNavFor, navFor, pageTitle, SIDEBAR_COOKIE } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 import { BottomNav } from "./bottom-nav";
@@ -22,7 +22,8 @@ import { UserMenu, type ShellUser } from "./user-menu";
 /**
  * App shell (UI spec §4.2): collapsible sidebar on desktop (≥1024px); top bar
  * everywhere; bottom nav + drawer below 1024px. Navigation is filtered by the
- * role from <PermissionsProvider>, using the same rules as the route guards.
+ * user's permissions from <PermissionsProvider> (role + overrides), using the
+ * same rules as the route guards.
  */
 export function AppShell({
   user,
@@ -36,9 +37,9 @@ export function AppShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const role = useRole();
-  const nav = useMemo(() => navForRole(role), [role]);
-  const bottomNav = useMemo(() => bottomNavForRole(role), [role]);
+  const access = useAccess();
+  const nav = useMemo(() => navFor(access), [access]);
+  const bottomNav = useMemo(() => bottomNavFor(access), [access]);
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [drawerOpen, setDrawerOpen] = useState(false);
 

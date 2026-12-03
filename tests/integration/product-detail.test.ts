@@ -5,6 +5,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Product page data (server/queries/product-detail.ts, Task 4.3) against the
@@ -37,7 +38,7 @@ const monthOf = (d: Date) => formatInTimeZone(d, TZ, "yyyy-MM");
 
 const page = (role: Role, id = productId, movementsPage = 1) =>
   getProductPage(id, {
-    role,
+    ...roleAccess(role),
     defaultLowStockThreshold: 5,
     timeZone: TZ,
     movementsPage,

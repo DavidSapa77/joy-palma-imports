@@ -7,9 +7,15 @@ import { Can, PermissionsProvider, useCan } from "@/components/auth/can";
 import {
   assertCan,
   can,
+  effectivePermissions,
   ForbiddenError,
+  isActiveOverride,
+  NEVER_GRANTABLE,
+  nextOverrideExpiry,
   PERMISSIONS,
   ROLE_PERMISSIONS,
+  roleAccess,
+  roleCan,
   ROLES,
   UnauthenticatedError,
   type Permission,
@@ -76,7 +82,8 @@ describe("permission matrix (PRD §4.1)", () => {
   });
 
   it.each(cells)("$role · $permission → $expected", ({ role, permission, expected }) => {
-    expect(can(role, permission)).toBe(expected);
+    expect(roleCan(role, permission)).toBe(expected);
+    expect(can(roleAccess(role), permission)).toBe(expected);
   });
 
   it("roles hold no permissions outside the list", () => {
@@ -90,14 +97,20 @@ describe("permission matrix (PRD §4.1)", () => {
 
 describe("key business rules", () => {
   it("only the Owner can change an existing selling price; Manager sets it only at creation", () => {
-    expect(ROLES.filter((r) => can(r, "product.price.change"))).toEqual(["OWNER"]);
-    expect(ROLES.filter((r) => can(r, "product.price.setInitial"))).toEqual(["OWNER", "MANAGER"]);
+    expect(ROLES.filter((r) => roleCan(r, "product.price.change"))).toEqual(["OWNER"]);
+    expect(ROLES.filter((r) => roleCan(r, "product.price.setInitial"))).toEqual([
+      "OWNER",
+      "MANAGER",
+    ]);
   });
 
   it("Managers record cost at creation and via stock-in; only the Owner edits it directly", () => {
-    expect(ROLES.filter((r) => can(r, "product.cost.setInitial"))).toEqual(["OWNER", "MANAGER"]);
-    expect(ROLES.filter((r) => can(r, "stock.in.updateCost"))).toEqual(["OWNER", "MANAGER"]);
-    expect(ROLES.filter((r) => can(r, "product.cost.change"))).toEqual(["OWNER"]);
+    expect(ROLES.filter((r) => roleCan(r, "product.cost.setInitial"))).toEqual([
+      "OWNER",
+      "MANAGER",
+    ]);
+    expect(ROLES.filter((r) => roleCan(r, "stock.in.updateCost"))).toEqual(["OWNER", "MANAGER"]);
+    expect(ROLES.filter((r) => roleCan(r, "product.cost.change"))).toEqual(["OWNER"]);
   });
 
   it("Sales Staff never see cost or profit", () => {
@@ -108,7 +121,7 @@ describe("key business rules", () => {
       "stock.in.updateCost",
       "report.profit",
     ] as const) {
-      expect(can("SALES", p)).toBe(false);
+      expect(roleCan("SALES", p)).toBe(false);
     }
   });
 
@@ -127,22 +140,23 @@ describe("key business rules", () => {
   });
 
   it("the Owner has every permission except the Sales-only 'own sales today' view", () => {
-    expect(PERMISSIONS.filter((p) => !can("OWNER", p))).toEqual(["sale.viewOwnToday"]);
+    expect(PERMISSIONS.filter((p) => !roleCan("OWNER", p))).toEqual(["sale.viewOwnToday"]);
   });
 });
 
 describe("can / assertCan", () => {
-  it("is false for a missing or unknown role", () => {
+  it("is false when signed out or for an unknown role", () => {
     expect(can(null, "product.view")).toBe(false);
     expect(can(undefined, "product.view")).toBe(false);
-    expect(can("JANITOR" as Role, "product.view")).toBe(false);
+    expect(roleCan("JANITOR" as Role, "product.view")).toBe(false);
+    expect(roleCan(null, "product.view")).toBe(false);
   });
 
   it("assertCan throws ForbiddenError with the permission", () => {
-    expect(() => assertCan("MANAGER", "sale.void")).not.toThrow();
+    expect(() => assertCan(roleAccess("MANAGER"), "sale.void")).not.toThrow();
     const error = (() => {
       try {
-        assertCan("SALES", "sale.void");
+        assertCan(roleAccess("SALES"), "sale.void");
       } catch (e) {
         return e;
       }
@@ -155,7 +169,7 @@ describe("can / assertCan", () => {
 describe("requirePermission", () => {
   const session = (role: Role, mustChangePassword = false): Session => ({
     expires: new Date(Date.now() + 3_600_000).toISOString(),
-    user: { id: "u1", name: "Ama", email: "a@b.c", role, mustChangePassword },
+    user: { id: "u1", name: "Ama", email: "a@b.c", ...roleAccess(role), mustChangePassword },
   });
 
   it("returns the session when allowed", async () => {
@@ -194,7 +208,7 @@ describe("requirePermission", () => {
 describe("<Can> and useCan", () => {
   const render = (role: Role | null, perm: Permission) =>
     renderToStaticMarkup(
-      <PermissionsProvider role={role}>
+      <PermissionsProvider access={role ? roleAccess(role) : null}>
         <Can perm={perm} fallback="no">
           yes
         </Can>
@@ -213,17 +227,102 @@ describe("<Can> and useCan", () => {
     expect(renderToStaticMarkup(<Can perm="product.view">yes</Can>)).toBe("");
   });
 
-  it("useCan reads the provider's role", () => {
+  it("useCan reads the provider's permissions", () => {
     function Probe() {
       return useCan("audit.view") ? "can" : "cannot";
     }
     const html = (role: Role) =>
       renderToStaticMarkup(
-        <PermissionsProvider role={role}>
+        <PermissionsProvider access={roleAccess(role)}>
           <Probe />
         </PermissionsProvider>,
       );
     expect(html("MANAGER")).toBe("can");
     expect(html("SALES")).toBe("cannot");
+  });
+});
+
+describe("effective permissions: role + per-user overrides (Task 9.3)", () => {
+  const NOW = new Date("2026-12-03T12:00:00Z");
+  const later = new Date("2026-12-05T18:00:00Z");
+  const earlier = new Date("2026-12-01T00:00:00Z");
+  const grant = (permission: Permission, expiresAt: Date | null = null) =>
+    ({ permission, effect: "GRANT", expiresAt }) as const;
+  const revoke = (permission: Permission, expiresAt: Date | null = null) =>
+    ({ permission, effect: "REVOKE", expiresAt }) as const;
+  const access = (role: Role, overrides: Parameters<typeof effectivePermissions>[1]) => ({
+    role,
+    permissions: effectivePermissions(role, overrides, NOW),
+  });
+
+  it("with no overrides it is exactly the role", () => {
+    for (const role of ROLES) {
+      expect(effectivePermissions(role, [], NOW)).toEqual(
+        PERMISSIONS.filter((p) => roleCan(role, p)),
+      );
+    }
+  });
+
+  it("a GRANT adds a permission; a REVOKE removes one", () => {
+    const ama = access("SALES", [grant("sale.void"), grant("report.revenue")]);
+    expect(can(ama, "sale.void")).toBe(true);
+    expect(can(ama, "report.revenue")).toBe(true);
+    expect(can(ama, "sale.create")).toBe(true); // the role's own stay
+    const kofi = access("VIEWER", [revoke("report.revenue")]);
+    expect(can(kofi, "report.revenue")).toBe(false);
+    expect(can(kofi, "report.profit")).toBe(true);
+  });
+
+  it("expired overrides are ignored; a future expiry still counts", () => {
+    expect(can(access("SALES", [grant("sale.void", earlier)]), "sale.void")).toBe(false);
+    expect(can(access("SALES", [grant("sale.void", later)]), "sale.void")).toBe(true);
+    expect(can(access("SALES", [grant("sale.void", NOW)]), "sale.void")).toBe(false); // ends at that instant
+    expect(can(access("VIEWER", [revoke("report.revenue", earlier)]), "report.revenue")).toBe(true);
+    expect(isActiveOverride({ expiresAt: null }, NOW)).toBe(true);
+    expect(
+      nextOverrideExpiry(
+        [grant("sale.void", later), grant("stock.in", earlier), grant("sale.discount")],
+        NOW,
+      ),
+    ).toEqual(later);
+    expect(nextOverrideExpiry([grant("sale.void")], NOW)).toBeNull();
+  });
+
+  it("owner-only permissions are never added, even by a GRANT", () => {
+    expect(NEVER_GRANTABLE).toEqual(["user.manage", "settings.manage"]);
+    const m = access("MANAGER", [grant("user.manage"), grant("settings.manage")]);
+    expect(can(m, "user.manage")).toBe(false);
+    expect(can(m, "settings.manage")).toBe(false);
+  });
+
+  it("the Owner role is never changed by overrides", () => {
+    const owner = access("OWNER", [revoke("sale.void"), revoke("user.manage")]);
+    expect(owner.permissions).toEqual(PERMISSIONS.filter((p) => roleCan("OWNER", p)));
+  });
+
+  it("ignores unknown permission names; keeps PERMISSIONS order", () => {
+    const p = effectivePermissions(
+      "SALES",
+      [
+        { permission: "launch.rockets", effect: "GRANT", expiresAt: null },
+        grant("audit.view"),
+        grant("sale.void"),
+      ],
+      NOW,
+    );
+    expect(p).toEqual(
+      PERMISSIONS.filter((x) => roleCan("SALES", x) || x === "audit.view" || x === "sale.void"),
+    );
+  });
+
+  it("<Can> follows the overrides, not just the role", () => {
+    const html = renderToStaticMarkup(
+      <PermissionsProvider access={access("SALES", [grant("sale.void")])}>
+        <Can perm="sale.void" fallback="no">
+          yes
+        </Can>
+      </PermissionsProvider>,
+    );
+    expect(html).toBe("yes");
   });
 });

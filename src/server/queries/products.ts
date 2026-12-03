@@ -1,10 +1,10 @@
 import "server-only";
 
-import type { Prisma, Role, UnitOfMeasure } from "@prisma/client";
+import type { Prisma, UnitOfMeasure } from "@prisma/client";
 
 import { formatSku } from "@/lib/counters";
 import { prisma } from "@/lib/db";
-import { can } from "@/lib/permissions";
+import { type Access, can } from "@/lib/permissions";
 import { effectiveLowStockThreshold, stockStatus, type StockStatus } from "@/lib/stock-status";
 import {
   NO_CATEGORY,
@@ -54,8 +54,7 @@ export type ProductListPage = {
   showCost: boolean;
 };
 
-export type ProductListContext = {
-  role: Role;
+export type ProductListContext = Access & {
   /** Settings.defaultLowStockThreshold. */
   defaultLowStockThreshold: number;
   now?: Date;
@@ -202,7 +201,7 @@ export async function listProducts(
   context: ProductListContext,
   pageSize: number = PRODUCT_PAGE_SIZE,
 ): Promise<ProductListPage> {
-  const showCost = can(context.role, "product.cost.view");
+  const showCost = can(context, "product.cost.view");
   const where = productListWhere(params, context.defaultLowStockThreshold);
   const total = await prisma.product.count({ where });
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -222,7 +221,7 @@ export async function listAllProducts(
   params: ProductListParams,
   context: ProductListContext,
 ): Promise<{ rows: ProductListRow[]; showCost: boolean }> {
-  const showCost = can(context.role, "product.cost.view");
+  const showCost = can(context, "product.cost.view");
   const where = productListWhere(params, context.defaultLowStockThreshold);
   return { rows: await loadRows(where, params, context, showCost), showCost };
 }
@@ -259,7 +258,7 @@ export async function getProduct(
   productId: string,
   context: Omit<ProductListContext, "now">,
 ): Promise<ProductDetail | null> {
-  const showCost = can(context.role, "product.cost.view");
+  const showCost = can(context, "product.cost.view");
   const p = await prisma.product.findUnique({
     where: { id: productId },
     select: {

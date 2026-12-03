@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { StockInList } from "@/components/stock/stock-in-list";
-import { can } from "@/lib/permissions";
+import { accessOf, can } from "@/lib/permissions";
 import { guardRoute } from "@/lib/route-guard.server";
 import { businessToday } from "@/lib/stock-in-rules";
 import { parseStockInListParams } from "@/lib/validators/stock-in";
@@ -22,7 +22,7 @@ export default async function StockInPage({
   const params = parseStockInListParams(await searchParams, { today });
   const [result, suppliers] = await Promise.all([
     listStockIns(params, {
-      role: user.role,
+      ...accessOf(user),
       timeZone: settings.timeZone,
       today,
     }),
@@ -34,7 +34,7 @@ export default async function StockInPage({
       result={result}
       suppliers={suppliers}
       format={format}
-      canReceive={can(user.role, "stock.in")}
+      canReceive={can(user, "stock.in")}
     />
   );
 }

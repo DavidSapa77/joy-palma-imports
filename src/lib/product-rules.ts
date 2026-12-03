@@ -1,6 +1,5 @@
-import type { Role } from "@prisma/client";
 
-import { can } from "@/lib/permissions";
+import { type Access, can } from "@/lib/permissions";
 
 /**
  * Who may set which price on the product form (PRD §4.1, UI spec §4.9).
@@ -27,9 +26,10 @@ export type ProductFormMode = "create" | "edit";
 export type ProductPriceRules = { sellingPrice: PriceFieldRule; costPrice: PriceFieldRule };
 
 export function productPriceRules(
-  role: Role | null | undefined,
+  access: Access | null | undefined,
   mode: ProductFormMode,
 ): ProductPriceRules {
+  const role = access;
   const costVisible = can(role, "product.cost.view");
   if (mode === "create") {
     return {

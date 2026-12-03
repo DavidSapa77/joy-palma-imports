@@ -1,3 +1,4 @@
+import type { Role } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -8,6 +9,10 @@ import {
   resolveSoldAt,
 } from "@/lib/sale-rules";
 import { createSaleSchema } from "@/lib/validators/sale";
+import { roleAccess } from "@/lib/permissions";
+
+/** Role defaults as access (no per-user overrides); null/undefined stay signed out. */
+const acc = (role: Role | null | undefined) => (role ? roleAccess(role) : role);
 
 /** New Sale rules (UI spec §4.4, PRD §4.1): discount, back-dating, quantities, input. */
 
@@ -31,14 +36,14 @@ describe("discountFromPercent", () => {
 describe("checkDiscount by role", () => {
   it("no discount is fine for everyone who sells", () => {
     for (const role of ["OWNER", "MANAGER", "SALES"] as const) {
-      expect(checkDiscount(role, 0, 5_000)).toEqual({ ok: true });
+      expect(checkDiscount(acc(role), 0, 5_000)).toEqual({ ok: true });
     }
   });
 
   it("Owner and Manager may discount up to the subtotal", () => {
     for (const role of ["OWNER", "MANAGER"] as const) {
-      expect(checkDiscount(role, 5_000, 5_000)).toEqual({ ok: true });
-      expect(checkDiscount(role, 5_001, 5_000)).toMatchObject({
+      expect(checkDiscount(acc(role), 5_000, 5_000)).toEqual({ ok: true });
+      expect(checkDiscount(acc(role), 5_001, 5_000)).toMatchObject({
         ok: false,
         code: "DISCOUNT_TOO_LARGE",
       });
@@ -47,7 +52,7 @@ describe("checkDiscount by role", () => {
 
   it("Sales Staff and Viewers may not discount", () => {
     for (const role of ["SALES", "VIEWER", null] as const) {
-      expect(checkDiscount(role, 100, 5_000)).toMatchObject({
+      expect(checkDiscount(acc(role), 100, 5_000)).toMatchObject({
         ok: false,
         code: "DISCOUNT_FORBIDDEN",
       });
@@ -60,8 +65,12 @@ describe("resolveSoldAt", () => {
 
   it("nothing or the current minute means now, for everyone", () => {
     for (const role of ["OWNER", "MANAGER", "SALES"] as const) {
-      expect(resolveSoldAt(role, null, opts)).toEqual({ ok: true, soldAt: NOW, backdated: false });
-      expect(resolveSoldAt(role, "2026-11-30T09:14", opts)).toEqual({
+      expect(resolveSoldAt(acc(role), null, opts)).toEqual({
+        ok: true,
+        soldAt: NOW,
+        backdated: false,
+      });
+      expect(resolveSoldAt(acc(role), "2026-11-30T09:14", opts)).toEqual({
         ok: true,
         soldAt: NOW,
         backdated: false,
@@ -71,17 +80,17 @@ describe("resolveSoldAt", () => {
 
   it("Owner and Manager may back-date to an earlier minute", () => {
     for (const role of ["OWNER", "MANAGER"] as const) {
-      expect(resolveSoldAt(role, "2026-03-02T16:05", opts)).toEqual({
+      expect(resolveSoldAt(acc(role), "2026-03-02T16:05", opts)).toEqual({
         ok: true,
         soldAt: new Date("2026-03-02T16:05:00Z"),
         backdated: true,
       });
-      expect(resolveSoldAt(role, "2026-11-30T09:13", opts)).toMatchObject({ backdated: true });
+      expect(resolveSoldAt(acc(role), "2026-11-30T09:13", opts)).toMatchObject({ backdated: true });
     }
   });
 
   it("Sales Staff may not back-date, even by a minute", () => {
-    expect(resolveSoldAt("SALES", "2026-11-30T09:13", opts)).toMatchObject({
+    expect(resolveSoldAt(acc("SALES"), "2026-11-30T09:13", opts)).toMatchObject({
       ok: false,
       code: "BACKDATE_FORBIDDEN",
     });
@@ -89,22 +98,27 @@ describe("resolveSoldAt", () => {
 
   it("nobody may use a future time", () => {
     for (const role of ["OWNER", "MANAGER", "SALES"] as const) {
-      expect(resolveSoldAt(role, "2026-11-30T09:15", opts)).toMatchObject({
+      expect(resolveSoldAt(acc(role), "2026-11-30T09:15", opts)).toMatchObject({
         ok: false,
         code: "FUTURE_DATE",
       });
-      expect(resolveSoldAt(role, "2027-01-01T00:00", opts)).toMatchObject({ code: "FUTURE_DATE" });
+      expect(resolveSoldAt(acc(role), "2027-01-01T00:00", opts)).toMatchObject({
+        code: "FUTURE_DATE",
+      });
     }
   });
 
   it("refuses malformed, impossible and absurdly old dates", () => {
     for (const text of ["2026-11-30", "30/11/2026 09:00", "2026-02-30T10:00", "1999-12-31T23:59"]) {
-      expect(resolveSoldAt("OWNER", text, opts)).toMatchObject({ ok: false, code: "INVALID_DATE" });
+      expect(resolveSoldAt(acc("OWNER"), text, opts)).toMatchObject({
+        ok: false,
+        code: "INVALID_DATE",
+      });
     }
   });
 
   it("reads the time in the business time zone", () => {
-    const lagos = resolveSoldAt("OWNER", "2026-11-30T08:00", {
+    const lagos = resolveSoldAt(acc("OWNER"), "2026-11-30T08:00", {
       now: NOW,
       timeZone: "Africa/Lagos",
     });

@@ -1,4 +1,4 @@
-import { ForbiddenError, UnauthenticatedError } from "@/lib/permissions";
+import { type Access, accessOf, ForbiddenError, UnauthenticatedError } from "@/lib/permissions";
 import { requirePermission } from "@/lib/permissions.server";
 import { productsCsv, productsCsvFilename } from "@/lib/products-csv";
 import { toBusinessDate } from "@/lib/dates";
@@ -13,10 +13,10 @@ import { getSettings } from "@/server/queries/settings";
  * A read, so nothing is written to the audit log.
  */
 export async function GET(request: Request): Promise<Response> {
-  let role;
+  let access: Access;
   try {
     await requirePermission("product.view");
-    role = (await requirePermission("report.export")).user.role;
+    access = accessOf((await requirePermission("report.export")).user);
   } catch (error) {
     if (error instanceof UnauthenticatedError) return new Response(error.message, { status: 401 });
     if (error instanceof ForbiddenError) return new Response(error.message, { status: 403 });
@@ -26,7 +26,7 @@ export async function GET(request: Request): Promise<Response> {
   const params = parseProductListParams(new URL(request.url).searchParams);
   const settings = await getSettings();
   const { rows, showCost } = await listAllProducts(params, {
-    role,
+    ...access,
     defaultLowStockThreshold: settings.defaultLowStockThreshold,
   });
   const { year, month, day } = toBusinessDate(new Date(), settings.timeZone);

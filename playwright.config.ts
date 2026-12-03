@@ -40,6 +40,13 @@ export default defineConfig({
     // E2E_REUSE_SERVER=1 reuses a server you started yourself (faster debugging).
     reuseExistingServer: process.env.E2E_REUSE_SERVER === "1",
     timeout: 300_000,
-    env: { DATABASE_URL: testDatabaseUrl, DIRECT_URL: testDatabaseUrl, NEXT_DIST_DIR: ".next-e2e" },
+    // AUTH_RECHECK_MS: sessions re-read permissions every 3 s instead of every minute,
+    // so permissions.spec.ts sees a change without waiting (same code path).
+    env: {
+      DATABASE_URL: testDatabaseUrl,
+      DIRECT_URL: testDatabaseUrl,
+      NEXT_DIST_DIR: ".next-e2e",
+      AUTH_RECHECK_MS: "3000",
+    },
   },
 });

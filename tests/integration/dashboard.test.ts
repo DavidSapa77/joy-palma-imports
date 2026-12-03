@@ -4,6 +4,7 @@ import { PrismaClient, type Role } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Dashboard data (server/queries/dashboard.ts, Task 8.2) per role, against a
@@ -38,7 +39,12 @@ const TZ = "Africa/Accra";
 const NOW = new Date("2021-06-15T15:00:00Z");
 const run = randomUUID().slice(0, 8);
 const at = (iso: string) => new Date(iso);
-const ctx = (role: Role) => ({ role, timeZone: TZ, now: NOW, defaultLowStockThreshold: 5 });
+const ctx = (role: Role) => ({
+  ...roleAccess(role),
+  timeZone: TZ,
+  now: NOW,
+  defaultLowStockThreshold: 5,
+});
 
 let prisma: PrismaClient;
 const users = { owner: "", salesA: "", salesB: "", viewer: "" };
@@ -192,7 +198,7 @@ afterAll(async () => {
 describe("dashboardAccess", () => {
   it("gives Owner and Manager everything", () => {
     for (const role of ["OWNER", "MANAGER"] as const) {
-      expect(dashboard.dashboardAccess(role)).toEqual({
+      expect(dashboard.dashboardAccess(roleAccess(role))).toEqual({
         business: true,
         profit: true,
         requests: true,
@@ -205,7 +211,7 @@ describe("dashboardAccess", () => {
   });
 
   it("gives the Viewer the full dashboard without any action buttons", () => {
-    expect(dashboard.dashboardAccess("VIEWER")).toEqual({
+    expect(dashboard.dashboardAccess(roleAccess("VIEWER"))).toEqual({
       business: true,
       profit: true,
       requests: true,
@@ -217,7 +223,7 @@ describe("dashboardAccess", () => {
   });
 
   it("gives Sales Staff the simplified dashboard: no business figures", () => {
-    expect(dashboard.dashboardAccess("SALES")).toEqual({
+    expect(dashboard.dashboardAccess(roleAccess("SALES"))).toEqual({
       business: false,
       profit: false,
       requests: false,
@@ -249,13 +255,13 @@ describe("Sales Staff never receive business revenue or profit (server)", () => 
   it("returns only their own completed sales today", async () => {
     expect(
       await dashboard.getMySalesToday(
-        { id: users.salesA, role: "SALES" },
+        { id: users.salesA, ...roleAccess("SALES") },
         { timeZone: TZ, now: NOW },
       ),
     ).toEqual({ count: 2, total: 36000, items: 6 }); // A1 + A2; the voided A3 and yesterday's Y1 don't count
     expect(
       await dashboard.getMySalesToday(
-        { id: users.salesB, role: "SALES" },
+        { id: users.salesB, ...roleAccess("SALES") },
         { timeZone: TZ, now: NOW },
       ),
     ).toEqual({ count: 1, total: 2000, items: 1 });
@@ -264,7 +270,10 @@ describe("Sales Staff never receive business revenue or profit (server)", () => 
   it("the Viewer doesn't sell, so has no 'My sales today'", async () => {
     expect(
       await rejection(
-        dashboard.getMySalesToday({ id: users.viewer, role: "VIEWER" }, { timeZone: TZ, now: NOW }),
+        dashboard.getMySalesToday(
+          { id: users.viewer, ...roleAccess("VIEWER") },
+          { timeZone: TZ, now: NOW },
+        ),
       ),
     ).toBeInstanceOf(ForbiddenError);
   });

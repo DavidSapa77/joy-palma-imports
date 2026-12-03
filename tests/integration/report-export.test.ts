@@ -5,6 +5,7 @@ import type { Session } from "next-auth";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Report CSV export (GET /reports/<report>/export, Task 8.3) against the test
@@ -40,12 +41,12 @@ vi.mock("@/lib/permissions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/permissions")>();
   return {
     ...actual,
-    can: (...[role, permission]: Parameters<typeof actual.can>) =>
+    can: (...[access, permission]: Parameters<typeof actual.can>) =>
       mocks.hideProfitFromViewer &&
-      role === "VIEWER" &&
+      access?.role === "VIEWER" &&
       (permission === "report.profit" || permission === "product.cost.view")
         ? false
-        : actual.can(role, permission),
+        : actual.can(access, permission),
   };
 });
 
@@ -68,7 +69,13 @@ function signInAs(role: Role) {
   const user = users[role];
   mocks.session = {
     expires: new Date(Date.now() + 3_600_000).toISOString(),
-    user: { id: user.id, name: user.name, email: user.email, role, mustChangePassword: false },
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      ...roleAccess(role),
+      mustChangePassword: false,
+    },
   };
 }
 
@@ -241,7 +248,7 @@ describe("report CSV export", () => {
     for (const role of ["VIEWER", "SALES"] as const) {
       await expect(
         loadReport(report, params, {
-          role,
+          ...roleAccess(role),
           timeZone: "Africa/Accra",
           today: "2019-03-31",
           leadTimeDays: 90,

@@ -58,7 +58,7 @@ export async function loadReport(
   params: ReportParams,
   ctx: LoadReportContext,
 ): Promise<LoadedReport> {
-  const access = reportAccess(ctx.role);
+  const access = reportAccess(ctx);
   const range = reportRange(params, ctx.timeZone, { now: ctx.now, today: ctx.today });
   const category = params.category || undefined;
 

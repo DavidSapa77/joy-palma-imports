@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } f
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { useCan, useRole } from "@/components/auth/can";
+import { useCan, useAccess } from "@/components/auth/can";
 import { FormAlert } from "@/components/auth/form-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -111,9 +111,9 @@ export function ProductForm({
   onCancel?: () => void;
 }) {
   const router = useRouter();
-  const role = useRole();
+  const access = useAccess();
   const canReceiveStock = useCan("stock.in");
-  const rules = useMemo(() => productPriceRules(role, mode), [role, mode]);
+  const rules = useMemo(() => productPriceRules(access, mode), [access, mode]);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<{ id: string; name: string; sku: string } | null>(null);

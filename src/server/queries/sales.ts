@@ -1,10 +1,10 @@
 import "server-only";
 
-import type { PaymentMethod, Prisma, Role, SaleStatus, UnitOfMeasure } from "@prisma/client";
+import type { PaymentMethod, Prisma, SaleStatus, UnitOfMeasure } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
 import { dateRangeWhere } from "@/lib/date-filter";
-import { can } from "@/lib/permissions";
+import { type Access, can } from "@/lib/permissions";
 import { saleScope, scopeAllows, type SaleScope } from "@/lib/sale-history";
 import type { SaleListParams } from "@/lib/validators/sale-history";
 
@@ -19,7 +19,8 @@ import type { SaleListParams } from "@/lib/validators/sale-history";
 
 export const SALES_PAGE_SIZE = 25;
 
-export type SaleViewer = { id: string; role: Role };
+/** Who is looking: their id, role and effective permissions. */
+export type SaleViewer = Access & { id: string };
 export type SaleQueryContext = { timeZone: string; now?: Date; today: string };
 
 function scopeWhere(scope: SaleScope): Prisma.SaleWhereInput {
@@ -201,7 +202,7 @@ export async function getSaleDetail(
   { timeZone, now = new Date() }: { timeZone: string; now?: Date },
 ): Promise<SaleDetail | null> {
   const scope = saleScope(viewer, { now, timeZone });
-  const showCost = can(viewer.role, "product.cost.view");
+  const showCost = can(viewer, "product.cost.view");
   const sale = await prisma.sale.findFirst({
     where: { AND: [{ id }, scopeWhere(scope)] },
     select: {

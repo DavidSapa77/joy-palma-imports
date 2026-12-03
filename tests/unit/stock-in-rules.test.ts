@@ -1,3 +1,4 @@
+import type { Role } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 
 import { MAX_PESEWAS } from "@/lib/money";
@@ -16,6 +17,10 @@ import {
   stockInFormSchema,
   stockInListQuery,
 } from "@/lib/validators/stock-in";
+import { roleAccess } from "@/lib/permissions";
+
+/** Role defaults as access (no per-user overrides); null/undefined stay signed out. */
+const acc = (role: Role | null | undefined) => (role ? roleAccess(role) : role);
 
 /** Stock-in rules (UI spec §4.10): totals, duplicate lines, back-dating. */
 
@@ -102,16 +107,16 @@ describe("back-dating", () => {
   const now = new Date("2026-11-30T15:20:00Z");
 
   it("follows the sale back-dating rule: Owner and Manager only", () => {
-    expect(canBackdateStockIn("OWNER")).toBe(true);
-    expect(canBackdateStockIn("MANAGER")).toBe(true);
-    expect(canBackdateStockIn("SALES")).toBe(false);
-    expect(canBackdateStockIn("VIEWER")).toBe(false);
-    expect(canBackdateStockIn(null)).toBe(false);
+    expect(canBackdateStockIn(acc("OWNER"))).toBe(true);
+    expect(canBackdateStockIn(acc("MANAGER"))).toBe(true);
+    expect(canBackdateStockIn(acc("SALES"))).toBe(false);
+    expect(canBackdateStockIn(acc("VIEWER"))).toBe(false);
+    expect(canBackdateStockIn(acc(null))).toBe(false);
   });
 
   it("today means now, for everyone", () => {
     for (const role of ["OWNER", "SALES"] as const) {
-      expect(resolveReceivedAt(role, "2026-11-30", { now, timeZone: TZ })).toEqual({
+      expect(resolveReceivedAt(acc(role), "2026-11-30", { now, timeZone: TZ })).toEqual({
         ok: true,
         receivedAt: now,
         backdated: false,
@@ -120,15 +125,15 @@ describe("back-dating", () => {
   });
 
   it("an earlier day is midday business time, Owner/Manager only", () => {
-    expect(resolveReceivedAt("MANAGER", "2026-10-02", { now, timeZone: TZ })).toEqual({
+    expect(resolveReceivedAt(acc("MANAGER"), "2026-10-02", { now, timeZone: TZ })).toEqual({
       ok: true,
       receivedAt: new Date("2026-10-02T12:00:00Z"),
       backdated: true,
     });
     expect(
-      resolveReceivedAt("OWNER", "2026-10-02", { now, timeZone: "America/New_York" }),
+      resolveReceivedAt(acc("OWNER"), "2026-10-02", { now, timeZone: "America/New_York" }),
     ).toMatchObject({ ok: true, receivedAt: new Date("2026-10-02T16:00:00Z") });
-    expect(resolveReceivedAt("SALES", "2026-11-29", { now, timeZone: TZ })).toMatchObject({
+    expect(resolveReceivedAt(acc("SALES"), "2026-11-29", { now, timeZone: TZ })).toMatchObject({
       ok: false,
       code: "BACKDATE_FORBIDDEN",
     });
@@ -136,7 +141,7 @@ describe("back-dating", () => {
 
   it("never allows a future date", () => {
     for (const role of ["OWNER", "MANAGER"] as const) {
-      expect(resolveReceivedAt(role, "2026-12-01", { now, timeZone: TZ })).toMatchObject({
+      expect(resolveReceivedAt(acc(role), "2026-12-01", { now, timeZone: TZ })).toMatchObject({
         ok: false,
         code: "FUTURE_DATE",
         message: "The date can't be in the future",
@@ -149,7 +154,7 @@ describe("back-dating", () => {
     const late = new Date("2026-11-30T23:30:00Z");
     expect(businessToday(late, "Africa/Lagos")).toBe("2026-12-01");
     expect(
-      resolveReceivedAt("OWNER", "2026-12-01", { now: late, timeZone: "Africa/Lagos" }),
+      resolveReceivedAt(acc("OWNER"), "2026-12-01", { now: late, timeZone: "Africa/Lagos" }),
     ).toMatchObject({
       ok: true,
       backdated: false,

@@ -1,9 +1,8 @@
-import type { Role } from "@prisma/client";
 
 import { fromZonedTime } from "date-fns-tz";
 
 import { DEFAULT_TIME_ZONE, toBusinessDate } from "@/lib/dates";
-import { can } from "@/lib/permissions";
+import { type Access, can } from "@/lib/permissions";
 import { calculateStockInLine, calculateStockInTotal } from "@/lib/sale-math";
 
 /**
@@ -84,7 +83,7 @@ export function mergeStockInLines(lines: readonly StockInLine[]): StockInLine[] 
  * (sale.backdate: Owner and Manager), for shipments copied from the old book.
  * Everyone else records stock-ins for today only. Nobody may use a future date.
  */
-export function canBackdateStockIn(role: Role | null | undefined): boolean {
+export function canBackdateStockIn(role: Access | null | undefined): boolean {
   return can(role, "stock.in") && can(role, "sale.backdate");
 }
 
@@ -107,7 +106,7 @@ export type ReceivedAtResult =
  * back-dating rights); a later day → refused.
  */
 export function resolveReceivedAt(
-  role: Role | null | undefined,
+  role: Access | null | undefined,
   date: string,
   { now = new Date(), timeZone = DEFAULT_TIME_ZONE }: { now?: Date; timeZone?: string } = {},
 ): ReceivedAtResult {

@@ -1,7 +1,7 @@
 import { businessToday } from "@/lib/stock-in-rules";
 import { canOpenReport, parseReportParams, reportBySlug, reportCsvFilename } from "@/lib/reports";
 import { reportCsv } from "@/lib/report-csv";
-import { ForbiddenError, UnauthenticatedError } from "@/lib/permissions";
+import { type Access, accessOf, ForbiddenError, UnauthenticatedError } from "@/lib/permissions";
 import { requirePermission } from "@/lib/permissions.server";
 import { loadReport } from "@/server/reports/load-report";
 import { getSettings } from "@/server/queries/settings";
@@ -19,10 +19,10 @@ export async function GET(
   const report = reportBySlug((await params).report);
   if (!report) return new Response("Report not found", { status: 404 });
 
-  let role;
+  let viewer: Access;
   try {
-    role = (await requirePermission("report.export")).user.role;
-    if (!canOpenReport(role, report)) throw new ForbiddenError(report.permission);
+    viewer = accessOf((await requirePermission("report.export")).user);
+    if (!canOpenReport(viewer, report)) throw new ForbiddenError(report.permission);
   } catch (error) {
     if (error instanceof UnauthenticatedError) return new Response(error.message, { status: 401 });
     if (error instanceof ForbiddenError) return new Response(error.message, { status: 403 });
@@ -35,7 +35,7 @@ export async function GET(
   const searchParams = Object.fromEntries(new URL(request.url).searchParams);
   const choices = parseReportParams(report, searchParams, { today });
   const { data, range, access } = await loadReport(report, choices, {
-    role,
+    ...viewer,
     timeZone: settings.timeZone,
     now,
     today,

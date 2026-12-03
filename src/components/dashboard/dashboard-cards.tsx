@@ -1,4 +1,3 @@
-import type { Role } from "@prisma/client";
 import { ArrowDown, ArrowUp, Minus, PackagePlus } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -26,7 +25,7 @@ import {
 import { getPeriodRange } from "@/lib/dates";
 import type { Formatters } from "@/lib/formatters";
 import { stockStatus } from "@/lib/stock-status";
-import { can } from "@/lib/permissions";
+import { can, type Access } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import {
   getDashboardTrend,
@@ -310,7 +309,7 @@ export async function TopSellersCard({
     >
       {rows.length === 0 ? (
         <Empty
-          action={can(ctx.role, "sale.create") && <EmptyLink href="/sales/new">New sale</EmptyLink>}
+          action={can(ctx, "sale.create") && <EmptyLink href="/sales/new">New sale</EmptyLink>}
         >
           No sales in this period yet.
         </Empty>
@@ -486,7 +485,7 @@ export async function RestockCard({
       {rows.length === 0 ? (
         <Empty
           action={
-            can(ctx.role, "product.edit") && <EmptyLink href="/products/new">Add product</EmptyLink>
+            can(ctx, "product.edit") && <EmptyLink href="/products/new">Add product</EmptyLink>
           }
         >
           No products yet.
@@ -548,7 +547,7 @@ export async function RecentSalesCard({ ctx, format }: CardProps) {
     <DashCard testId="recent-sales-card" title="Recent sales">
       {rows.length === 0 ? (
         <Empty
-          action={can(ctx.role, "sale.create") && <EmptyLink href="/sales/new">New sale</EmptyLink>}
+          action={can(ctx, "sale.create") && <EmptyLink href="/sales/new">New sale</EmptyLink>}
         >
           No sales recorded yet.
         </Empty>
@@ -594,7 +593,7 @@ export async function MySalesTodayCard({
   user,
   ctx,
   format,
-}: CardProps & { user: { id: string; role: Role } }) {
+}: CardProps & { user: Access & { id: string } }) {
   const mine = await getMySalesToday(user, ctx);
   return (
     <DashCard testId="my-sales-today" title="My sales today">

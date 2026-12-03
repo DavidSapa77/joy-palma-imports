@@ -1,7 +1,7 @@
-import type { PrismaClient, Role } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 
 import { logAudit } from "@/lib/audit";
-import { assertCan } from "@/lib/permissions";
+import { type Access, assertCan } from "@/lib/permissions";
 import type { VoidSaleData } from "@/lib/validators/sale-history";
 import { ActionError } from "@/server/action-runner";
 import { InventoryError } from "@/server/services/errors";
@@ -15,7 +15,8 @@ import { voidSale } from "@/server/services/sales";
  * so stock can never be returned twice. Nothing is deleted.
  */
 
-export type VoidActor = { id: string; role: Role; ipAddress?: string | null };
+/** Who does it: their role and effective permissions (role + overrides). */
+export type VoidActor = Access & { id: string; ipAddress?: string | null };
 
 const MESSAGES: Partial<Record<InventoryError["code"], { message: string; field?: string }>> = {
   SALE_NOT_FOUND: { message: "This sale doesn't exist" },
@@ -29,7 +30,7 @@ export async function voidSaleAs(
   data: VoidSaleData,
   { now = new Date() }: { now?: Date } = {},
 ) {
-  assertCan(actor.role, "sale.void");
+  assertCan(actor, "sale.void");
 
   return db.$transaction(async (tx) => {
     let sale;

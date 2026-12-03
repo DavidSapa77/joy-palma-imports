@@ -18,6 +18,6 @@ import { requireSession } from "@/lib/session";
  */
 export async function guardRoute(path: string): Promise<Session> {
   const session = await requireSession();
-  if (!canAccessPath(session.user.role, path)) forbidden();
+  if (!canAccessPath(session.user, path)) forbidden();
   return session;
 }

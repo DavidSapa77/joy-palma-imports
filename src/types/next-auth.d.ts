@@ -1,9 +1,13 @@
 import type { Role } from "@prisma/client";
 import type { DefaultSession } from "next-auth";
 
+import type { Permission } from "@/lib/permissions";
+
 /** Fields our session/JWT carry, shared by the augmentations below. */
 type AppUserFields = {
   role: Role;
+  /** Effective permissions: role + active per-user overrides (Task 9.3). */
+  permissions: readonly Permission[];
   mustChangePassword: boolean;
 };
 
@@ -13,6 +17,7 @@ declare module "next-auth" {
     id: string;
     name: string;
     email: string;
+    permissionsUntil: number | null;
   }
 
   interface Session {
@@ -32,5 +37,7 @@ declare module "@auth/core/jwt" {
     email: string;
     /** Epoch ms when the user row was last re-checked against the database. */
     checkedAt: number;
+    /** Epoch ms when a temporary permission ends (re-check then), or null. */
+    permissionsUntil: number | null;
   }
 }

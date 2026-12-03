@@ -5,6 +5,7 @@ import type { Session } from "next-auth";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Stock-in (Task 5.1, DATABASE_MODEL §6.3) against the test database:
@@ -46,7 +47,7 @@ const run = randomUUID().slice(0, 8);
 const users = {} as Record<Role, string>;
 const TZ = "Africa/Accra";
 
-const actor = (role: Role) => ({ id: users[role], role, ipAddress: "203.0.113.9" });
+const actor = (role: Role) => ({ id: users[role], ...roleAccess(role), ipAddress: "203.0.113.9" });
 
 function actAs(role: Role) {
   mocks.session = {
@@ -56,6 +57,7 @@ function actAs(role: Role) {
       name: role,
       email: `${role}@test.local`,
       role,
+      permissions: roleAccess(role).permissions,
       mustChangePassword: false,
     },
   };
@@ -390,7 +392,7 @@ describe("queries", () => {
     const today = businessToday(new Date(), TZ);
     const params = { from: today, to: today, supplier: supplier.toLowerCase(), page: 1 };
 
-    const forViewer = await listStockIns(params, { role: "VIEWER", timeZone: TZ, today });
+    const forViewer = await listStockIns(params, { ...roleAccess("VIEWER"), timeZone: TZ, today });
     expect(forViewer.rows).toEqual([
       expect.objectContaining({
         id: stockIn.id,
@@ -400,15 +402,15 @@ describe("queries", () => {
         receivedByName: `OWNER ${run}`,
       }),
     ]);
-    const forSales = await listStockIns(params, { role: "SALES", timeZone: TZ, today });
+    const forSales = await listStockIns(params, { ...roleAccess("SALES"), timeZone: TZ, today });
     expect(forSales.showCost).toBe(false);
     expect(forSales.rows[0]).not.toHaveProperty("totalCost");
 
-    const detail = await getStockIn(stockIn.id, "SALES");
+    const detail = await getStockIn(stockIn.id, roleAccess("SALES"));
     expect(detail).not.toHaveProperty("totalCost");
     expect(detail?.lines[0]).not.toHaveProperty("unitCost");
     expect(detail?.lines[0]).not.toHaveProperty("lineCost");
-    expect((await getStockIn(stockIn.id, "MANAGER"))?.lines[0]).toMatchObject({
+    expect((await getStockIn(stockIn.id, roleAccess("MANAGER")))?.lines[0]).toMatchObject({
       quantity: 3,
       unitCost: 2_000,
       lineCost: 6_000,
@@ -417,7 +419,7 @@ describe("queries", () => {
     // A date range before this stock-in excludes it.
     const old = await listStockIns(
       { ...params, from: "2001-01-01", to: "2001-12-31" },
-      { role: "OWNER", timeZone: TZ, today },
+      { ...roleAccess("OWNER"), timeZone: TZ, today },
     );
     expect(old.total).toBe(0);
   });
@@ -425,10 +427,10 @@ describe("queries", () => {
   it("product options: active only, cost only with product.cost.view", async () => {
     const active = await product(2_500);
     const archived = await product(2_500, true);
-    const owner = await listStockInProductOptions("OWNER");
+    const owner = await listStockInProductOptions(roleAccess("OWNER"));
     expect(owner.find((o) => o.id === active.id)).toMatchObject({ costPrice: 2_500 });
     expect(owner.some((o) => o.id === archived.id)).toBe(false);
-    const sales = await listStockInProductOptions("SALES");
+    const sales = await listStockInProductOptions(roleAccess("SALES"));
     expect(sales.find((o) => o.id === active.id)).not.toHaveProperty("costPrice");
   });
 });

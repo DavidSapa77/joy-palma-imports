@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { dashboardAccess, type DashboardContext } from "@/server/queries/dashboard";
 import { listRequestProductOptions } from "@/server/queries/requests";
 import { getFormatters, getSettings } from "@/server/queries/settings";
+import { accessOf } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Dashboard · Joy Palma Imports" };
 
@@ -51,10 +52,10 @@ export default async function DashboardPage({
   const { user } = await guardRoute("/dashboard");
   const [settings, format] = await Promise.all([getSettings(), getFormatters()]);
   const params = parseDashboardParams(await searchParams);
-  const access = dashboardAccess(user.role);
+  const access = dashboardAccess(user);
   const now = new Date();
   const ctx: DashboardContext = {
-    role: user.role,
+    ...accessOf(user),
     timeZone: settings.timeZone,
     now,
     defaultLowStockThreshold: settings.defaultLowStockThreshold,

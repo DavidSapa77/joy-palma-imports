@@ -6,6 +6,7 @@ import type { JWT } from "next-auth/jwt";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Admin → Users server actions against the real test database, with the
@@ -23,7 +24,14 @@ vi.mock("@/lib/auth", () => ({
   auth: vi.fn(async () => mocks.session),
   clientIp: () => "203.0.113.7",
 }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({
+  unstable_cache:
+    <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
+    (...args: A) =>
+      fn(...args),
+  revalidateTag: vi.fn(),
+  revalidatePath: vi.fn(),
+}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
 const actions = await import("@/server/actions/users");
@@ -55,7 +63,13 @@ async function makeUser(role: Role, overrides: { isActive?: boolean; name?: stri
 function actAs(user: { id: string; name: string; email: string; role: Role }, role = user.role) {
   mocks.session = {
     expires: new Date(Date.now() + 3_600_000).toISOString(),
-    user: { id: user.id, name: user.name, email: user.email, role, mustChangePassword: false },
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      ...roleAccess(role),
+      mustChangePassword: false,
+    },
   };
 }
 
@@ -133,7 +147,7 @@ describe("permission checks", () => {
     const owner = await makeUser("OWNER");
     mocks.session = {
       expires: new Date(Date.now() + 3_600_000).toISOString(),
-      user: { ...owner, mustChangePassword: true },
+      user: { ...owner, ...roleAccess("OWNER"), mustChangePassword: true },
     };
     expect(
       await actions.createUserAction({ name: "X", email: email("x"), role: "SALES" }),
@@ -165,7 +179,7 @@ describe("create user", () => {
       mustChangePassword: true,
     });
     expect(await verifyPassword(result.temporaryPassword, user.passwordHash)).toBe(true);
-    expect(revalidatePath).toHaveBeenCalledWith("/admin/users");
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/users", "layout");
 
     const [audit] = await auditRows(user.id);
     expect(audit).toMatchObject({
@@ -378,7 +392,8 @@ describe("deactivate / reactivate", () => {
       id: target.id,
       name: target.name,
       email: target.email,
-      role: "SALES",
+      ...roleAccess("SALES"),
+      permissionsUntil: null,
       mustChangePassword: false,
       checkedAt: Date.now(),
     };
@@ -440,7 +455,8 @@ describe("reset password", () => {
       id: target.id,
       name: target.name,
       email: target.email,
-      role: "MANAGER",
+      ...roleAccess("MANAGER"),
+      permissionsUntil: null,
       mustChangePassword: false,
       checkedAt: 0,
     };

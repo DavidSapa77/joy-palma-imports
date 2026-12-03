@@ -8,6 +8,7 @@ import type { Session } from "next-auth";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Product create / edit / change price / archive (Task 4.2) against the test
@@ -53,7 +54,7 @@ const users = {} as Record<Role, string>;
 let activeCategory: string;
 let archivedCategory: string;
 
-const actor = (role: Role) => ({ id: users[role], role, ipAddress: "203.0.113.7" });
+const actor = (role: Role) => ({ id: users[role], ...roleAccess(role), ipAddress: "203.0.113.7" });
 
 type FormText = Partial<Record<keyof typeof productFormSchema.shape, string>>;
 let counter = 0;
@@ -89,6 +90,7 @@ function actAs(role: Role) {
       name: role,
       email: `${role}@test.local`,
       role,
+      permissions: roleAccess(role).permissions,
       mustChangePassword: false,
     },
   };

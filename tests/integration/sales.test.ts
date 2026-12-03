@@ -5,6 +5,7 @@ import type { Session } from "next-auth";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * createSale (Task 6.1, DATABASE_MODEL §6.1) against the test database:
@@ -45,7 +46,7 @@ const run = randomUUID().slice(0, 8);
 const users = {} as Record<Role, string>;
 const TZ = "Africa/Accra";
 
-const actor = (role: Role) => ({ id: users[role], role, ipAddress: "203.0.113.9" });
+const actor = (role: Role) => ({ id: users[role], ...roleAccess(role), ipAddress: "203.0.113.9" });
 
 function actAs(role: Role) {
   mocks.session = {
@@ -55,6 +56,7 @@ function actAs(role: Role) {
       name: role,
       email: `${role}@test.local`,
       role,
+      permissions: roleAccess(role).permissions,
       mustChangePassword: false,
     },
   };

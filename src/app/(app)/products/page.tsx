@@ -6,6 +6,7 @@ import { parseProductListParams, type SearchParamsInput } from "@/lib/validators
 import { listCategoryOptions } from "@/server/queries/categories";
 import { hasAnyProducts, listProducts } from "@/server/queries/products";
 import { getSettings } from "@/server/queries/settings";
+import { accessOf } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Products · Joy Palma Imports" };
 
@@ -21,7 +22,7 @@ export default async function ProductsPage({
 
   const [result, categories, anyProducts] = await Promise.all([
     listProducts(params, {
-      role: user.role,
+      ...accessOf(user),
       defaultLowStockThreshold: settings.defaultLowStockThreshold,
     }),
     listCategoryOptions(),

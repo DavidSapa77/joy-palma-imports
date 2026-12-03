@@ -2,6 +2,8 @@ import type { PrismaClient, Role } from "@prisma/client";
 
 import { logAudit } from "@/lib/audit";
 import { DUMMY_PASSWORD_HASH, hashPassword, needsRehash, verifyPassword } from "@/lib/password";
+import type { Permission } from "@/lib/permissions";
+import { loadUserAccess } from "@/server/auth/user-access";
 
 /**
  * Credential check behind the Auth.js Credentials provider.
@@ -26,6 +28,9 @@ export type AuthenticatedUser = {
   name: string;
   email: string;
   role: Role;
+  /** Effective permissions (role + overrides) and when a temporary one ends. */
+  permissions: Permission[];
+  permissionsUntil: number | null;
   mustChangePassword: boolean;
 };
 
@@ -126,6 +131,7 @@ export async function authenticate(
     }),
   ]);
 
+  const access = await loadUserAccess(db, user, now);
   return {
     ok: true,
     user: {
@@ -133,6 +139,8 @@ export async function authenticate(
       name: user.name,
       email: user.email,
       role: user.role,
+      permissions: access.permissions,
+      permissionsUntil: access.permissionsUntil,
       mustChangePassword: user.mustChangePassword,
     },
   };

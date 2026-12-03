@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { LogRequestButton } from "@/components/requests/log-request-dialog";
 import { MyRequestsToday } from "@/components/requests/my-requests-today";
 import { RequestGroupsList } from "@/components/requests/request-groups-list";
-import { can } from "@/lib/permissions";
+import { accessOf, can } from "@/lib/permissions";
 import { guardRoute } from "@/lib/route-guard.server";
 import { businessToday } from "@/lib/stock-in-rules";
 import { parseRequestListParams } from "@/lib/validators/request";
@@ -31,14 +31,14 @@ export default async function RequestsPage({
   const [settings, format] = await Promise.all([getSettings(), getFormatters()]);
   const now = new Date();
   const today = businessToday(now, settings.timeZone);
-  const canLog = can(user.role, "request.create");
-  const canView = can(user.role, "request.view");
+  const canLog = can(user, "request.create");
+  const canView = can(user, "request.view");
   const params = parseRequestListParams(await searchParams, { today });
 
   const [products, result, mine] = await Promise.all([
     canLog ? listRequestProductOptions() : Promise.resolve([]),
     canView
-      ? listRequestGroups(params, { role: user.role, timeZone: settings.timeZone, today })
+      ? listRequestGroups(params, { ...accessOf(user), timeZone: settings.timeZone, today })
       : Promise.resolve(null),
     canLog && !canView
       ? listMyRequestsToday(user.id, { timeZone: settings.timeZone, now })
@@ -62,7 +62,7 @@ export default async function RequestsPage({
           params={{ ...params, page: result.page }}
           result={result}
           format={format}
-          canManage={can(user.role, "request.manage")}
+          canManage={can(user, "request.manage")}
         />
       )}
       {mine && <MyRequestsToday rows={mine} format={format} />}

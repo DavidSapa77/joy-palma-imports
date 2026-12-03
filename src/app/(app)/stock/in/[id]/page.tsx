@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Stock-in · Joy Palma Imports" };
 export default async function StockInDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { user } = await guardRoute(`/stock/in/${id}`);
-  const [stockIn, format] = await Promise.all([getStockIn(id, user.role), getFormatters()]);
+  const [stockIn, format] = await Promise.all([getStockIn(id, user), getFormatters()]);
   if (!stockIn) notFound();
 
   const money = (value: number | undefined) => (value === undefined ? "" : format.money(value));

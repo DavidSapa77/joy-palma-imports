@@ -48,7 +48,7 @@ export default async function SaleReceiptPage({
   const sale = await getSaleDetail(id, user, { timeZone: settings.timeZone });
   if (!sale) notFound();
 
-  const canVoid = can(user.role, "sale.void") && sale.status === "COMPLETED";
+  const canVoid = can(user, "sale.void") && sale.status === "COMPLETED";
   const paperHref = (p: ReceiptPaper) =>
     `/sales/${encodeURIComponent(sale.id)}${p === "a4" ? "?paper=a4" : ""}`;
 

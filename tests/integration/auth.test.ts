@@ -10,6 +10,7 @@ import { authenticate, LOGIN_WINDOW_MS } from "@/server/auth/authenticate";
 import { changeOwnPassword } from "@/server/auth/change-password";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 let prisma: PrismaClient;
 let passwordHash: string;
@@ -48,7 +49,16 @@ describe("authenticate", () => {
 
     expect(result).toEqual({
       ok: true,
-      user: { id: user.id, name: "Ama Test", email, role: "SALES", mustChangePassword: true },
+      user: {
+        id: user.id,
+        name: "Ama Test",
+        email,
+        role: "SALES",
+        // Effective permissions (role + overrides) travel into the session.
+        permissions: roleAccess("SALES").permissions,
+        permissionsUntil: null,
+        mustChangePassword: true,
+      },
     });
     const updated = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(updated.lastLoginAt).toBeInstanceOf(Date);

@@ -145,10 +145,90 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, ReadonlySet<Permission>>> =
   ]),
 };
 
-/** Does this role have this permission? Unknown roles have none. */
-export function can(role: Role | null | undefined, permission: Permission): boolean {
+/** Does this role have this permission by default? Unknown roles have none. */
+export function roleCan(role: Role | null | undefined, permission: Permission): boolean {
   if (!role) return false;
   return ROLE_PERMISSIONS[role]?.has(permission) ?? false;
+}
+
+// ---------------------------------------------------------------------------
+// Effective permissions: role + per-user overrides (PRD §4.1, Task 9.3)
+// ---------------------------------------------------------------------------
+
+/**
+ * Who is asking: their role plus their effective permissions (the role's
+ * permissions + active extras − removed ones). The session user, actors and
+ * query contexts all have this shape, so `can(session.user, …)` just works.
+ */
+export type Access = { readonly role: Role; readonly permissions: readonly Permission[] };
+
+/** Owner-only, never given to anyone else, not even temporarily. */
+export const NEVER_GRANTABLE: readonly Permission[] = ["user.manage", "settings.manage"];
+
+export type OverrideEffect = "GRANT" | "REVOKE";
+export type PermissionOverride = {
+  permission: Permission;
+  effect: OverrideEffect;
+  /** null = until changed; otherwise ignored from this instant on. */
+  expiresAt: Date | null;
+};
+
+const isPermission = (value: string): value is Permission =>
+  (PERMISSIONS as readonly string[]).includes(value);
+
+/** Is this override in force at `now`? */
+export function isActiveOverride(o: Pick<PermissionOverride, "expiresAt">, now: Date): boolean {
+  return o.expiresAt === null || o.expiresAt.getTime() > now.getTime();
+}
+
+/**
+ * Role permissions + active GRANTs − active REVOKEs, in PERMISSIONS order.
+ * The Owner role is never changed by overrides; NEVER_GRANTABLE permissions
+ * are never added; unknown permission names are ignored.
+ */
+export function effectivePermissions(
+  role: Role,
+  overrides: readonly { permission: string; effect: OverrideEffect; expiresAt: Date | null }[],
+  now: Date = new Date(),
+): Permission[] {
+  const set = new Set<Permission>(ROLE_PERMISSIONS[role] ?? []);
+  if (role !== "OWNER") {
+    for (const o of overrides) {
+      if (!isPermission(o.permission) || !isActiveOverride(o, now)) continue;
+      if (o.effect === "GRANT" && !NEVER_GRANTABLE.includes(o.permission)) set.add(o.permission);
+      if (o.effect === "REVOKE") set.delete(o.permission);
+    }
+  }
+  return PERMISSIONS.filter((p) => set.has(p));
+}
+
+/** The earliest future expiry among active overrides (when the permissions change next), or null. */
+export function nextOverrideExpiry(
+  overrides: readonly { expiresAt: Date | null }[],
+  now: Date = new Date(),
+): Date | null {
+  let next: Date | null = null;
+  for (const o of overrides) {
+    if (o.expiresAt && o.expiresAt.getTime() > now.getTime() && (!next || o.expiresAt < next)) {
+      next = o.expiresAt;
+    }
+  }
+  return next;
+}
+
+/** Access for a role with no overrides (role defaults). */
+export function roleAccess(role: Role): Access {
+  return { role, permissions: effectivePermissions(role, []) };
+}
+
+/** Just the role and permissions of a user/session/context (e.g. to pass to the client). */
+export function accessOf(subject: Access): Access {
+  return { role: subject.role, permissions: [...subject.permissions] };
+}
+
+/** Does this user have this permission (role + overrides)? Nobody signed in has none. */
+export function can(access: Access | null | undefined, permission: Permission): boolean {
+  return !!access && access.permissions.includes(permission);
 }
 
 // ---------------------------------------------------------------------------
@@ -181,7 +261,7 @@ export class ForbiddenError extends Error {
   }
 }
 
-/** Throws ForbiddenError unless the role has the permission. */
-export function assertCan(role: Role | null | undefined, permission: Permission): void {
-  if (!can(role, permission)) throw new ForbiddenError(permission);
+/** Throws ForbiddenError unless the user has the permission (role + overrides). */
+export function assertCan(access: Access | null | undefined, permission: Permission): void {
+  if (!can(access, permission)) throw new ForbiddenError(permission);
 }

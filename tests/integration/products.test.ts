@@ -5,6 +5,7 @@ import type { Session } from "next-auth";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Products list query (server/queries/products.ts) and the CSV export route
@@ -53,7 +54,7 @@ const params = (overrides: Partial<Params> = {}): Params => ({
   q: run,
   ...overrides,
 });
-const ctx = (role: Role) => ({ role, defaultLowStockThreshold: DEFAULT_THRESHOLD });
+const ctx = (role: Role) => ({ ...roleAccess(role), defaultLowStockThreshold: DEFAULT_THRESHOLD });
 const names = (rows: { name: string }[]) => rows.map((r) => r.name.split(" ").at(-1));
 
 const ids: Record<string, string> = {};
@@ -102,7 +103,13 @@ const sell = (productId: string, quantity: number, soldAt?: Date) =>
 function actAs(role: Role) {
   mocks.session = {
     expires: new Date(Date.now() + 3_600_000).toISOString(),
-    user: { id: ownerId, name: role, email: `${role}@test.local`, role, mustChangePassword: false },
+    user: {
+      id: ownerId,
+      name: role,
+      email: `${role}@test.local`,
+      ...roleAccess(role),
+      mustChangePassword: false,
+    },
   };
 }
 
@@ -195,7 +202,7 @@ describe("listProducts", () => {
 
   it("uses the business default threshold from the caller (Settings)", async () => {
     const result = await listProducts(params({ stock: "low" }), {
-      role: "OWNER",
+      ...roleAccess("OWNER"),
       defaultLowStockThreshold: 25,
     });
     // Alpha (23) and Bravo (4) are now low; Charlie keeps its own 10; Delta its own 2.

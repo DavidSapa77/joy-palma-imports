@@ -4,6 +4,7 @@ import { PrismaClient, type Role } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Audit Log page query (Task 9.1, UI spec §4.16) against the test database:
@@ -45,7 +46,7 @@ const today = () => businessToday(new Date(), TZ);
 
 const list = (role: Role, raw: Record<string, string> = {}) =>
   listAuditLog(parseAuditListParams(raw, { today: today() }), {
-    role,
+    ...roleAccess(role),
     timeZone: TZ,
     today: today(),
     format,
@@ -95,13 +96,13 @@ afterAll(async () => {
 describe("who may read it", () => {
   it.each(["SALES", "VIEWER"] as const)("refuses %s on the server", async (role) => {
     await expect(list(role)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(listAuditUsers(role)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(listAuditUsers(roleAccess(role))).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it.each(["OWNER", "MANAGER"] as const)("lets %s read it", async (role) => {
     const page = await list(role);
     expect(page.total).toBeGreaterThan(0);
-    expect((await listAuditUsers(role)).some((u) => u.id === users.SALES)).toBe(true);
+    expect((await listAuditUsers(roleAccess(role))).some((u) => u.id === users.SALES)).toBe(true);
   });
 });
 
@@ -109,7 +110,7 @@ describe("a price change", () => {
   it("shows up with a readable summary, a diff and a product link", async () => {
     await changeProductPrices(
       prisma,
-      { id: users.OWNER, role: "OWNER", ipAddress: "203.0.113.20" },
+      { id: users.OWNER, ...roleAccess("OWNER"), ipAddress: "203.0.113.20" },
       { productId, sellingPrice: 38000, costPrice: 25000, note: "New supplier" },
     );
     const { rows, total } = await list("OWNER", { q: productName, entity: "Product" });

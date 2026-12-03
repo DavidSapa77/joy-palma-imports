@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate, type DateRange } from "@/lib/dates";
-import { can } from "@/lib/permissions";
+import { accessOf, can } from "@/lib/permissions";
 import {
   canOpenReport,
   lastDayOf,
@@ -66,7 +66,7 @@ export default async function ReportPage({ params, searchParams }: Props) {
   const report = reportBySlug((await params).report);
   if (!report) notFound();
   const { user } = await guardRoute(`/reports/${report.slug}`);
-  if (!canOpenReport(user.role, report)) forbidden();
+  if (!canOpenReport(user, report)) forbidden();
 
   const settings = await getSettings();
   const now = new Date();
@@ -79,7 +79,7 @@ export default async function ReportPage({ params, searchParams }: Props) {
     ? `${formatDate(range.start, settings.timeZone)} – ${formatDate(lastDayOf(range), settings.timeZone)}`
     : "Last 60 days, looking ahead to seasonal peaks";
   const ctx: LoadReportContext = {
-    role: user.role,
+    ...accessOf(user),
     timeZone: settings.timeZone,
     now,
     today,
@@ -108,7 +108,7 @@ export default async function ReportPage({ params, searchParams }: Props) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2 print:hidden">
-            {can(user.role, "report.export") && (
+            {can(user, "report.export") && (
               <Button asChild variant="outline">
                 <a href={`${path}/export${query}`} download>
                   <Download aria-hidden="true" />

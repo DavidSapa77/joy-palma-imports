@@ -10,7 +10,7 @@ const itemClass =
   "flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 /**
- * Mobile bottom nav (below lg): role-specific items from bottomNavForRole(),
+ * Mobile bottom nav (below lg): role-specific items from bottomNavFor(),
  * "+ Sale" as a raised centre button, and Menu, which opens the drawer.
  */
 export function BottomNav({

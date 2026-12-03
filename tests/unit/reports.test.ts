@@ -1,3 +1,4 @@
+import type { Role } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -10,6 +11,10 @@ import {
   reportsFor,
   REPORTS,
 } from "@/lib/reports";
+import { roleAccess } from "@/lib/permissions";
+
+/** Role defaults as access (no per-user overrides); null/undefined stay signed out. */
+const acc = (role: Role | null | undefined) => (role ? roleAccess(role) : role);
 
 const ACCRA = "Africa/Accra";
 const NOW = new Date("2026-12-02T10:00:00Z");
@@ -24,12 +29,12 @@ const at = (iso: string) => new Date(iso);
 
 describe("reports hub", () => {
   it("lists every report for the Owner and Manager", () => {
-    expect(reportsFor("OWNER").map((r) => r.slug)).toEqual(REPORTS.map((r) => r.slug));
-    expect(reportsFor("MANAGER")).toHaveLength(8);
+    expect(reportsFor(acc("OWNER")).map((r) => r.slug)).toEqual(REPORTS.map((r) => r.slug));
+    expect(reportsFor(acc("MANAGER"))).toHaveLength(8);
   });
 
   it("hides Staff Activity from the Viewer (report.staff)", () => {
-    expect(reportsFor("VIEWER").map((r) => r.slug)).toEqual([
+    expect(reportsFor(acc("VIEWER")).map((r) => r.slug)).toEqual([
       "best-sellers",
       "slow-movers",
       "monthly-summary",
@@ -38,13 +43,13 @@ describe("reports hub", () => {
       "most-requested",
       "restock-suggestions",
     ]);
-    expect(canOpenReport("VIEWER", staff)).toBe(false);
+    expect(canOpenReport(acc("VIEWER"), staff)).toBe(false);
   });
 
   it("gives Sales Staff nothing", () => {
-    expect(reportsFor("SALES")).toEqual([]);
-    expect(REPORTS.some((r) => canOpenReport("SALES", r))).toBe(false);
-    expect(reportsFor(null)).toEqual([]);
+    expect(reportsFor(acc("SALES"))).toEqual([]);
+    expect(REPORTS.some((r) => canOpenReport(acc("SALES"), r))).toBe(false);
+    expect(reportsFor(acc(null))).toEqual([]);
   });
 
   it("knows only the eight reports", () => {

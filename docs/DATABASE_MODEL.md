@@ -53,6 +53,7 @@ erDiagram
 | `RequestStatus` | `OPEN`, `FULFILLED`, `DISMISSED` |
 | `LoginOutcome` | `SUCCESS`, `FAILED`, `BLOCKED` |
 | `AuditAction` | `CREATE`, `UPDATE`, `ARCHIVE`, `RESTORE`, `VOID`, `LOGIN`, `LOGIN_FAILED`, `PASSWORD_RESET`, `DEACTIVATE` |
+| `PermissionEffect` | `GRANT`, `REVOKE` (Task 9.3) |
 
 ## 4. Tables
 
@@ -254,6 +255,26 @@ Index: `(entityType, entityId)`, `(createdAt)`.
 | createdAt | DateTime | |
 
 Index: `(email, ipAddress, createdAt)`, `(createdAt)`. Rule: 5 `FAILED` rows for the same email + IP within 15 minutes (since the last `SUCCESS`) block further attempts until the oldest of them is 15 minutes old. `BLOCKED` rows don't extend the lockout. Stored in the database so the limit survives restarts. Added in Task 2.1.
+
+### 4.16 `UserPermissionOverride` (per-user permissions, Task 9.3)
+The Owner switches single permissions on or off for one user on top of their role (PRD §4.1).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | String | PK |
+| userId | String | FK → User (the person whose permissions change) |
+| permission | String | a key from `src/lib/permissions.ts` `PERMISSIONS`, e.g. `sale.void` |
+| effect | PermissionEffect | `GRANT` (an extra the role lacks) or `REVOKE` (removes one the role has) |
+| expiresAt | DateTime? | null = until changed; ignored from this instant on |
+| grantedById | String | FK → User (the Owner who made the last change) |
+| createdAt / updatedAt | DateTime | |
+
+Unique: `(userId, permission)` — one row per user and permission, updated in place. Rules:
+- **Effective permissions = role permissions + active GRANTs − active REVOKEs** (`effectivePermissions` in `lib/permissions.ts`). Active = `expiresAt` null or in the future; expired rows are ignored automatically, no job needed.
+- A GRANT of something the role already has, or a REVOKE of something it lacks, changes nothing.
+- `user.manage` and `settings.manage` are never granted (`NEVER_GRANTABLE`), even if a row says so. The `OWNER` role is never changed by overrides, so an Owner can't edit their own.
+- Nothing is deleted: "back to the role default" and "Reset to role defaults" end the row (`expiresAt = now`). The history is in the audit log (one `UPDATE` row on the `User` per change, e.g. `after: { permission, access: "extra", until }`; expiries write nothing).
+- The session carries the effective list (`session.user.permissions`) and the next expiry; it is re-read at most once a minute and right when an extra ends (`server/auth/refresh-token.ts`), so changes apply without signing out.
 
 ## 5. Prisma schema
 
@@ -567,6 +588,28 @@ model Setting {
 model Counter {
   key   String @id
   value Int    @default(0)
+}
+
+// Task 9.3 (migration 20261203044418_user_permission_overrides); User gains
+// permissionOverrides / permissionOverridesMade relations.
+enum PermissionEffect {
+  GRANT
+  REVOKE
+}
+
+model UserPermissionOverride {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation("OverrideUser", fields: [userId], references: [id])
+  permission  String
+  effect      PermissionEffect
+  expiresAt   DateTime?
+  grantedById String
+  grantedBy   User             @relation("OverrideGrantedBy", fields: [grantedById], references: [id])
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([userId, permission])
 }
 ```
 

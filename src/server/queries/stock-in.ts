@@ -1,10 +1,10 @@
 import "server-only";
 
-import type { Prisma, Role, UnitOfMeasure } from "@prisma/client";
+import type { Prisma, UnitOfMeasure } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
 import { dateRangeWhere } from "@/lib/date-filter";
-import { can } from "@/lib/permissions";
+import { type Access, can } from "@/lib/permissions";
 import type { StockInListParams } from "@/lib/validators/stock-in";
 
 /**
@@ -31,8 +31,8 @@ export type StockInProductOption = {
 };
 
 /** Active (not archived) products, by name, for the product combobox. */
-export async function listStockInProductOptions(role: Role): Promise<StockInProductOption[]> {
-  const showCost = can(role, "product.cost.view");
+export async function listStockInProductOptions(access: Access): Promise<StockInProductOption[]> {
+  const showCost = can(access, "product.cost.view");
   const rows = await prisma.product.findMany({
     where: { isArchived: false },
     orderBy: [{ name: "asc" }, { id: "asc" }],
@@ -88,9 +88,9 @@ export function stockInListWhere(
 
 export async function listStockIns(
   params: StockInListParams,
-  context: { role: Role; timeZone: string; today: string },
+  context: Access & { timeZone: string; today: string },
 ): Promise<StockInListPage> {
-  const showCost = can(context.role, "product.cost.view");
+  const showCost = can(context, "product.cost.view");
   const where = stockInListWhere(params, context);
   const total = await prisma.stockIn.count({ where });
   const pageCount = Math.max(1, Math.ceil(total / STOCK_IN_PAGE_SIZE));
@@ -176,8 +176,8 @@ export type StockInDetail = {
   showCost: boolean;
 };
 
-export async function getStockIn(id: string, role: Role): Promise<StockInDetail | null> {
-  const showCost = can(role, "product.cost.view");
+export async function getStockIn(id: string, access: Access): Promise<StockInDetail | null> {
+  const showCost = can(access, "product.cost.view");
   const stockIn = await prisma.stockIn.findUnique({
     where: { id },
     select: {

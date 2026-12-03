@@ -1,11 +1,11 @@
 import "server-only";
 
-import type { Prisma, RequestStatus, Role } from "@prisma/client";
+import type { Prisma, RequestStatus } from "@prisma/client";
 
 import { dateRangeWhere } from "@/lib/date-filter";
 import { getPeriodRange } from "@/lib/dates";
 import { prisma } from "@/lib/db";
-import { assertCan } from "@/lib/permissions";
+import { type Access, assertCan } from "@/lib/permissions";
 import { groupRequests, type GroupProduct, type RequestGroup } from "@/lib/request-rules";
 import type { RequestListParams } from "@/lib/validators/request";
 
@@ -96,9 +96,9 @@ export async function loadRequestGroups(
 
 export async function listRequestGroups(
   params: RequestListParams,
-  context: { role: Role; timeZone: string; today: string },
+  context: Access & { timeZone: string; today: string },
 ): Promise<RequestGroupsPage> {
-  assertCan(context.role, "request.view");
+  assertCan(context, "request.view");
   const all = await loadRequestGroups(requestListWhere(params, context));
   const groups = params.item ? all.filter((g) => g.key === params.item) : all;
   const requestCount = groups.reduce((sum, g) => sum + g.times, 0);

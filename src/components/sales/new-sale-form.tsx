@@ -24,7 +24,7 @@ import {
 import { toast } from "sonner";
 
 import { FormAlert } from "@/components/auth/form-alert";
-import { useCan, useRole } from "@/components/auth/can";
+import { useCan, useAccess } from "@/components/auth/can";
 import { LogRequestDialog } from "@/components/requests/log-request-dialog";
 import { ProductSearch } from "@/components/sales/product-search";
 import { useFormatters, useSettings } from "@/components/settings/settings-provider";
@@ -103,7 +103,7 @@ export function NewSaleForm({
   requestsPanel?: ReactNode;
 }) {
   const router = useRouter();
-  const role = useRole();
+  const access = useAccess();
   const format = useFormatters();
   const { timeZone, currencySymbol } = useSettings();
   const canDiscount = useCan("sale.discount");
@@ -165,14 +165,14 @@ export function NewSaleForm({
       discount = value;
     }
     if (!discountError) {
-      const check = checkDiscount(role, discount, subtotal);
+      const check = checkDiscount(access, discount, subtotal);
       if (!check.ok) discountError = check.message;
     }
   }
   const total = Math.max(0, subtotal - discount);
 
   const soldAtCheck =
-    backdating && soldAtText ? resolveSoldAt(role, soldAtText, { now, timeZone }) : null;
+    backdating && soldAtText ? resolveSoldAt(access, soldAtText, { now, timeZone }) : null;
   const soldAtError = soldAtCheck && !soldAtCheck.ok ? soldAtCheck.message : null;
 
   const canComplete =

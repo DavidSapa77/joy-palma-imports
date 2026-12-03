@@ -1,11 +1,15 @@
 import "server-only";
 
-import type { Role } from "@prisma/client";
 import { headers } from "next/headers";
 import type { z } from "zod";
 
 import { clientIp } from "@/lib/auth";
-import { ForbiddenError, UnauthenticatedError, type Permission } from "@/lib/permissions";
+import {
+  ForbiddenError,
+  UnauthenticatedError,
+  type Access,
+  type Permission,
+} from "@/lib/permissions";
 import { requirePermission } from "@/lib/permissions.server";
 
 /**
@@ -46,8 +50,8 @@ export type ActionFailure = {
 };
 export type ActionResult<T extends object = object> = ({ ok: true } & T) | ActionFailure;
 
-/** The signed-in user an action runs as (role for rules that depend on it, e.g. prices). */
-export type Actor = { id: string; role: Role; ipAddress: string | null };
+/** The signed-in user an action runs as: role and effective permissions (role + overrides). */
+export type Actor = Access & { id: string; ipAddress: string | null };
 
 export function validationFailure(error: z.ZodError): ActionFailure {
   const fieldErrors: FieldErrors = {};
@@ -89,6 +93,7 @@ export async function runAction<S extends z.ZodType, T extends object>(options: 
     const actor: Actor = {
       id: session.user.id,
       role: session.user.role,
+      permissions: session.user.permissions,
       ipAddress: clientIp(await headers()),
     };
     const result = await options.body(actor, parsed.data);

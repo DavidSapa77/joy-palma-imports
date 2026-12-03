@@ -4,6 +4,7 @@ import { PermissionsProvider } from "@/components/auth/can";
 import { AppShell } from "@/components/layout/app-shell";
 import { SettingsProvider } from "@/components/settings/settings-provider";
 import { SIDEBAR_COOKIE } from "@/lib/navigation";
+import { accessOf } from "@/lib/permissions";
 import { requireSession } from "@/lib/session";
 import { getSettings } from "@/server/queries/settings";
 
@@ -14,7 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { name, email, role } = session.user;
 
   return (
-    <PermissionsProvider role={role}>
+    <PermissionsProvider access={accessOf(session.user)}>
       <SettingsProvider settings={settings}>
         <AppShell
           user={{ name, email, role }}

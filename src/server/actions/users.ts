@@ -6,9 +6,13 @@ import type { z } from "zod";
 import { prisma } from "@/lib/db";
 import {
   createUserSchema,
+  giveManagerPermissionsSchema,
+  savePermissionsSchema,
   updateUserSchema,
   userIdSchema,
   type CreateUserInput,
+  type GiveManagerPermissionsInput,
+  type SavePermissionsInput,
   type UpdateUserInput,
   type UserIdInput,
 } from "@/lib/validators/users";
@@ -20,6 +24,12 @@ import {
   resetUserPassword,
   updateUser,
 } from "@/server/users/manage-users";
+import {
+  giveManagerPermissions,
+  resetPermissions,
+  savePermissionChanges,
+} from "@/server/users/permission-overrides";
+import { getSettings } from "@/server/queries/settings";
 
 /**
  * Admin → Users server actions (UI spec §4.14). Each one:
@@ -39,7 +49,8 @@ function run<S extends z.ZodType, T extends object>(
     schema,
     input,
     body,
-    revalidate: () => revalidatePath("/admin/users"),
+    // "layout": the list and each user's Permissions page.
+    revalidate: () => revalidatePath("/admin/users", "layout"),
   });
 }
 
@@ -78,4 +89,31 @@ export async function reactivateUserAction(input: UserIdInput) {
     await reactivateUser(prisma, actor, userId);
     return {};
   });
+}
+
+// ---------------------------------------------------------------------------
+// Per-user permissions (Task 9.3): Owner only (user.manage, never grantable).
+
+/** Saves the switches that changed on a user's Permissions page. */
+export async function savePermissionsAction(input: SavePermissionsInput) {
+  return run(savePermissionsSchema, input, async (actor, data) => {
+    const { timeZone } = await getSettings();
+    return savePermissionChanges(prisma, actor, data, { timeZone });
+  });
+}
+
+/** "Give Manager permissions until …". */
+export async function giveManagerPermissionsAction(input: GiveManagerPermissionsInput) {
+  return run(giveManagerPermissionsSchema, input, async (actor, data) => {
+    const { timeZone } = await getSettings();
+    const { given } = await giveManagerPermissions(prisma, actor, data, { timeZone });
+    return { given: given.length };
+  });
+}
+
+/** Back to the role's default permissions. */
+export async function resetPermissionsAction(input: UserIdInput) {
+  return run(userIdSchema, input, async (actor, { userId }) =>
+    resetPermissions(prisma, actor, userId),
+  );
 }

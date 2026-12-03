@@ -1,6 +1,16 @@
 "use client";
 
-import { Ellipsis, KeyRound, LoaderCircle, Pencil, UserCheck, UserPlus, UserX } from "lucide-react";
+import {
+  Ellipsis,
+  KeyRound,
+  LoaderCircle,
+  Pencil,
+  ShieldCheck,
+  UserCheck,
+  UserPlus,
+  UserX,
+} from "lucide-react";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -185,6 +195,19 @@ function StatusBadges({ user }: { user: UserRow }) {
       {user.isActive && user.mustChangePassword && (
         <Badge variant="warning">Temporary password</Badge>
       )}
+      {user.customPermissions && (
+        <Badge
+          variant={user.customPermissions.until ? "gold" : "secondary"}
+          data-testid="custom-permissions"
+          title={
+            user.customPermissions.until
+              ? `Temporary until ${user.customPermissions.until}`
+              : "Permissions changed from the role's defaults"
+          }
+        >
+          {user.customPermissions.until ? `Custom permissions · temporary` : "Custom permissions"}
+        </Badge>
+      )}
     </span>
   );
 }
@@ -212,6 +235,14 @@ function UserActions({
           <Pencil aria-hidden="true" />
           Edit
         </DropdownMenuItem>
+        {user.role !== "OWNER" && (
+          <DropdownMenuItem asChild className="min-h-11 sm:min-h-9">
+            <Link href={`/admin/users/${user.id}/permissions`}>
+              <ShieldCheck aria-hidden="true" />
+              Permissions
+            </Link>
+          </DropdownMenuItem>
+        )}
         {!isSelf && (
           <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={() => onConfirm("reset")}>
             <KeyRound aria-hidden="true" />

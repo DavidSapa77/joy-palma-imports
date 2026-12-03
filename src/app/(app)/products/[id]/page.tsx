@@ -16,7 +16,7 @@ import { ProductTabs, type ProductTab } from "@/components/products/product-tabs
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { can } from "@/lib/permissions";
+import { accessOf, can } from "@/lib/permissions";
 import { guardRoute } from "@/lib/route-guard.server";
 import { UNIT_LABELS } from "@/lib/units";
 import { getProductPage } from "@/server/queries/product-detail";
@@ -46,7 +46,7 @@ export default async function ProductPage({
   const [settings, format] = await Promise.all([getSettings(), getFormatters()]);
   const movementsPage = Number.parseInt(first(query.mpage) ?? "1", 10);
   const data = await getProductPage(id, {
-    role: user.role,
+    ...accessOf(user),
     defaultLowStockThreshold: settings.defaultLowStockThreshold,
     timeZone: settings.timeZone,
     movementsPage: Number.isSafeInteger(movementsPage) && movementsPage > 0 ? movementsPage : 1,
@@ -132,7 +132,7 @@ export default async function ProductPage({
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {can(user.role, "product.edit") && (
+            {can(user, "product.edit") && (
               <Button asChild variant="outline" className="hidden md:inline-flex">
                 <Link href={`/products/${product.id}/edit`}>
                   <Pencil aria-hidden="true" />
@@ -140,7 +140,7 @@ export default async function ProductPage({
                 </Link>
               </Button>
             )}
-            {can(user.role, "stock.in") && (
+            {can(user, "stock.in") && (
               <Button asChild className="hidden md:inline-flex">
                 <Link href={`/stock/in/new?productId=${encodeURIComponent(product.id)}`}>
                   <PackagePlus aria-hidden="true" />

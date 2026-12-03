@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { AuditFilters, AuditLogList } from "@/components/audit/audit-log";
+import { accessOf } from "@/lib/permissions";
 import { guardRoute } from "@/lib/route-guard.server";
 import { businessToday } from "@/lib/stock-in-rules";
 import { isAuditFiltered, parseAuditListParams } from "@/lib/validators/audit";
@@ -16,13 +17,13 @@ export default async function AuditPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await guardRoute("/admin/audit");
-  const role = session.user.role;
+  const access = accessOf(session.user);
   const [settings, format] = await Promise.all([getSettings(), getFormatters()]);
   const today = businessToday(new Date(), settings.timeZone);
   const params = parseAuditListParams(await searchParams, { today });
   const [result, users] = await Promise.all([
-    listAuditLog(params, { role, timeZone: settings.timeZone, today, format }),
-    listAuditUsers(role),
+    listAuditLog(params, { ...access, timeZone: settings.timeZone, today, format }),
+    listAuditUsers(access),
   ]);
   const filtered = isAuditFiltered(params);
 

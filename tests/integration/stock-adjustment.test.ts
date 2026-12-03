@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { AdjustStockValues } from "@/lib/validators/stock-adjustment";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Stock adjustments, the movement ledger and rebuildStock (Task 5.2,
@@ -49,7 +50,7 @@ const users = {} as Record<Role, string>;
 const TZ = "Africa/Accra";
 const today = () => businessToday(new Date(), TZ);
 
-const actor = (role: Role) => ({ id: users[role], role, ipAddress: "203.0.113.11" });
+const actor = (role: Role) => ({ id: users[role], ...roleAccess(role), ipAddress: "203.0.113.11" });
 
 function actAs(role: Role) {
   mocks.session = {
@@ -59,6 +60,7 @@ function actAs(role: Role) {
       name: role,
       email: `${role}@t.local`,
       role,
+      permissions: roleAccess(role).permissions,
       mustChangePassword: false,
     },
   };

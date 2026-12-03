@@ -1,9 +1,9 @@
-import type { PaymentMethod, Role } from "@prisma/client";
+import type { PaymentMethod } from "@prisma/client";
 
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 
 import { DEFAULT_TIME_ZONE } from "@/lib/dates";
-import { can } from "@/lib/permissions";
+import { type Access, can } from "@/lib/permissions";
 
 /**
  * New Sale rules (PRD F4, DATABASE_MODEL §6.1, UI spec §4.4). Pure, so the
@@ -58,7 +58,7 @@ export type DiscountCheck =
 
 /** A discount above 0 needs sale.discount and can't be more than the subtotal. */
 export function checkDiscount(
-  role: Role | null | undefined,
+  role: Access | null | undefined,
   discount: number,
   subtotal: number,
 ): DiscountCheck {
@@ -107,7 +107,7 @@ export type SoldAtResult =
  * - a later minute → refused for everyone.
  */
 export function resolveSoldAt(
-  role: Role | null | undefined,
+  role: Access | null | undefined,
   local: string | null | undefined,
   { now = new Date(), timeZone = DEFAULT_TIME_ZONE }: { now?: Date; timeZone?: string } = {},
 ): SoldAtResult {

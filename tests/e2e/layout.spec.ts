@@ -78,7 +78,8 @@ async function layoutIssues(page: Page, width: number): Promise<string[]> {
       for (const el of document.querySelectorAll(
         "[role=checkbox], [role=switch], input[type=checkbox]",
       )) {
-        if (!visible(el)) continue;
+        // Radix renders a hidden native input next to each switch/checkbox for forms.
+        if (!visible(el) || el.closest("[aria-hidden=true]")) continue;
         const label =
           el.closest("label") ??
           (el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null);
@@ -153,7 +154,7 @@ async function checkPages(browser: Browser, email: string, paths: string[]) {
   expect(problems, problems.join("\n")).toEqual([]);
 }
 
-let ids: { product: string; sale: string; stockIn: string };
+let ids: { product: string; sale: string; stockIn: string; salesUser: string };
 
 test.beforeAll(async () => {
   const prisma = new PrismaClient({ datasourceUrl: getTestDatabaseUrl() });
@@ -170,7 +171,11 @@ test.beforeAll(async () => {
     where: { items: { some: { productId: product.id } } },
     select: { id: true },
   });
-  ids = { product: product.id, sale: sale.id, stockIn: stockIn.id };
+  const salesUser = await prisma.user.findUniqueOrThrow({
+    where: { email: e2eUsers.role("SALES") },
+    select: { id: true },
+  });
+  ids = { product: product.id, sale: sale.id, stockIn: stockIn.id, salesUser: salesUser.id };
   await prisma.$disconnect();
 });
 
@@ -198,6 +203,7 @@ test("Owner: every page at 360, 390, 768 and 1280px", async ({ browser }) => {
     "/reports",
     ...REPORTS.map((r) => `/reports/${r}`),
     "/admin/users",
+    `/admin/users/${ids.salesUser}/permissions`,
     "/admin/categories",
     "/admin/settings",
     "/admin/audit",

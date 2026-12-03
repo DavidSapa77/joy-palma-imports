@@ -13,6 +13,10 @@ import {
   productFormSchema,
   withPriceRules,
 } from "@/lib/validators/product-form";
+import { roleAccess } from "@/lib/permissions";
+
+/** Role defaults as access (no per-user overrides); null/undefined stay signed out. */
+const acc = (role: Role | null | undefined) => (role ? roleAccess(role) : role);
 
 /** PRD §4.1 price rows, field by field (the server applies the same rules). */
 // prettier-ignore
@@ -32,11 +36,11 @@ describe("productPriceRules", () => {
     (["create", "edit"] as const).map((mode) => ({ role, mode, expected: RULES[role][mode] })),
   );
   it.each(cells)("$role · $mode", ({ role, mode, expected }) => {
-    expect(productPriceRules(role, mode)).toEqual(expected);
+    expect(productPriceRules(acc(role), mode)).toEqual(expected);
   });
 
   it("gives signed-out users nothing to edit", () => {
-    expect(productPriceRules(null, "create")).toEqual({
+    expect(productPriceRules(acc(null), "create")).toEqual({
       sellingPrice: "hidden",
       costPrice: "hidden",
     });
@@ -133,14 +137,14 @@ describe("productFormSchema", () => {
 
 describe("withPriceRules", () => {
   it("requires the role's required price fields", () => {
-    const manager = withPriceRules(productPriceRules("MANAGER", "create"));
+    const manager = withPriceRules(productPriceRules(acc("MANAGER"), "create"));
     const result = manager.safeParse({ ...blank, sellingPrice: "450" });
     expect(result.success).toBe(false);
     expect(result.error?.issues.map((i) => [i.path[0], i.message])).toEqual([
       ["costPrice", "Enter the cost price"],
     ]);
     // The Owner too: no product is created with a ₵0 cost by accident.
-    const owner = withPriceRules(productPriceRules("OWNER", "create"));
+    const owner = withPriceRules(productPriceRules(acc("OWNER"), "create"));
     expect(owner.safeParse({ ...blank, sellingPrice: "450" }).success).toBe(false);
     expect(owner.safeParse({ ...blank, sellingPrice: "450", costPrice: "300" }).success).toBe(true);
     expect(owner.safeParse({ ...blank, sellingPrice: "450", costPrice: "0" }).success).toBe(true);

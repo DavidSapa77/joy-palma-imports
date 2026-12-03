@@ -4,6 +4,7 @@ import type { Role } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
 import type { Formatters } from "@/lib/formatters";
+import { overrideSummaries } from "@/server/users/permission-overrides";
 
 export type UserRow = {
   id: string;
@@ -14,6 +15,8 @@ export type UserRow = {
   mustChangePassword: boolean;
   /** Formatted in the business time zone, or null if never signed in. */
   lastLogin: string | null;
+  /** Active permission overrides (Task 9.3): how many, and when the first temporary one ends. */
+  customPermissions: { count: number; until: string | null } | null;
 };
 
 /** Admin → Users table: active users first, then by name. Never selects password hashes. */
@@ -30,8 +33,15 @@ export async function listUsers(format: Formatters): Promise<UserRow[]> {
       lastLoginAt: true,
     },
   });
-  return users.map(({ lastLoginAt, ...u }) => ({
-    ...u,
-    lastLogin: lastLoginAt ? format.dateTime(lastLoginAt) : null,
-  }));
+  const overrides = await overrideSummaries(prisma);
+  return users.map(({ lastLoginAt, ...u }) => {
+    const custom = overrides.get(u.id);
+    return {
+      ...u,
+      lastLogin: lastLoginAt ? format.dateTime(lastLoginAt) : null,
+      customPermissions: custom
+        ? { count: custom.count, until: custom.until ? format.dateTime(custom.until) : null }
+        : null,
+    };
+  });
 }

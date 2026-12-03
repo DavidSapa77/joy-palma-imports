@@ -1,4 +1,3 @@
-import type { Role } from "@prisma/client";
 import {
   ChartColumn,
   History,
@@ -19,7 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { can } from "@/lib/permissions";
+import { can, type Access } from "@/lib/permissions";
 import { canAccessPath, matchesPrefix } from "@/lib/routes";
 
 /**
@@ -73,10 +72,10 @@ export const NAV_ITEMS: readonly NavItem[] = [
 ];
 
 /**
- * The navigation a role may see. Sections keep only their allowed children
+ * The navigation a user may see (role + per-user overrides). Sections keep only their allowed children
  * and disappear when none are left (a Manager's Admin holds just Audit Log).
  */
-export function navForRole(role: Role | null | undefined): NavItem[] {
+export function navFor(role: Access | null | undefined): NavItem[] {
   const out: NavItem[] = [];
   for (const item of NAV_ITEMS) {
     if (item.children) {
@@ -131,8 +130,8 @@ const HOME: NavLink = { key: "dashboard", label: "Home", href: "/dashboard", ico
  *
  * "+ Sale" is the raised centre button, so it sits in the middle slot.
  */
-export function bottomNavForRole(role: Role | null | undefined): BottomNavItem[] {
-  const links = new Map(flattenNav(navForRole(role)).map((l) => [l.key, l]));
+export function bottomNavFor(role: Access | null | undefined): BottomNavItem[] {
+  const links = new Map(flattenNav(navFor(role)).map((l) => [l.key, l]));
   const items: BottomNavItem[] = [HOME];
 
   const products = links.get("products");

@@ -1,7 +1,6 @@
-import type { Role } from "@prisma/client";
 
 import { DEFAULT_TIME_ZONE, getPeriodRange, type DateRange } from "@/lib/dates";
-import { can } from "@/lib/permissions";
+import { type Access, can } from "@/lib/permissions";
 
 /**
  * Which sales a user may see in the sales history and on a receipt
@@ -18,11 +17,11 @@ export type SaleScope =
   { kind: "all" } | { kind: "ownToday"; userId: string; today: DateRange } | { kind: "none" };
 
 export function saleScope(
-  user: { id: string; role: Role | null | undefined },
+  user: Access & { id: string },
   { now = new Date(), timeZone = DEFAULT_TIME_ZONE }: { now?: Date; timeZone?: string } = {},
 ): SaleScope {
-  if (can(user.role, "sale.viewAll")) return { kind: "all" };
-  if (can(user.role, "sale.viewOwnToday")) {
+  if (can(user, "sale.viewAll")) return { kind: "all" };
+  if (can(user, "sale.viewOwnToday")) {
     return { kind: "ownToday", userId: user.id, today: getPeriodRange("today", timeZone, { now }) };
   }
   return { kind: "none" };

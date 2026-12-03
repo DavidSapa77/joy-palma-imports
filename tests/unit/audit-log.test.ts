@@ -16,6 +16,7 @@ import {
 } from "@/lib/audit-log";
 import { makeFormatters } from "@/lib/formatters";
 import { auditListQuery, parseAuditListParams } from "@/lib/validators/audit";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Audit Log summaries, diffs and links (Task 9.1). The entries copy the exact
@@ -529,7 +530,7 @@ describe("secrets never shown", () => {
 
 describe("links to the record", () => {
   const href = (entityType: string, role: Role, entityId: string | null = "x1", group?: string) =>
-    auditEntityHref({ entityType, entityId }, role, { requestGroup: group });
+    auditEntityHref({ entityType, entityId }, roleAccess(role), { requestGroup: group });
 
   it("links each record type to its page", () => {
     expect(href("Product", "OWNER")).toBe("/products/x1");

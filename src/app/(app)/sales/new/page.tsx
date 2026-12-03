@@ -27,7 +27,7 @@ export default async function NewSalePage({
     getFormatters(),
     searchParams,
   ]);
-  const canLogRequest = can(user.role, "request.create");
+  const canLogRequest = can(user, "request.create");
   const [products, quickAddIds, requestProducts, myRequests] = await Promise.all([
     listSaleProductOptions(settings.defaultLowStockThreshold),
     listQuickAddProductIds(now),

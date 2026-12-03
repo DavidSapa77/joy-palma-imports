@@ -10,7 +10,7 @@ import {
   type DateRange,
 } from "@/lib/dates";
 import { prisma } from "@/lib/db";
-import { assertCan, can, ForbiddenError, ROLES } from "@/lib/permissions";
+import { type Access, assertCan, can, ForbiddenError, roleCan, ROLES } from "@/lib/permissions";
 import {
   bucketKey,
   bucketKeys,
@@ -54,8 +54,8 @@ import { loadRequestGroups } from "@/server/queries/requests";
  * trend and the monthly summary use sale totals — AFTER discounts.
  */
 
-export type ReportContext = {
-  role: Role;
+/** Who is asking (role + effective permissions) and where/when. */
+export type ReportContext = Access & {
   /** Business time zone (Settings). */
   timeZone: string;
   /** Reference "now" (tests, the dev-data check); defaults to the current time. */
@@ -69,9 +69,9 @@ export type ReportAccess = {
   cost: boolean;
 };
 
-export function reportAccess(role: Role): ReportAccess {
-  const cost = can(role, "product.cost.view");
-  return { cost, profit: cost && can(role, "report.profit") };
+export function reportAccess(access: Access): ReportAccess {
+  const cost = can(access, "product.cost.view");
+  return { cost, profit: cost && can(access, "report.profit") };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -160,7 +160,7 @@ const kpi = (value: number, previous: number): Kpi => ({
 
 /** Revenue, sales, items and gross profit for `range`, each compared with the previous equivalent period. */
 export async function getKpis(range: DateRange, ctx: ReportContext): Promise<Kpis> {
-  assertCan(ctx.role, "report.revenue");
+  assertCan(ctx, "report.revenue");
   const previousRange = getPreviousPeriod(range, ctx.timeZone);
   const [current, previous] = await Promise.all([periodTotals(range), periodTotals(previousRange)]);
   const kpis: Kpis = {
@@ -170,7 +170,7 @@ export async function getKpis(range: DateRange, ctx: ReportContext): Promise<Kpi
     salesCount: kpi(current.salesCount, previous.salesCount),
     itemsSold: kpi(current.items, previous.items),
   };
-  if (reportAccess(ctx.role).profit) {
+  if (reportAccess(ctx).profit) {
     kpis.grossProfit = kpi(current.profit, previous.profit);
     kpis.grossMarginPct = marginPct(current.profit, current.revenue);
   }
@@ -194,7 +194,7 @@ export async function getRevenueTrend(
   granularity: Granularity,
   ctx: ReportContext,
 ): Promise<TrendPoint[]> {
-  assertCan(ctx.role, "report.revenue");
+  assertCan(ctx, "report.revenue");
   const keys = bucketKeys(range, ctx.timeZone, granularity);
   const format = granularity === "month" ? "YYYY-MM" : "YYYY-MM-DD";
   const rows = await prisma.$queryRaw<{ key: string; revenue: DbInt; sales_count: DbInt }[]>`
@@ -251,8 +251,8 @@ export async function getBestSellers(
   options: BestSellerOptions,
   ctx: ReportContext,
 ): Promise<BestSellerRow[]> {
-  assertCan(ctx.role, "report.revenue");
-  const access = reportAccess(ctx.role);
+  assertCan(ctx, "report.revenue");
+  const access = reportAccess(ctx);
   const sortBy = options.sortBy ?? "quantity";
   // Even the order would reveal which products earn most.
   if (sortBy === "profit" && !access.profit) throw new ForbiddenError("report.profit");
@@ -338,8 +338,8 @@ export async function getSlowMovers(
   options: SlowMoverOptions,
   ctx: ReportContext,
 ): Promise<SlowMoverRow[]> {
-  assertCan(ctx.role, "report.revenue");
-  const access = reportAccess(ctx.role);
+  assertCan(ctx, "report.revenue");
+  const access = reportAccess(ctx);
   const now = ctx.now ?? new Date();
   const maxUnits = Math.max(0, Math.trunc(options.maxUnits ?? SLOW_MOVER_MAX_UNITS));
 
@@ -431,7 +431,7 @@ export async function getSellThrough(
   options: { categoryId?: string },
   ctx: ReportContext,
 ): Promise<SellThroughRow[]> {
-  assertCan(ctx.role, "report.revenue");
+  assertCan(ctx, "report.revenue");
   const rows = await prisma.$queryRaw<
     {
       productId: string;
@@ -517,8 +517,8 @@ export async function getMonthlySummary(
   range: DateRange,
   ctx: ReportContext,
 ): Promise<MonthlySummary> {
-  assertCan(ctx.role, "report.revenue");
-  const access = reportAccess(ctx.role);
+  assertCan(ctx, "report.revenue");
+  const access = reportAccess(ctx);
   const keys = bucketKeys(range, ctx.timeZone, "month");
   const rows = await prisma.$queryRaw<
     {
@@ -618,7 +618,7 @@ export async function getSeasonality(
   options: { categoryId?: string },
   ctx: ReportContext,
 ): Promise<Seasonality> {
-  assertCan(ctx.role, "report.revenue");
+  assertCan(ctx, "report.revenue");
   const range = seasonalityRange(period, ctx.timeZone, ctx.now);
   const months = bucketKeys(range, ctx.timeZone, "month");
   const rows = await prisma.$queryRaw<
@@ -685,8 +685,8 @@ export async function getCategoryPerformance(
   range: DateRange,
   ctx: ReportContext,
 ): Promise<CategoryPerformanceRow[]> {
-  assertCan(ctx.role, "report.revenue");
-  const access = reportAccess(ctx.role);
+  assertCan(ctx, "report.revenue");
+  const access = reportAccess(ctx);
   const [rows, categories] = await Promise.all([
     prisma.$queryRaw<
       { categoryId: string | null; products: DbInt; units: DbInt; revenue: DbInt; profit: DbInt }[]
@@ -771,7 +771,7 @@ export async function getMostRequested(
   options: MostRequestedOptions,
   ctx: ReportContext,
 ): Promise<MostRequestedRow[]> {
-  assertCan(ctx.role, "request.view");
+  assertCan(ctx, "request.view");
   const status = options.status ?? "OPEN";
   const groups = await loadRequestGroups({
     requestedAt: { gte: range.start, lt: range.end },
@@ -934,7 +934,7 @@ export async function getRestockSuggestions(
   ctx: ReportContext,
   { leadTimeDays = SEASON_RULES.defaultLookaheadDays }: { leadTimeDays?: number } = {},
 ): Promise<RestockSuggestion[]> {
-  assertCan(ctx.role, "report.revenue");
+  assertCan(ctx, "report.revenue");
   const now = ctx.now ?? new Date();
   const window: DateRange = {
     start: new Date(now.getTime() - RESTOCK_WINDOW_DAYS * DAY_MS),
@@ -1039,15 +1039,15 @@ export type StaffActivityRow = {
   voidsPerformed: number;
 };
 
-/** Roles that record sales (sale.create): listed even without activity. */
-const SELLING_ROLES = ROLES.filter((role) => can(role, "sale.create"));
+/** Roles that record sales by default (sale.create): listed even without activity. */
+const SELLING_ROLES = ROLES.filter((role) => roleCan(role, "sale.create"));
 
 /** Every active user who can record sales, plus anyone with activity in the period; highest revenue first. */
 export async function getStaffActivity(
   range: DateRange,
   ctx: ReportContext,
 ): Promise<StaffActivityRow[]> {
-  assertCan(ctx.role, "report.staff");
+  assertCan(ctx, "report.staff");
   const rows = await prisma.$queryRaw<
     {
       userId: string;

@@ -3,14 +3,18 @@ import { describe, expect, it } from "vitest";
 
 import {
   activeLink,
-  bottomNavForRole,
+  bottomNavFor,
   flattenNav,
   NAV_ITEMS,
-  navForRole,
+  navFor,
   pageTitle,
 } from "@/lib/navigation";
 import { ROLES } from "@/lib/permissions";
 import { canAccessPath, matchesPrefix, ROUTE_RULES, ruleFor } from "@/lib/routes";
+import { roleAccess } from "@/lib/permissions";
+
+/** Role defaults as access (no per-user overrides); null/undefined stay signed out. */
+const acc = (role: Role | null | undefined) => (role ? roleAccess(role) : role);
 
 /**
  * Who may open which page (UI spec §3.1 via PRD §4.1 permissions).
@@ -51,12 +55,12 @@ describe("route access (lib/routes.ts)", () => {
   );
 
   it.each(cells)("$role · $path → $expected", ({ path, role, expected }) => {
-    expect(canAccessPath(role, path)).toBe(expected);
+    expect(canAccessPath(acc(role), path)).toBe(expected);
   });
 
   it("signed-out users can open nothing", () => {
-    expect(canAccessPath(null, "/dashboard")).toBe(false);
-    expect(canAccessPath(undefined, "/products")).toBe(false);
+    expect(canAccessPath(acc(null), "/dashboard")).toBe(false);
+    expect(canAccessPath(acc(undefined), "/products")).toBe(false);
   });
 
   it("matches whole path segments only", () => {
@@ -86,7 +90,7 @@ describe("route access (lib/routes.ts)", () => {
   });
 });
 
-const labels = (role: Role) => flattenNav(navForRole(role)).map((l) => l.label);
+const labels = (role: Role) => flattenNav(navFor(acc(role))).map((l) => l.label);
 
 describe("navigation by role (UI spec §3.1)", () => {
   it("Owner sees everything", () => {
@@ -124,7 +128,7 @@ describe("navigation by role (UI spec §3.1)", () => {
 
   it("Sales Staff: no Stock, Reports or Admin", () => {
     expect(labels("SALES")).toEqual(["Dashboard", "New Sale", "Sales", "Products", "Requests"]);
-    expect(navForRole("SALES").map((i) => i.key)).not.toContain("stock");
+    expect(navFor(acc("SALES")).map((i) => i.key)).not.toContain("stock");
   });
 
   it("Viewer: read-only areas, no New Sale, no Admin", () => {
@@ -142,20 +146,20 @@ describe("navigation by role (UI spec §3.1)", () => {
 
   it("every visible link is a page the role may open", () => {
     for (const role of ROLES) {
-      for (const link of flattenNav(navForRole(role))) {
-        expect(canAccessPath(role, link.href)).toBe(true);
+      for (const link of flattenNav(navFor(acc(role)))) {
+        expect(canAccessPath(acc(role), link.href)).toBe(true);
       }
     }
   });
 
   it("signed out: no navigation", () => {
-    expect(navForRole(null)).toEqual([]);
+    expect(navFor(acc(null))).toEqual([]);
   });
 });
 
 describe("mobile bottom nav", () => {
   const bottom = (role: Role) =>
-    bottomNavForRole(role).map((i) => (i.raised ? `+${i.label}` : i.label));
+    bottomNavFor(acc(role)).map((i) => (i.raised ? `+${i.label}` : i.label));
 
   it("Owner and Manager: Home · Products · + Sale · Reports", () => {
     expect(bottom("OWNER")).toEqual(["Home", "Products", "+Sale", "Reports"]);

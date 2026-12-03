@@ -14,6 +14,7 @@ import { prisma } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
 import { RESTOCK_ACTION_LABELS } from "@/lib/report-math";
 import * as reports from "@/server/queries/reports";
+import { roleAccess } from "@/lib/permissions";
 
 const BUDGET_MS = 300;
 const RUNS = 3;
@@ -26,7 +27,7 @@ async function main() {
   });
   const timeZone = setting?.timeZone ?? DEFAULT_TIME_ZONE;
   const leadTimeDays = setting?.importLeadTimeDays ?? 90;
-  const ctx: reports.ReportContext = { role: "OWNER", timeZone };
+  const ctx: reports.ReportContext = { ...roleAccess("OWNER"), timeZone };
   const year = getPeriodRange("last12Months", timeZone);
   const month = getPeriodRange("thisMonth", timeZone);
   const now = new Date();

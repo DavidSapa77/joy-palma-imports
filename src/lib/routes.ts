@@ -1,6 +1,5 @@
-import type { Role } from "@prisma/client";
 
-import { can, type Permission } from "@/lib/permissions";
+import { type Access, can, type Permission } from "@/lib/permissions";
 
 /**
  * Which roles may open which pages (UI spec §3.1), expressed with the
@@ -71,10 +70,10 @@ export function ruleFor(pathname: string): RouteRule | undefined {
   return best;
 }
 
-/** May this role open this page? Signed-out users (no role) may not. */
-export function canAccessPath(role: Role | null | undefined, pathname: string): boolean {
-  if (!role) return false;
+/** May this user (role + overrides) open this page? Signed-out users may not. */
+export function canAccessPath(access: Access | null | undefined, pathname: string): boolean {
+  if (!access) return false;
   const rule = ruleFor(pathname);
   if (!rule) return true;
-  return rule.anyOf.some((permission) => can(role, permission));
+  return rule.anyOf.some((permission) => can(access, permission));
 }

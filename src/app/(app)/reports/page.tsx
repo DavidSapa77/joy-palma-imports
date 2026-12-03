@@ -35,7 +35,7 @@ const ICONS: Record<ReportIcon, LucideIcon> = {
  */
 export default async function ReportsPage() {
   const { user } = await guardRoute("/reports");
-  const reports = reportsFor(user.role);
+  const reports = reportsFor(user);
   return (
     <div className="flex flex-col gap-4">
       <div>

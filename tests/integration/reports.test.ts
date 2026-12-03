@@ -4,6 +4,7 @@ import { PrismaClient, type Role } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Report queries (server/queries/reports.ts, Task 8.1) against a small,
@@ -48,12 +49,12 @@ vi.mock("@/lib/permissions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/permissions")>();
   return {
     ...actual,
-    can: (...[role, permission]: Parameters<typeof actual.can>) =>
+    can: (...[access, permission]: Parameters<typeof actual.can>) =>
       perms.hideProfitFromViewer &&
-      role === "VIEWER" &&
+      access?.role === "VIEWER" &&
       (permission === "report.profit" || permission === "product.cost.view")
         ? false
-        : actual.can(role, permission),
+        : actual.can(access, permission),
   };
 });
 
@@ -69,7 +70,7 @@ const run = randomUUID().slice(0, 8);
 const NOW = new Date("2023-03-01T00:00:00Z");
 const at = (iso: string) => new Date(iso);
 const period = (from: string, to: string) => getPeriodRange("custom", TZ, { from, to });
-const ctx = (role: Role) => ({ role, timeZone: TZ, now: NOW });
+const ctx = (role: Role) => ({ ...roleAccess(role), timeZone: TZ, now: NOW });
 
 const JAN = period("2023-01-01", "2023-01-31");
 const FEB = period("2023-02-01", "2023-02-28");

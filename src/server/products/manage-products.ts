@@ -1,8 +1,8 @@
-import { Prisma, type PrismaClient, type Role } from "@prisma/client";
+import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { logAudit } from "@/lib/audit";
 import { nextSku, type TransactionClient } from "@/lib/counters";
-import { assertCan, ForbiddenError } from "@/lib/permissions";
+import { type Access, assertCan, ForbiddenError } from "@/lib/permissions";
 import { isEditable, productPriceRules, type PriceFieldRule } from "@/lib/product-rules";
 import type { ChangePriceData, ProductFormData } from "@/lib/validators/product-form";
 import { ActionError } from "@/server/action-runner";
@@ -27,7 +27,8 @@ import { lockProducts } from "@/server/services/stock";
  * Prices and the "before" values are always read from the database.
  */
 
-export type ProductActor = { id: string; role: Role; ipAddress?: string | null };
+/** Who does it: their role and effective permissions (role + overrides). */
+export type ProductActor = Access & { id: string; ipAddress?: string | null };
 
 /** What to do with the product image on save. */
 export type ImageChange = { kind: "keep" } | { kind: "remove" } | { kind: "set"; url: string };
@@ -157,8 +158,8 @@ export async function createProductAs(
   data: ProductFormData,
   imageUrl: string | null = null,
 ) {
-  assertCan(actor.role, "product.edit");
-  const rules = productPriceRules(actor.role, "create");
+  assertCan(actor, "product.edit");
+  const rules = productPriceRules(actor, "create");
   const sellingPrice = createPrice("sellingPrice", rules.sellingPrice, data.sellingPrice);
   const costPrice = createPrice("costPrice", rules.costPrice, data.costPrice);
   if (sellingPrice === null) throw new ForbiddenError("product.price.setInitial");
@@ -213,8 +214,8 @@ export async function updateProductAs(
   data: ProductFormData,
   image: ImageChange = { kind: "keep" },
 ) {
-  assertCan(actor.role, "product.edit");
-  const rules = productPriceRules(actor.role, "edit");
+  assertCan(actor, "product.edit");
+  const rules = productPriceRules(actor, "edit");
   if (data.sku === null) throw new ActionError("SKU_REQUIRED", "Enter a SKU", "sku");
   const sku = data.sku;
 
@@ -285,10 +286,10 @@ export async function changeProductPrices(
   actor: ProductActor,
   input: ChangePriceData,
 ) {
-  assertCan(actor.role, "product.price.change");
+  assertCan(actor, "product.price.change");
   return db.$transaction(async (tx) => {
     const before = await lockProduct(tx, input.productId);
-    if (input.costPrice !== before.costPrice) assertCan(actor.role, "product.cost.change");
+    if (input.costPrice !== before.costPrice) assertCan(actor, "product.cost.change");
 
     const history = await changePrices(tx, {
       productId: input.productId,
@@ -332,7 +333,7 @@ export async function setProductArchived(
   productId: string,
   archived: boolean,
 ) {
-  assertCan(actor.role, "product.archive");
+  assertCan(actor, "product.archive");
   return db.$transaction(async (tx) => {
     const before = await lockProduct(tx, productId);
     if (before.isArchived === archived) return false;

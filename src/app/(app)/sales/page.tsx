@@ -24,7 +24,7 @@ export default async function SalesPage({
   const now = new Date();
   const today = businessToday(now, settings.timeZone);
   const params = parseSaleListParams(await searchParams, { today });
-  const viewAll = can(user.role, "sale.viewAll");
+  const viewAll = can(user, "sale.viewAll");
   const [result, sellers] = await Promise.all([
     listSales(params, user, {
       timeZone: settings.timeZone,
@@ -39,7 +39,7 @@ export default async function SalesPage({
       result={result}
       sellers={sellers}
       format={format}
-      canSell={can(user.role, "sale.create")}
+      canSell={can(user, "sale.create")}
     />
   );
 }

@@ -1,11 +1,11 @@
 import "server-only";
 
-import type { Role, SaleStatus } from "@prisma/client";
+import type { SaleStatus } from "@prisma/client";
 
 import { NOT_SELLING_DAYS, type TrendView } from "@/lib/dashboard";
 import { getPeriodRange, toBusinessDate, type DateRange } from "@/lib/dates";
 import { prisma } from "@/lib/db";
-import { assertCan, can } from "@/lib/permissions";
+import { type Access, assertCan, can } from "@/lib/permissions";
 import type { Granularity } from "@/lib/report-math";
 import {
   getMostRequested,
@@ -42,15 +42,15 @@ export type DashboardAccess = {
   logRequest: boolean;
 };
 
-export function dashboardAccess(role: Role): DashboardAccess {
+export function dashboardAccess(access: Access): DashboardAccess {
   return {
-    business: can(role, "report.revenue"),
-    profit: reportAccess(role).profit,
-    requests: can(role, "request.view"),
-    recentSales: can(role, "sale.viewAll"),
-    newSale: can(role, "sale.create"),
-    receiveStock: can(role, "stock.in"),
-    logRequest: can(role, "request.create"),
+    business: can(access, "report.revenue"),
+    profit: reportAccess(access).profit,
+    requests: can(access, "request.view"),
+    recentSales: can(access, "sale.viewAll"),
+    newSale: can(access, "sale.create"),
+    receiveStock: can(access, "stock.in"),
+    logRequest: can(access, "request.create"),
   };
 }
 
@@ -97,10 +97,10 @@ export type LowStockRow = {
 
 /** Unarchived products at or below their low-stock threshold, out of stock first. */
 export async function getLowStock(
-  ctx: Pick<DashboardContext, "role" | "defaultLowStockThreshold">,
+  ctx: Access & Pick<DashboardContext, "defaultLowStockThreshold">,
   limit = 5,
 ): Promise<{ rows: LowStockRow[]; total: number }> {
-  assertCan(ctx.role, "product.view");
+  assertCan(ctx, "product.view");
   const rows = await prisma.$queryRaw<(LowStockRow & { total: bigint })[]>`
     SELECT id AS "productId", name, sku, "quantityInStock",
            COALESCE("lowStockThreshold", ${ctx.defaultLowStockThreshold}::int) AS threshold,
@@ -159,11 +159,8 @@ export type RecentSaleRow = {
   itemCount: number;
 };
 
-export async function getRecentSales(
-  ctx: Pick<ReportContext, "role">,
-  limit = 5,
-): Promise<RecentSaleRow[]> {
-  assertCan(ctx.role, "sale.viewAll");
+export async function getRecentSales(ctx: Access, limit = 5): Promise<RecentSaleRow[]> {
+  assertCan(ctx, "sale.viewAll");
   const sales = await prisma.sale.findMany({
     orderBy: [{ soldAt: "desc" }, { id: "desc" }],
     take: limit,
@@ -191,10 +188,10 @@ export type MySalesToday = { count: number; total: number; items: number };
 
 /** The signed-in user's own completed sales today (business time zone). Never anyone else's. */
 export async function getMySalesToday(
-  user: { id: string; role: Role },
+  user: Access & { id: string },
   { timeZone, now = new Date() }: { timeZone: string; now?: Date },
 ): Promise<MySalesToday> {
-  assertCan(user.role, "sale.create");
+  assertCan(user, "sale.create");
   const today = getPeriodRange("today", timeZone, { now });
   const where = {
     soldById: user.id,

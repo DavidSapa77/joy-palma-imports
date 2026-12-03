@@ -19,7 +19,7 @@ export function createRequirePermission(getSession: SessionGetter) {
     if (session.user.mustChangePassword) {
       throw new ForbiddenError(permission, "PASSWORD_CHANGE_REQUIRED");
     }
-    if (!can(session.user.role, permission)) throw new ForbiddenError(permission);
+    if (!can(session.user, permission)) throw new ForbiddenError(permission);
     return session;
   };
 }

@@ -5,6 +5,7 @@ import type { Session } from "next-auth";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Customer requests (Task 7.1, UI spec §4.12) against the test database:
@@ -51,6 +52,7 @@ function actAs(role: Role) {
       name: role,
       email: `${role}@test.local`,
       role,
+      permissions: roleAccess(role).permissions,
       mustChangePassword: false,
     },
   };
@@ -59,7 +61,7 @@ function actAs(role: Role) {
 const today = () => businessToday(new Date(), TZ);
 const groupsFor = async (role: Role, raw: Record<string, string> = {}) =>
   listRequestGroups(parseRequestListParams(raw, { today: today() }), {
-    role,
+    ...roleAccess(role),
     timeZone: TZ,
     today: today(),
   });

@@ -9,7 +9,7 @@ import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormAlert } from "@/components/auth/form-alert";
-import { useCan, useRole } from "@/components/auth/can";
+import { useCan, useAccess } from "@/components/auth/can";
 import { ProductForm, type CreatedProduct } from "@/components/products/product-form";
 import { useFormatters } from "@/components/settings/settings-provider";
 import { ProductCombobox } from "@/components/stock/product-combobox";
@@ -93,11 +93,11 @@ export function StockInForm({
   defaultLowStockThreshold: number;
 }) {
   const router = useRouter();
-  const role = useRole();
+  const access = useAccess();
   const format = useFormatters();
   const canUpdateCost = useCan("stock.in.updateCost");
   const canCreateProduct = useCan("product.edit");
-  const canBackdate = canBackdateStockIn(role);
+  const canBackdate = canBackdateStockIn(access);
   const [products, setProducts] = useState(initialProducts);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);

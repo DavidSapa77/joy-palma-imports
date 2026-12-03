@@ -23,10 +23,10 @@ export default async function NewStockInPage({
   const { user } = await guardRoute("/stock/in/new");
   const raw = (await searchParams).productId;
   const productId = (Array.isArray(raw) ? raw[0] : raw) ?? null;
-  const canCreateProduct = can(user.role, "product.edit");
+  const canCreateProduct = can(user, "product.edit");
   const [settings, products, suppliers, categories, suggestedSku] = await Promise.all([
     getSettings(),
-    listStockInProductOptions(user.role),
+    listStockInProductOptions(user),
     listSuppliers(),
     canCreateProduct ? listCategoryOptions() : Promise.resolve([]),
     canCreateProduct ? suggestNextSku() : Promise.resolve(""),

@@ -228,7 +228,14 @@ Each chart has an accessible table alternative and tooltips with exact values.
 **Profit labelling:** discounts are applied to the whole sale, not to lines. Any per-product or per-category profit (Best Sellers, Categories, product detail margin) is computed from line totals and must be labelled **"before discounts"**. Sale-level figures (Monthly Summary, dashboard Gross profit KPI) use the sale total and must be labelled **"after discounts"**. Show the label in the column header and in chart tooltips.
 
 ### 4.14 Admin — Users
-Table: Name, Email, Role badge, Status, Last login. Actions: Add user (name, email, role, temporary password generated & shown once), Edit role, Reset password, Deactivate/Reactivate. Owner cannot deactivate themselves or remove the last Owner.
+Table: Name, Email, Role badge, Status, Last login. Actions: Add user (name, email, role, temporary password generated & shown once), Edit role, **Permissions**, Reset password, Deactivate/Reactivate. Owner cannot deactivate themselves or remove the last Owner. A badge marks users with **Custom permissions** ("· temporary" when one ends at a set time; the tooltip says when).
+
+**Permissions** (`/admin/users/<id>/permissions`, Owner only; PRD §4.2): the person's name and role badge, then
+- a **"Covering for the manager?"** card (only when a Manager could do something this person can't): Until (date and time, default tomorrow 18:00) + **Give Manager permissions**;
+- permissions grouped by area — Sales, Stock, Products, Requests, Reports, Admin — one row each: plain label, one-line description, "(Sales Staff: on/off)" role default, and a switch. A switch that differs from the role is marked **Extra** (gold) or **Removed** (amber); an extra shows "until …" and an optional **Until** date/time field. Owner-only permissions (users, settings) are shown off and can't be switched on;
+- a bar that stays above the bottom nav: "N unsaved changes", **Reset to role defaults** (AlertDialog: "Reset Ama to Sales Staff defaults?") and **Save changes**.
+
+Each row's label is the 44 px touch target for its switch; at 360 px rows stack the Until field under the label. An Owner's page says "Owners always have every permission" instead. Changes reach the person within a minute without signing out.
 
 ### 4.15 Admin — Settings
 Sections: Business profile (name, logo, address, phone, email), Regional (currency code & symbol, time zone), Inventory (default low-stock threshold, import lead time in days — how far restock suggestions look ahead for seasonal peaks, default 90), Receipt (footer text, preview).

@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { AuditAction, Prisma, Role } from "@prisma/client";
+import type { AuditAction, Prisma } from "@prisma/client";
 
 import {
   auditDiff,
@@ -15,7 +15,7 @@ import {
 import { prisma } from "@/lib/db";
 import { dateRangeWhere } from "@/lib/date-filter";
 import type { Formatters } from "@/lib/formatters";
-import { assertCan } from "@/lib/permissions";
+import { type Access, assertCan } from "@/lib/permissions";
 import { itemKey } from "@/lib/request-rules";
 import { AUDIT_NO_USER, type AuditListParams } from "@/lib/validators/audit";
 import { pageWindow } from "@/lib/validators/list-params";
@@ -50,7 +50,7 @@ export type AuditRow = {
 
 export type AuditPage = { rows: AuditRow[]; total: number; page: number; pageCount: number };
 
-type Context = { role: Role; timeZone: string; today: string; format: Formatters };
+type Context = Access & { timeZone: string; today: string; format: Formatters };
 
 const contains = (q: string) => ({ contains: q, mode: "insensitive" as const });
 
@@ -162,7 +162,7 @@ async function lookups(entries: (AuditEntry & { id: string })[]) {
 }
 
 export async function listAuditLog(params: AuditListParams, context: Context): Promise<AuditPage> {
-  assertCan(context.role, "audit.view");
+  assertCan(context, "audit.view");
   const where = await auditWhere(params, context);
   const total = await prisma.auditLog.count({ where });
   const { page, pageCount, skip, take } = pageWindow(total, params.page, AUDIT_PAGE_SIZE);
@@ -200,7 +200,7 @@ export async function listAuditLog(params: AuditListParams, context: Context): P
       entityType: e.entityType,
       entityLabel: entityTypeLabel(e.entityType),
       entityName: auditEntityName(e, fmt),
-      href: auditEntityHref(e, context.role, {
+      href: auditEntityHref(e, context, {
         requestGroup: e.entityId ? requestGroups.get(e.entityId) : undefined,
       }),
       summary: summarizeAudit(e, fmt),
@@ -214,8 +214,8 @@ export async function listAuditLog(params: AuditListParams, context: Context): P
 }
 
 /** Everyone who could appear in the log, for the "User" filter (deactivated users included). */
-export async function listAuditUsers(role: Role) {
-  assertCan(role, "audit.view");
+export async function listAuditUsers(access: Access) {
+  assertCan(access, "audit.view");
   return prisma.user.findMany({
     orderBy: [{ name: "asc" }, { id: "asc" }],
     select: { id: true, name: true, isActive: true },

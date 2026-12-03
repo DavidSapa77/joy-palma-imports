@@ -8,6 +8,7 @@ import type { Session } from "next-auth";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getTestDatabaseUrl } from "./test-env";
+import { roleAccess } from "@/lib/permissions";
 
 /**
  * Admin → Categories and Admin → Settings server actions against the test
@@ -79,7 +80,13 @@ async function actAs(role: Role) {
   const user = await makeUser(role);
   mocks.session = {
     expires: new Date(Date.now() + 3_600_000).toISOString(),
-    user: { id: user.id, name: user.name, email: user.email, role, mustChangePassword: false },
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      ...roleAccess(role),
+      mustChangePassword: false,
+    },
   };
   return user;
 }

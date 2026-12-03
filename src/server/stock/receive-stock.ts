@@ -1,8 +1,8 @@
-import type { PrismaClient, Role } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 
 import { logAudit } from "@/lib/audit";
 import { DEFAULT_TIME_ZONE } from "@/lib/dates";
-import { assertCan, ForbiddenError } from "@/lib/permissions";
+import { type Access, assertCan, ForbiddenError } from "@/lib/permissions";
 import { DuplicateLineError, mergeStockInLines, resolveReceivedAt } from "@/lib/stock-in-rules";
 import type { StockInFormData } from "@/lib/validators/stock-in";
 import { ActionError } from "@/server/action-runner";
@@ -22,7 +22,8 @@ import { receiveStock } from "@/server/services/stock-in";
  * - the same product on two lines is merged (same cost) or refused.
  */
 
-export type StockInActor = { id: string; role: Role; ipAddress?: string | null };
+/** Who does it: their role and effective permissions (role + overrides). */
+export type StockInActor = Access & { id: string; ipAddress?: string | null };
 
 export type CostChange = { productId: string; from: number; to: number };
 
@@ -32,10 +33,10 @@ export async function receiveStockAs(
   data: StockInFormData,
   { now = new Date(), timeZone = DEFAULT_TIME_ZONE }: { now?: Date; timeZone?: string } = {},
 ) {
-  assertCan(actor.role, "stock.in");
-  if (data.updateCostPrice) assertCan(actor.role, "stock.in.updateCost");
+  assertCan(actor, "stock.in");
+  if (data.updateCostPrice) assertCan(actor, "stock.in.updateCost");
 
-  const when = resolveReceivedAt(actor.role, data.date, { now, timeZone });
+  const when = resolveReceivedAt(actor, data.date, { now, timeZone });
   if (!when.ok) {
     if (when.code === "BACKDATE_FORBIDDEN") {
       throw new ForbiddenError("sale.backdate", "MISSING_PERMISSION", when.message);

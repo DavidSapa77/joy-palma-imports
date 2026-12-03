@@ -1,8 +1,8 @@
-import type { RequestStatus, Role } from "@prisma/client";
+import type { RequestStatus } from "@prisma/client";
 
 import { dateRangeWhere, parseDateRange } from "@/lib/date-filter";
 import { getPeriodRange, toBusinessDate, type DateRange, type PeriodPreset } from "@/lib/dates";
-import { can, type Permission } from "@/lib/permissions";
+import { type Access, can, type Permission } from "@/lib/permissions";
 import { RESTOCK_ACTIONS, type RestockAction } from "@/lib/report-math";
 import { REQUEST_STATUSES } from "@/lib/request-rules";
 
@@ -118,13 +118,13 @@ export function reportBySlug(slug: string): ReportDefinition | undefined {
   return REPORTS.find((r) => r.slug === slug);
 }
 
-/** May this role open this report? (report.revenue for /reports, plus the report's own permission.) */
-export function canOpenReport(role: Role | null | undefined, report: ReportDefinition): boolean {
+/** May this user open this report? (report.revenue for /reports, plus the report's own permission.) */
+export function canOpenReport(role: Access | null | undefined, report: ReportDefinition): boolean {
   return can(role, "report.revenue") && can(role, report.permission);
 }
 
-/** The hub: only the reports this role may open. */
-export function reportsFor(role: Role | null | undefined): ReportDefinition[] {
+/** The hub: only the reports this user may open. */
+export function reportsFor(role: Access | null | undefined): ReportDefinition[] {
   return REPORTS.filter((r) => canOpenReport(role, r));
 }
 

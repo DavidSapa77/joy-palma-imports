@@ -6,6 +6,7 @@ import { guardRoute } from "@/lib/route-guard.server";
 import { listCategoryOptions } from "@/server/queries/categories";
 import { getProduct } from "@/server/queries/products";
 import { getSettings } from "@/server/queries/settings";
+import { accessOf } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Edit product · Joy Palma Imports" };
 
@@ -19,7 +20,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
   const settings = await getSettings();
   const [product, categories] = await Promise.all([
     getProduct(id, {
-      role: user.role,
+      ...accessOf(user),
       defaultLowStockThreshold: settings.defaultLowStockThreshold,
     }),
     listCategoryOptions(),

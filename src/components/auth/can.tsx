@@ -1,38 +1,38 @@
 "use client";
 
-import type { Role } from "@prisma/client";
 import { createContext, useContext, type ReactNode } from "react";
 
-import { can, type Permission } from "@/lib/permissions";
+import { can, type Access, type Permission } from "@/lib/permissions";
 
 /**
  * Client-side permission checks, for showing/hiding UI only (UI spec §1.4:
  * buttons a user can't use are hidden). The server always re-checks with
  * requirePermission — never rely on this for security.
  *
- * The signed-in user's role is passed down once from a server layout:
- *   <PermissionsProvider role={session.user.role}>…</PermissionsProvider>
+ * The signed-in user's role and effective permissions (role + per-user
+ * overrides, refreshed with the session) are passed down once from the app layout:
+ *   <PermissionsProvider access={accessOf(session.user)}>…</PermissionsProvider>
  */
-const RoleContext = createContext<Role | null>(null);
+const AccessContext = createContext<Access | null>(null);
 
 export function PermissionsProvider({
-  role,
+  access,
   children,
 }: {
-  role: Role | null;
+  access: Access | null;
   children: ReactNode;
 }) {
-  return <RoleContext.Provider value={role}>{children}</RoleContext.Provider>;
+  return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
 }
 
-/** The current user's role (null outside a provider). */
-export function useRole(): Role | null {
-  return useContext(RoleContext);
+/** The current user's role and effective permissions (null outside a provider). */
+export function useAccess(): Access | null {
+  return useContext(AccessContext);
 }
 
-/** True if the current user's role has the permission (false outside a provider). */
+/** True if the current user has the permission (false outside a provider). */
 export function useCan(permission: Permission): boolean {
-  return can(useContext(RoleContext), permission);
+  return can(useContext(AccessContext), permission);
 }
 
 /** Renders children only if the current user has the permission. */

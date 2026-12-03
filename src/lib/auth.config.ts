@@ -1,7 +1,6 @@
 import type { NextAuthConfig } from "next-auth";
-import { NextResponse } from "next/server";
 
-import { canAccessPath, FORBIDDEN_PATH, HOME_PATH } from "@/lib/routes";
+import { HOME_PATH } from "@/lib/routes";
 
 /**
  * Edge-safe Auth.js config (no Prisma, no bcrypt), shared by middleware.ts and
@@ -27,11 +26,9 @@ export const authConfig = {
   callbacks: {
     /**
      * Route protection, run by middleware.ts: signed-out → /login, pending
-     * password change → /set-password, role without access → the 403 page
-     * (rewritten, so the address bar keeps the requested URL). Pages repeat
-     * the role check with guardRoute(), because the JWT role can be up to a
-     * minute stale and pages rendered from a server-action redirect skip
-     * middleware.
+     * password change → /set-password. Permissions (role + per-user
+     * overrides) are checked by each page with guardRoute() against the
+     * freshly re-read session, which shows the friendly 403 page.
      */
     authorized({ auth, request }) {
       const { pathname } = request.nextUrl;
@@ -60,9 +57,10 @@ export const authConfig = {
       if (user.mustChangePassword && pathname !== SET_PASSWORD_PATH) {
         return Response.redirect(new URL(SET_PASSWORD_PATH, request.nextUrl));
       }
-      if (!canAccessPath(user.role, pathname)) {
-        return NextResponse.rewrite(new URL(FORBIDDEN_PATH, request.nextUrl));
-      }
+      // No permission check here: this edge token is only refreshed when the
+      // app writes the cookie, so a permission given or taken away a moment
+      // ago would be judged on old data. Every page and layout checks with
+      // guardRoute() against the freshly re-read session (tests/unit/route-guards.test.ts).
       return true;
     },
 
@@ -72,6 +70,8 @@ export const authConfig = {
         token.name = user.name;
         token.email = user.email;
         token.role = user.role;
+        token.permissions = user.permissions;
+        token.permissionsUntil = user.permissionsUntil;
         token.mustChangePassword = user.mustChangePassword;
         token.checkedAt = Date.now();
       }
@@ -83,6 +83,8 @@ export const authConfig = {
       session.user.name = token.name;
       session.user.email = token.email;
       session.user.role = token.role;
+      // Older tokens (signed in before Task 9.3) have no list until their next re-check.
+      session.user.permissions = token.permissions ?? [];
       session.user.mustChangePassword = token.mustChangePassword;
       return session;
     },

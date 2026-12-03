@@ -7,6 +7,7 @@ import {
   saleListQuery,
   voidSaleSchema,
 } from "@/lib/validators/sale-history";
+import { roleAccess } from "@/lib/permissions";
 
 /** Sales history visibility (PRD §4.1) and the list URL / void form (UI spec §4.5). */
 
@@ -17,12 +18,14 @@ const NOW = new Date("2026-12-01T10:00:00Z");
 describe("saleScope", () => {
   it("Owner, Manager and Viewer see every sale", () => {
     for (const role of ["OWNER", "MANAGER", "VIEWER"] as const) {
-      expect(saleScope({ id: "u1", role }, { now: NOW, timeZone: TZ })).toEqual({ kind: "all" });
+      expect(saleScope({ id: "u1", ...roleAccess(role) }, { now: NOW, timeZone: TZ })).toEqual({
+        kind: "all",
+      });
     }
   });
 
   it("Sales Staff see only their own sales from today (business time zone)", () => {
-    const scope = saleScope({ id: "me", role: "SALES" }, { now: NOW, timeZone: TZ });
+    const scope = saleScope({ id: "me", ...roleAccess("SALES") }, { now: NOW, timeZone: TZ });
     expect(scope).toEqual({
       kind: "ownToday",
       userId: "me",
@@ -39,7 +42,7 @@ describe("saleScope", () => {
   it("'today' follows the business time zone, not UTC", () => {
     // 1 Dec 2026 01:30 in Tokyo = 30 Nov 16:30 UTC.
     const scope = saleScope(
-      { id: "me", role: "SALES" },
+      { id: "me", ...roleAccess("SALES") },
       { now: new Date("2026-11-30T16:30:00Z"), timeZone: "Asia/Tokyo" },
     );
     expect(scope.kind === "ownToday" && scope.today.start).toEqual(
@@ -48,7 +51,7 @@ describe("saleScope", () => {
   });
 
   it("no role or an unknown role sees nothing", () => {
-    expect(saleScope({ id: "x", role: null })).toEqual({ kind: "none" });
+    expect(saleScope({ id: "x", role: "SALES", permissions: [] })).toEqual({ kind: "none" });
     expect(scopeAllows({ kind: "none" }, { soldById: "x", soldAt: NOW })).toBe(false);
   });
 });

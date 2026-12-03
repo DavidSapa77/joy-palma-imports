@@ -1,8 +1,8 @@
-import type { PrismaClient, Role } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
 
 import { logAudit } from "@/lib/audit";
 import { DEFAULT_TIME_ZONE } from "@/lib/dates";
-import { assertCan, can, ForbiddenError } from "@/lib/permissions";
+import { type Access, assertCan, can, ForbiddenError } from "@/lib/permissions";
 import { checkDiscount, resolveSoldAt } from "@/lib/sale-rules";
 import type { CreateSaleData } from "@/lib/validators/sale";
 import { ActionError, type LineError } from "@/server/action-runner";
@@ -25,7 +25,8 @@ import { lockProducts } from "@/server/services/stock";
  * - unit price and cost always come from the database.
  */
 
-export type SaleActor = { id: string; role: Role; ipAddress?: string | null };
+/** Who does it: their role and effective permissions (role + overrides). */
+export type SaleActor = Access & { id: string; ipAddress?: string | null };
 
 export async function createSaleAs(
   db: PrismaClient,
@@ -33,8 +34,8 @@ export async function createSaleAs(
   data: CreateSaleData,
   { now = new Date(), timeZone = DEFAULT_TIME_ZONE }: { now?: Date; timeZone?: string } = {},
 ) {
-  assertCan(actor.role, "sale.create");
-  if (data.discount > 0 && !can(actor.role, "sale.discount")) {
+  assertCan(actor, "sale.create");
+  if (data.discount > 0 && !can(actor, "sale.discount")) {
     throw new ForbiddenError(
       "sale.discount",
       "MISSING_PERMISSION",
@@ -42,7 +43,7 @@ export async function createSaleAs(
     );
   }
 
-  const when = resolveSoldAt(actor.role, data.soldAt, { now, timeZone });
+  const when = resolveSoldAt(actor, data.soldAt, { now, timeZone });
   if (!when.ok) {
     if (when.code === "BACKDATE_FORBIDDEN") {
       throw new ForbiddenError("sale.backdate", "MISSING_PERMISSION", when.message);
@@ -109,7 +110,7 @@ export async function createSaleAs(
       );
     }
 
-    const discountCheck = checkDiscount(actor.role, data.discount, subtotal);
+    const discountCheck = checkDiscount(actor, data.discount, subtotal);
     if (!discountCheck.ok) {
       throw new ActionError(discountCheck.code, discountCheck.message, "discount");
     }

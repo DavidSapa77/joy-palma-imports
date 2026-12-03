@@ -1,10 +1,10 @@
 import "server-only";
 
-import type { AdjustmentReason, MovementType, RequestStatus, Role } from "@prisma/client";
+import type { AdjustmentReason, MovementType, RequestStatus } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
 import { REASON_LABELS } from "@/lib/stock-adjustment-rules";
-import { can } from "@/lib/permissions";
+import { type Access, accessOf, can } from "@/lib/permissions";
 import {
   daysOfStockLeft,
   lastMonthsRange,
@@ -44,15 +44,15 @@ export type ProductPageAccess = {
   requests: boolean;
 };
 
-export function productPageAccess(role: Role): ProductPageAccess {
-  const cost = can(role, "product.cost.view");
+export function productPageAccess(access: Access): ProductPageAccess {
+  const cost = can(access, "product.cost.view");
   return {
     cost,
-    profit: cost && can(role, "report.profit"),
-    saleAmounts: can(role, "report.revenue"),
-    saleDetails: can(role, "sale.viewAll"),
-    movements: can(role, "stock.view"),
-    requests: can(role, "request.view"),
+    profit: cost && can(access, "report.profit"),
+    saleAmounts: can(access, "report.revenue"),
+    saleDetails: can(access, "sale.viewAll"),
+    movements: can(access, "stock.view"),
+    requests: can(access, "request.view"),
   };
 }
 
@@ -132,8 +132,7 @@ export type ProductPageData = {
   requests: RequestRow[] | null;
 };
 
-export type ProductPageContext = {
-  role: Role;
+export type ProductPageContext = Access & {
   defaultLowStockThreshold: number;
   timeZone: string;
   movementsPage?: number;
@@ -345,11 +344,11 @@ export async function getProductPage(
   context: ProductPageContext,
 ): Promise<ProductPageData | null> {
   const product = await getProduct(productId, {
-    role: context.role,
+    ...accessOf(context),
     defaultLowStockThreshold: context.defaultLowStockThreshold,
   });
   if (!product) return null;
-  const access = productPageAccess(context.role);
+  const access = productPageAccess(context);
   const now = context.now ?? new Date();
 
   const [stats, monthly, sales, movements, priceHistory, requests] = await Promise.all([
