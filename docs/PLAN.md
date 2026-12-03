@@ -138,7 +138,7 @@ joy-palma-imports/
 ## Phase 10 — Testing & hardening (1 day)
 - [ ] 10.1 Playwright E2E: login per role; owner creates product → receives stock → sales staff sells → stock reduced → manager voids → stock restored → report shows correct numbers; sales staff cannot reach price/stock/admin URLs or actions.
 - [ ] 10.2 Security review: every server action calls `requirePermission`; no client-supplied prices; headers (CSP, HSTS) ; rate limit.
-- [ ] 10.3 Performance check with 50k sale items of seed data; add indexes if needed.
+- [x] 10.3 Performance check with 50k sale items of seed data; add indexes if needed. Long report lists (Restock Suggestions, Most Requested) show the top 50 by default with "Show all" (`?show=all`); CSV export has every row.
 
 ## Phase 11 — Deployment & handover (½ day)
 - [ ] 11.1 Neon production DB: switch DATABASE_URL/DIRECT_URL to Neon (pooled / direct strings); Vercel project linked to GitHub; env vars set; `prisma migrate deploy` in build; production env must have `SEED_DEMO="false"` (demo accounts must never exist there).

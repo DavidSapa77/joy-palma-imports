@@ -1,6 +1,9 @@
 import { readFile } from "node:fs/promises";
 
+import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
+
+import { getTestDatabaseUrl } from "../integration/test-env";
 
 import { E2E_PASSWORD, e2eUsers } from "./fixtures";
 import { expectNoHorizontalScroll, SCREENSHOTS, signIn } from "./helpers";
@@ -172,5 +175,67 @@ test("Sales Staff: no reports at all, not even the CSV", async ({ page }) => {
   }
   for (const path of ["/reports/best-sellers/export", "/reports/monthly-summary/export"]) {
     expect((await page.request.get(path)).status(), path).toBe(403);
+  }
+});
+
+test("Long reports show the top 50 with Show all in the URL; the CSV has every row", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  // 55 free-text items asked for this week: each one is a Most Requested row and,
+  // being open and not carried, a Restock Suggestions row too.
+  const tag = `LONG ${Date.now().toString(36)}`;
+  const prisma = new PrismaClient({ datasourceUrl: getTestDatabaseUrl() });
+  const sales = await prisma.user.findUniqueOrThrow({ where: { email: e2eUsers.role("SALES") } });
+  const requestedAt = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+  await prisma.customerRequest.createMany({
+    data: Array.from({ length: 55 }, (_, i) => ({
+      itemName: `${tag} item ${String(i).padStart(2, "0")}`,
+      loggedById: sales.id,
+      requestedAt,
+    })),
+  });
+
+  try {
+    await signIn(page, e2eUsers.role("OWNER"), E2E_PASSWORD);
+    for (const [slug, title, rowId] of [
+      ["most-requested", "Most Requested", "requested-row"],
+      ["restock-suggestions", "Restock Suggestions", "restock-row"],
+    ] as const) {
+      await openReport(page, slug, title);
+      const rows = page.getByTestId(rowId);
+      await expect(rows).toHaveCount(50);
+      const preview = page.getByTestId("row-preview");
+      const total = Number((await preview.textContent())?.match(/top 50 of (\d+)/)?.[1]);
+      expect(total, slug).toBeGreaterThanOrEqual(55);
+      await expect(page.getByTestId("report-table-card")).toContainText(`(${total})`);
+
+      await page.getByRole("link", { name: `Show all ${total}` }).click();
+      await expect(page).toHaveURL(new RegExp(`/reports/${slug}[?]show=all$`));
+      await expect(page.getByTestId("report-skeleton")).toHaveCount(0, { timeout: 15_000 });
+      await expect(rows).toHaveCount(total);
+      await expect(preview).toContainText(`Showing all ${total}.`);
+      await expectNoHorizontalScroll(page);
+
+      // Reloading keeps it (it's in the URL); the export link doesn't depend on it.
+      await page.reload();
+      await expect(page.getByTestId("report-skeleton")).toHaveCount(0, { timeout: 15_000 });
+      await expect(rows).toHaveCount(total);
+
+      await page.getByRole("link", { name: "Show the top 50 only" }).click();
+      await expect(page).toHaveURL(new RegExp(`/reports/${slug}$`));
+      await expect(page.getByTestId("report-skeleton")).toHaveCount(0, { timeout: 15_000 });
+      await expect(rows).toHaveCount(50);
+
+      // The CSV export always has every row (header + one line per row).
+      const csv = await page.request.get(`/reports/${slug}/export`);
+      expect(csv.status()).toBe(200);
+      const lines = (await csv.text()).trim().split(/\r?\n/);
+      expect(lines.length - 1, slug).toBe(total);
+    }
+  } finally {
+    // Test-only rows: remove them so other specs see the usual seed data.
+    await prisma.customerRequest.deleteMany({ where: { itemName: { startsWith: tag } } });
+    await prisma.$disconnect();
   }
 });

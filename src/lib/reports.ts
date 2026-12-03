@@ -170,6 +170,8 @@ export type ReportParams = {
   action: RestockAction | "";
   /** Seasonality: a calendar year, or 0 for the last 12 months. */
   year: number;
+  /** "Show all" rows of a long report (`?show=all`); otherwise only the top ones (REPORT_PREVIEW_ROWS). */
+  showAll: boolean;
 };
 
 const first = (value: unknown) => (Array.isArray(value) ? value[0] : value);
@@ -224,7 +226,29 @@ export function parseReportParams(
     status: oneOf([...REQUEST_STATUSES, "ALL"] as const, input.status, "OPEN"),
     action: oneOf([...RESTOCK_ACTIONS, ""] as const, input.action, ""),
     year,
+    showAll: hasRowPreview(report) && text(input.show) === "all",
   };
+}
+
+// ---------------------------------------------------------------------------
+// Long lists on slow connections (Task 10.3)
+
+/**
+ * Restock Suggestions and Most Requested can list hundreds of rows (every
+ * product, every requested item). On a slow phone connection the page shows
+ * only the top rows unless the user picks "Show all" (kept in the URL as
+ * `?show=all`). The CSV export always has every row.
+ */
+export const REPORT_PREVIEW_ROWS = 50;
+
+export function hasRowPreview(report: Pick<ReportDefinition, "slug">): boolean {
+  return report.slug === "restock-suggestions" || report.slug === "most-requested";
+}
+
+/** The rows to render: all of them, or the first REPORT_PREVIEW_ROWS; `hidden` = how many were left out. */
+export function previewRows<T>(rows: T[], showAll: boolean): { shown: T[]; hidden: number } {
+  if (showAll || rows.length <= REPORT_PREVIEW_ROWS) return { shown: rows, hidden: 0 };
+  return { shown: rows.slice(0, REPORT_PREVIEW_ROWS), hidden: rows.length - REPORT_PREVIEW_ROWS };
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -280,6 +304,7 @@ export function reportQuery(
   if (report.slug === "best-sellers" && next.sort !== "quantity") query.set("sort", next.sort);
   if (report.slug === "most-requested" && next.status !== "OPEN") query.set("status", next.status);
   if (report.slug === "restock-suggestions" && next.action) query.set("action", next.action);
+  if (hasRowPreview(report) && next.showAll) query.set("show", "all");
   const textQuery = query.toString();
   return textQuery ? `?${textQuery}` : "";
 }

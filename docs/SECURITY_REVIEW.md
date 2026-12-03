@@ -172,7 +172,7 @@ After: 3 moderate/high advisories left, none reachable at runtime. Revisit when 
 **Per-query timings** (`reports:check` on this dataset, worst of 3): every report query ≤ 180 ms (restock 149 ms, seasonality 178 ms).
 
 **Notes / follow-ups**
-- Restock Suggestions (300 rows), Requests and a 300-line stock-in render ~1.7–2 MB of HTML before compression; `next start` gzips responses (repetitive markup compresses ~10×), so they stay fast, but on a slow 3G phone a shorter default list (e.g. the top 50 suggestions with "show all") would help. Not needed for the 3 s target.
+- Restock Suggestions (300 rows), Requests and a 300-line stock-in render ~1.7–2 MB of HTML before compression; `next start` gzips responses (repetitive markup compresses ~10×), so they stay fast. **Task 10.3:** Restock Suggestions and Most Requested now show the top 50 rows by default with "Show all" (`?show=all`, kept in the URL); the CSV export always has every row. The `/requests` list was already paged (25 items per page).
 - Real shipments are 10–60 lines, not 300.
 - `pnpm perf:seed` wipes the test database; the next `pnpm test:integration` / `pnpm test:e2e` rebuilds it.
 

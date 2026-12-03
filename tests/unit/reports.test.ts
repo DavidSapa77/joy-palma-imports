@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   canOpenReport,
+  hasRowPreview,
   parseReportParams,
+  previewRows,
+  REPORT_PREVIEW_ROWS,
   reportBySlug,
   reportCsvFilename,
   reportQuery,
@@ -69,6 +72,7 @@ describe("parseReportParams", () => {
       status: "OPEN",
       action: "",
       year: 0,
+      showAll: false,
     });
     expect(parseReportParams(slow, {}, today).period).toBe("last90Days");
     expect(parseReportParams(reportBySlug("monthly-summary")!, {}, today).period).toBe(
@@ -228,6 +232,19 @@ describe("reportQuery / reportCsvFilename", () => {
     expect(reportQuery(requested, params, { status: "ALL" })).toBe("?period=thisMonth&status=ALL");
   });
 
+  it('keeps "Show all" in the URL only for the long reports', () => {
+    const restockParams = parseReportParams(restock, {}, today);
+    expect(reportQuery(restock, restockParams, { showAll: true })).toBe("?show=all");
+    expect(reportQuery(restock, restockParams, { showAll: true, action: "HOLD" })).toBe(
+      "?action=HOLD&show=all",
+    );
+    expect(reportQuery(requested, parseReportParams(requested, {}, today), { showAll: true })).toBe(
+      "?show=all",
+    );
+    // Other reports have no preview, so the choice is dropped.
+    expect(reportQuery(best, params, { showAll: true })).toBe("");
+  });
+
   it("names the export after the report and its dates", () => {
     const nov = { start: at("2026-11-01T00:00:00Z"), end: at("2026-12-01T00:00:00Z") };
     expect(reportCsvFilename("best-sellers", nov, ACCRA)).toBe(
@@ -236,5 +253,36 @@ describe("reportQuery / reportCsvFilename", () => {
     expect(reportCsvFilename("restock-suggestions", null, ACCRA, NOW)).toBe(
       "restock-suggestions-2026-12-02.csv",
     );
+  });
+});
+
+describe("long report lists (Task 10.3)", () => {
+  it("previews only Restock Suggestions and Most Requested", () => {
+    expect(REPORTS.filter(hasRowPreview).map((r) => r.slug)).toEqual([
+      "most-requested",
+      "restock-suggestions",
+    ]);
+  });
+
+  it("reads ?show=all, and nothing else, as Show all", () => {
+    expect(parseReportParams(restock, { show: "all" }, today).showAll).toBe(true);
+    expect(parseReportParams(requested, { show: " all " }, today).showAll).toBe(true);
+    expect(parseReportParams(restock, { show: ["all", "x"] }, today).showAll).toBe(true);
+    for (const show of [undefined, "", "ALL", "1", "true", "50"]) {
+      expect(parseReportParams(restock, { show }, today).showAll).toBe(false);
+    }
+    expect(parseReportParams(best, { show: "all" }, today).showAll).toBe(false);
+  });
+
+  it("shows the top 50 unless Show all", () => {
+    const rows = Array.from({ length: 120 }, (_, i) => i);
+    expect(REPORT_PREVIEW_ROWS).toBe(50);
+    const top = previewRows(rows, false);
+    expect(top.shown).toEqual(rows.slice(0, 50));
+    expect(top.hidden).toBe(70);
+    expect(previewRows(rows, true)).toEqual({ shown: rows, hidden: 0 });
+    expect(previewRows(rows.slice(0, 50), false)).toEqual({ shown: rows.slice(0, 50), hidden: 0 });
+    expect(previewRows(rows.slice(0, 51), false).hidden).toBe(1);
+    expect(previewRows([], false)).toEqual({ shown: [], hidden: 0 });
   });
 });

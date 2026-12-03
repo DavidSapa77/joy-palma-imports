@@ -21,6 +21,8 @@ import type { Formatters } from "@/lib/formatters";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { RESTOCK_ACTION_LABELS, RESTOCK_ACTIONS } from "@/lib/report-math";
 import {
+  previewRows,
+  REPORT_PREVIEW_ROWS,
   reportQuery,
   type BestSellerSortParam,
   type ReportDefinition,
@@ -112,6 +114,42 @@ export function ReportView(props: ViewProps) {
 }
 
 type DataOf<S extends LoadedReport["data"]["slug"]> = Extract<LoadedReport["data"], { slug: S }>;
+
+/**
+ * Under a long table (Task 10.3): "Showing the top 50 of 300 · Show all 300",
+ * or "Showing all 300 · Show the top 50 only". A plain link (full load, like
+ * the option pills) that keeps every other choice; the CSV export has all rows
+ * either way. Nothing when the list fits in the preview.
+ */
+function RowPreviewToggle({
+  report,
+  params,
+  path,
+  total,
+}: Pick<ViewProps, "report" | "params" | "path"> & { total: number }) {
+  if (total <= REPORT_PREVIEW_ROWS) return null;
+  const link =
+    "inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-0";
+  return (
+    <p
+      className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
+      data-testid="row-preview"
+    >
+      <span>
+        {params.showAll
+          ? `Showing all ${total}.`
+          : `Showing the top ${REPORT_PREVIEW_ROWS} of ${total}.`}
+      </span>
+      <a
+        href={`${path}${reportQuery(report, params, { showAll: !params.showAll })}`}
+        className={cn(link, "print:hidden")}
+        data-testid="row-preview-toggle"
+      >
+        {params.showAll ? `Show the top ${REPORT_PREVIEW_ROWS} only` : `Show all ${total}`}
+      </a>
+    </p>
+  );
+}
 
 // ---------------------------------------------------------------------------
 
@@ -564,6 +602,7 @@ function MostRequested({
 }: ViewProps & { rows: DataOf<"most-requested">["rows"] }) {
   const statuses = [...REQUEST_STATUSES, "ALL"] as const;
   const top = rows.slice(0, 10);
+  const { shown } = previewRows(rows, params.showAll);
   const groupHref = (key: string) =>
     `/requests${requestListQuery({
       from: fromDate,
@@ -610,8 +649,8 @@ function MostRequested({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.key} className="border-b last:border-0">
+              {shown.map((r) => (
+                <tr key={r.key} className="border-b last:border-0" data-testid="requested-row">
                   <td className={td}>
                     <Link
                       href={groupHref(r.key)}
@@ -641,6 +680,7 @@ function MostRequested({
             </tbody>
           </ScrollTable>
         )}
+        <RowPreviewToggle report={report} params={params} path={path} total={rows.length} />
       </Section>
     </>
   );
@@ -655,6 +695,7 @@ function Restock({
   leadTimeDays,
   rows,
 }: ViewProps & { rows: DataOf<"restock-suggestions">["rows"] }) {
+  const { shown } = previewRows(rows, params.showAll);
   return (
     <>
       <OptionPills
@@ -691,7 +732,7 @@ function Restock({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {shown.map((r) => (
                 <tr key={r.key} className="border-b last:border-0" data-testid="restock-row">
                   <td className={cn(td, "max-w-72 min-w-56")}>
                     <span className="font-medium">
@@ -746,6 +787,7 @@ function Restock({
             </tbody>
           </ScrollTable>
         )}
+        <RowPreviewToggle report={report} params={params} path={path} total={rows.length} />
       </Section>
     </>
   );
