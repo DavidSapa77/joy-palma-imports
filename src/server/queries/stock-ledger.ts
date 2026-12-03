@@ -5,6 +5,7 @@ import type { AdjustmentReason, MovementType, Prisma, UnitOfMeasure } from "@pri
 import { prisma } from "@/lib/db";
 import { dateRangeWhere, type DateRangeFilter } from "@/lib/date-filter";
 import { REASON_LABELS } from "@/lib/stock-adjustment-rules";
+import { pageWindow } from "@/lib/validators/list-params";
 import type { AdjustmentListParams, MovementListParams } from "@/lib/validators/stock-adjustment";
 
 /**
@@ -33,11 +34,7 @@ function productFilter(q: string, productId: string): Prisma.ProductWhereInput |
 
 type Context = { timeZone: string; today: string };
 
-function paging(total: number, requested: number) {
-  const pageCount = Math.max(1, Math.ceil(total / LEDGER_PAGE_SIZE));
-  const page = Math.min(requested, pageCount);
-  return { page, pageCount, skip: (page - 1) * LEDGER_PAGE_SIZE, take: LEDGER_PAGE_SIZE };
-}
+const paging = (total: number, requested: number) => pageWindow(total, requested, LEDGER_PAGE_SIZE);
 
 // ---------------------------------------------------------------------------
 // Adjustments

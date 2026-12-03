@@ -27,6 +27,8 @@ export type Column<Row> = {
   align?: "right";
   /** Shown in the phone card's top line instead of as a labelled line. */
   primary?: boolean;
+  /** Extra classes for this column's table cells (desktop), e.g. "align-top". */
+  cellClassName?: string;
 };
 
 /**
@@ -86,6 +88,7 @@ export function ResponsiveList<Row extends { id: string }>({
                     className={cn(
                       "first:pl-4 last:pr-4",
                       c.align === "right" && "text-right tabular-nums",
+                      c.cellClassName,
                     )}
                   >
                     {c.cell(row)}

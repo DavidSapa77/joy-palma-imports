@@ -2,6 +2,15 @@ import { z } from "zod";
 
 import { ADJUSTMENT_MODES, ADJUSTMENT_REASONS, MOVEMENT_TYPES } from "@/lib/stock-adjustment-rules";
 import { parseDateRange } from "@/lib/date-filter";
+import {
+  firstValue,
+  idParam,
+  pageParam,
+  textParam,
+  toQuery,
+  type ParseOptions,
+  type RawParams,
+} from "@/lib/validators/list-params";
 
 /**
  * Stock adjustment dialog (UI spec §4.11) and the adjustments / movements
@@ -51,23 +60,9 @@ export type AdjustStockData = z.output<typeof adjustStockSchema>;
 // ---------------------------------------------------------------------------
 // List filters (kept in the URL; anything invalid falls back to "no filter")
 
-const firstValue = (value: unknown) => (Array.isArray(value) ? value[0] : value);
-const text = (max: number) => z.preprocess(firstValue, z.string().trim().max(max)).catch("");
-const id = z.preprocess(firstValue, z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)).catch("");
-const page = z.preprocess(firstValue, z.coerce.number().int().min(1).max(100_000)).catch(1);
-
-type RawParams = Record<string, string | string[] | undefined>;
-/** Business "today" ("yyyy-MM-dd"), for the date-range checks (lib/date-filter.ts). */
-type ParseOptions = { today: string };
-
-function toQuery(params: Record<string, string | number>): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (key === "page" ? Number(value) > 1 : value !== "") query.set(key, String(value));
-  }
-  const s = query.toString();
-  return s ? `?${s}` : "";
-}
+const text = textParam;
+const id = idParam;
+const page = pageParam;
 
 export type AdjustmentListParams = {
   /** Inclusive "yyyy-MM-dd" in the business time zone, or "". */

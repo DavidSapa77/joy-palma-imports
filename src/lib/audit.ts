@@ -30,6 +30,11 @@ const SECRET_KEY =
   /^(password|passwordHash|newPassword|currentPassword|confirmPassword|oldPassword)$|(secret|token)$/i;
 export const REDACTED = "[redacted]";
 
+/** Is this JSON key a password / hash / token that must never be stored or shown? */
+export function isSecretKey(key: string): boolean {
+  return SECRET_KEY.test(key);
+}
+
 /** Deep-copies a JSON value, replacing secret-looking keys. */
 export function redactSecrets(value: AuditJson): AuditJson {
   if (Array.isArray(value)) return value.map((v) => redactSecrets(v as AuditJson));
@@ -37,7 +42,7 @@ export function redactSecrets(value: AuditJson): AuditJson {
     const out: Record<string, AuditJson> = {};
     for (const [key, v] of Object.entries(value as Record<string, AuditJson>)) {
       if (v === undefined) continue;
-      out[key] = SECRET_KEY.test(key) ? REDACTED : redactSecrets(v);
+      out[key] = isSecretKey(key) ? REDACTED : redactSecrets(v);
     }
     return out;
   }
