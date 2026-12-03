@@ -141,6 +141,7 @@ joy-palma-imports/
 - [x] 10.3 Performance check with 50k sale items of seed data; add indexes if needed. Long report lists (Restock Suggestions, Most Requested) show the top 50 by default with "Show all" (`?show=all`); CSV export has every row.
 
 ## Phase 11 — Deployment & handover (½ day)
+- [x] 11.0 **Client decisions (Dec 2026):** there is **no public website or landing page** and **no sign-up**. The site's address only leads into the app: visiting `/` signed out goes to `/login`, signed in to `/dashboard` (tested in `tests/e2e/auth.spec.ts`). Accounts are only ever created by the **Owner** (Admin → Users: name, email, role, temporary password shown once) and handed to the person, who sets their own password at first sign-in. Access = role + the Owner's per-user permission overrides (PRD §4.2).
 - [ ] 11.1 Neon production DB: switch DATABASE_URL/DIRECT_URL to Neon (pooled / direct strings); Vercel project linked to GitHub; env vars set; `prisma migrate deploy` in build; production env must have `SEED_DEMO="false"` (demo accounts must never exist there).
 - [ ] 11.2 Seed production Owner account with `SEED_DEMO="false"`, so demo accounts and demo data never exist in production.
 - [ ] 11.3 Custom domain (optional) + HTTPS.
@@ -148,12 +149,6 @@ joy-palma-imports/
 - [ ] 11.4 Backups confirmed (Neon PITR).
 - [ ] 11.5 User guide (`docs/USER_GUIDE.md`): one page per role with screenshots.
 - [ ] 11.6 Handover: owner login, how to add staff, how to read Best Sellers & Restock Suggestions.
-
-## Phase 12 — Public website (1 day) — *not started; build only when the client sends the content*
-- [ ] 12.1 Public landing page at `/` for Joy Palma Imports: about the business, product categories, contact (phone, **WhatsApp** link, email, **location** / map), and a **"Staff login"** button to `/login`.
-- [ ] 12.2 No public sign-up anywhere; accounts are still created only by the Owner (Admin → Users).
-- [ ] 12.3 Signed-in users who open `/` go straight to `/dashboard` (today `/` always redirects to `/dashboard`; middleware must then allow `/` for signed-out visitors).
-- [ ] 12.4 All text, photos and contact details come from the client; nothing is invented. Mobile-first, fast on 3G, basic SEO (title, description, Open Graph).
 
 ---
 
@@ -172,8 +167,7 @@ joy-palma-imports/
 | 9 Polish | 1 |
 | 10 Testing | 1 |
 | 11 Deploy | 0.5 |
-| **Total (v1 app)** | **≈ 14.5 working days** |
-| 12 Public website (later, needs client content) | 1 |
+| **Total** | **≈ 14.5 working days** |
 
 ## Definition of done (every task)
 - Types pass, lint passes, relevant tests written and passing.

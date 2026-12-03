@@ -5,6 +5,7 @@ import {
   expectNoHorizontalScroll,
   SCREENSHOTS,
   SERVER_ACTION_TIMEOUT,
+  SIGNED_IN_TIMEOUT,
   signIn,
   signOut,
 } from "./helpers";
@@ -142,6 +143,46 @@ test("signed-out users are sent to the login page", async ({ page }) => {
   await expect(page).toHaveURL(/\/login\?callbackUrl=/);
   await page.goto("/set-password");
   await expect(page).toHaveURL(/\/login/);
+});
+
+test("'/' has no public page: sign-in when signed out, the dashboard when signed in", async ({
+  page,
+  request,
+}) => {
+  // Client decision (Task 11.0): no landing page and no sign-up. The redirect
+  // happens on the server, before any page is rendered.
+  const root = await request.get("/", { maxRedirects: 0 });
+  expect([302, 303, 307, 308]).toContain(root.status());
+  expect(root.headers().location).toMatch(/^(http:\/\/[^/]+)?\/login\?callbackUrl=%2F$/);
+
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login\?callbackUrl=%2F$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
+  // Accounts come only from the Owner: no sign-up link, just the hint.
+  await expect(
+    page.getByRole("link", { name: /sign up|register|create (an )?account/i }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("New staff member? Ask the owner to create your account."),
+  ).toBeVisible();
+  for (const path of ["/signup", "/sign-up", "/register"]) {
+    const response = await page.goto(path);
+    await expect(page, path).toHaveURL(/\/login\?callbackUrl=/); // never a public page
+    expect(response?.status(), path).toBe(200);
+  }
+
+  // Signing in from "/" ends on the dashboard; "/" itself then goes there too.
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login\?callbackUrl=%2F$/);
+  await page.getByLabel("Email").fill(e2eUsers.role("OWNER"));
+  await page.getByLabel("Password", { exact: true }).fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL("/dashboard", { timeout: SIGNED_IN_TIMEOUT });
+  await page.goto("/");
+  await expect(page).toHaveURL("/dashboard");
+  const again = await page.request.get("/", { maxRedirects: 0 });
+  expect([302, 303, 307, 308]).toContain(again.status());
+  expect(again.headers().location).toMatch(/\/dashboard$/);
 });
 
 test("correct login lands in the app, sign out returns to login", async ({ page }) => {

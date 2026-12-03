@@ -106,7 +106,10 @@ Every user still has a role (required when the user is created), and the matrix 
 
 **F1 — Authentication & user management**
 - Email + password login, one account per person.
-- Owner creates users, assigns roles, deactivates users (never hard-deletes, to preserve history).
+- **Accounts are only ever created by the Owner** (client decision, Dec 2026). There is **no sign-up**, no self-registration and no public website: the Owner adds each person under Admin → Users (name, email, role, a temporary password shown once) and hands the email and temporary password to them; at first sign-in they must choose their own password. The sign-in page tells new staff to ask the owner for an account.
+- What each person may do = their **role** (§4.1) plus any **per-user permission overrides** the Owner sets (§4.2).
+- The site's address leads straight into the app: visiting `/` signed out shows the sign-in page; signed in, it opens the dashboard.
+- Owner assigns roles, deactivates users (never hard-deletes, to preserve history).
 - Password reset by Owner; users can change their own password.
 - Sessions expire after inactivity (default 12 hours).
 
@@ -168,6 +171,7 @@ Every user still has a role (required when the user is created), and the matrix 
 - Time zone (default Africa/Accra).
 
 ### 5.2 Out of scope (v1)
+- A public website or landing page, and public sign-up (client decision, Dec 2026 — see F1).
 - Online store / customer-facing ordering.
 - Multiple shop branches (data model is designed so this can be added later).
 - Multi-currency conversion and import duty/shipping cost allocation.

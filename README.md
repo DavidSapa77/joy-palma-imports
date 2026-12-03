@@ -4,6 +4,15 @@
 
 A web app that replaces Joy Palma Imports Limited's physical sales book. Staff record stock and sales; the system does the calculations and shows the owner which products sell the most, which don't, and what customers are asking for — so she imports what actually sells.
 
+## Who can use it
+
+This is a private, staff-only app. There is **no public website and no sign-up**: opening the site's address shows the sign-in page (or the dashboard if you're already signed in).
+
+- **Accounts are only created by the Owner**, under **Admin → Users → Add user** (name, email, role). The app shows a temporary password once; the Owner hands the email and that password to the person, who must choose their own password the first time they sign in.
+- What each person can do comes from their **role** (Owner, Manager, Sales Staff, Viewer — [PRD §4.1](docs/PRD.md#41-permission-matrix)) plus any **per-user permission overrides** the Owner sets under Admin → Users → **Permissions** ([PRD §4.2](docs/PRD.md#42-per-user-permission-overrides-client-decision-task-93)).
+- Forgotten passwords are reset by the Owner (Admin → Users → Reset password). Nobody is ever deleted: people who leave are deactivated.
+- The very first Owner account is created by the seed from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD`.
+
 ## Project documents
 
 | Document                                  | Purpose                                                                   |
@@ -162,4 +171,4 @@ See [docs/PLAN.md](docs/PLAN.md) for the full conventions and folder structure.
 
 ## Status
 
-Phase 0 done; Phase 1 (database) in progress — see the [Build Plan](docs/PLAN.md).
+Phases 0–10 done (the full app, tests, security and performance review); Phase 11 (deployment) next — see the [Build Plan](docs/PLAN.md).
