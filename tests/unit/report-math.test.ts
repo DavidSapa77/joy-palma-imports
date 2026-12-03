@@ -233,7 +233,7 @@ describe("seasons (look ahead to last year's coming 90 days)", () => {
     ]),
   });
 
-  it("detects a peak: ≥ 5 units and ≥ 1.5× the normal 90-day pace", () => {
+  it("detects a peak: ≥ 8 units and ≥ 2× the normal 90-day pace", () => {
     expect(umbrellaSeason).toEqual({
       lookaheadDays: 90,
       upcomingUnits: 22,
@@ -243,16 +243,21 @@ describe("seasons (look ahead to last year's coming 90 days)", () => {
       peakTo: "2022-05", // May sold 8, at least half of April's 14
       peakUnits: 22,
     });
-    // Exactly 1.5×: 135 in 90 days against 365 a year.
-    const flat = months([["2025-12", 135]]);
+    // Exactly 2×: 180 in 90 days against 365 a year.
+    const flat = months([["2025-12", 180]]);
     expect(
-      detectSeason({ upcomingUnits: 135, yearUnits: 365, upcomingMonths: flat }),
-    ).not.toBeNull();
-    expect(detectSeason({ upcomingUnits: 134, yearUnits: 365, upcomingMonths: flat })).toBeNull();
-    // Clearly above normal, but too few units to trust.
+      detectSeason({ upcomingUnits: 180, yearUnits: 365, upcomingMonths: flat }),
+    ).toMatchObject({ ratio: 2 });
+    expect(detectSeason({ upcomingUnits: 179, yearUnits: 365, upcomingMonths: flat })).toBeNull();
+    // 1.5× (the old bar) is no longer a season.
+    expect(detectSeason({ upcomingUnits: 135, yearUnits: 365, upcomingMonths: flat })).toBeNull();
+    // Clearly above normal, but too few units to trust: 8 is the minimum.
     expect(
-      detectSeason({ upcomingUnits: 4, yearUnits: 4, upcomingMonths: months([["2025-12", 4]]) }),
+      detectSeason({ upcomingUnits: 7, yearUnits: 7, upcomingMonths: months([["2025-12", 7]]) }),
     ).toBeNull();
+    expect(
+      detectSeason({ upcomingUnits: 8, yearUnits: 8, upcomingMonths: months([["2025-12", 8]]) }),
+    ).not.toBeNull();
   });
 
   it("names only the months around the best one", () => {
@@ -360,12 +365,12 @@ describe("lead time (Settings → Import lead time)", () => {
       lookaheadDays: 150,
     });
     expect(long).toMatchObject({ lookaheadDays: 150, normalUnits: 3.7, ratio: 2.2 });
-    // A long window needs proportionally more: 8 of 20 a year is 1.6× for 90 days, 0.97× for 150.
-    expect(detectSeason({ upcomingUnits: 8, yearUnits: 20, upcomingMonths: months })).toMatchObject(
-      { ratio: 1.6 },
+    // A long window needs proportionally more: 8 of 16 a year is 2.0× for 90 days, 1.2× for 150.
+    expect(detectSeason({ upcomingUnits: 8, yearUnits: 16, upcomingMonths: months })).toMatchObject(
+      { ratio: 2 },
     );
     expect(
-      detectSeason({ upcomingUnits: 8, yearUnits: 20, upcomingMonths: months, lookaheadDays: 150 }),
+      detectSeason({ upcomingUnits: 8, yearUnits: 16, upcomingMonths: months, lookaheadDays: 150 }),
     ).toBeNull();
     expect(expectedUnits({ ...base(), season: long })).toBe(3); // 8 per 150 days ≈ 3 per 60
   });
@@ -387,7 +392,7 @@ describe("yearly peaks (never Stop importing)", () => {
   // Kids' school shoes, Dec 2025 → Nov 2026: Jan 1, Mar 1, May 1, Aug 4, Sep 5, Oct 2.
   const shoes = year([0, 1, 0, 1, 0, 1, 0, 0, 4, 5, 2, 0]);
 
-  it("finds the best month ≥ 1.5× the normal monthly pace and its strong neighbours", () => {
+  it("finds the best month ≥ 2× the normal monthly pace and its strong neighbours", () => {
     expect(detectYearlyPeak(shoes, "2026-12")).toEqual({
       peakFrom: "2026-08",
       peakTo: "2026-09", // October's 2 is less than half of September's 5
@@ -397,12 +402,20 @@ describe("yearly peaks (never Stop importing)", () => {
     });
   });
 
-  it("needs ≥ 5 units in the peak and ≥ 1.5× the pace", () => {
-    expect(detectYearlyPeak(year([0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0]), "2026-12")).toBeNull();
+  it("needs ≥ 8 units in the peak and ≥ 2× the pace", () => {
+    expect(detectYearlyPeak(year([0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0]), "2026-12")).toBeNull();
+    // Exactly 2× the monthly pace: 10 of 60 a year (5 a month).
+    expect(detectYearlyPeak(year([10, 5, 5, 5, 5, 5, 5, 4, 4, 4, 4, 4]), "2026-12")).toMatchObject({
+      peakFrom: "2025-12",
+      peakTo: "2025-12",
+      peakUnits: 10,
+    });
+    // Just under 2× (10 of 61), though well over the old 1.5× bar.
+    expect(detectYearlyPeak(year([10, 5, 5, 5, 5, 5, 5, 5, 4, 4, 4, 4]), "2026-12")).toBeNull();
     // Flat sales: no month stands out.
     expect(detectYearlyPeak(year(Array.from({ length: 12 }, () => 3)), "2026-12")).toBeNull();
     expect(detectYearlyPeak(year(Array.from({ length: 12 }, () => 0)), "2026-12")).toBeNull();
-    expect(detectYearlyPeak(year([5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), "2026-12")).toMatchObject({
+    expect(detectYearlyPeak(year([8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), "2026-12")).toMatchObject({
       peakFrom: "2025-12",
       nextPeak: "2026-12", // this month
     });

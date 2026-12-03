@@ -135,9 +135,9 @@ export const SEASON_RULES = {
   defaultLookaheadDays: 90,
   baseDays: 365,
   /** A peak sold at least this many units… */
-  minUnits: 5,
-  /** …and at least this many times the normal pace (2 × units ≥ 3 × normal). */
-  minRatio: 1.5,
+  minUnits: 8,
+  /** …and at least this many times the normal pace (a whole number, so the check stays in integers). */
+  minRatio: 2,
 } as const;
 
 export const RESTOCK_ACTIONS = ["IMPORT_MORE", "SEASONAL", "HOLD", "STOP_IMPORTING"] as const;
@@ -240,8 +240,8 @@ export function detectSeason({
 }: SeasonInput): Season | null {
   const r = SEASON_RULES;
   if (upcomingUnits < r.minUnits || yearUnits <= 0) return null;
-  // upcoming ÷ (year × days/365) ≥ 1.5, in integers.
-  if (upcomingUnits * r.baseDays * 2 < 3 * yearUnits * lookaheadDays) return null;
+  // upcoming ÷ (year × days/365) ≥ minRatio, in integers.
+  if (upcomingUnits * r.baseDays < r.minRatio * yearUnits * lookaheadDays) return null;
 
   const peak = peakAround(upcomingMonths, () => true) ?? [];
   const normal = (yearUnits * lookaheadDays) / r.baseDays;
@@ -269,9 +269,9 @@ export type YearlyPeak = {
 
 /**
  * A clear seasonal peak in the last 12 complete months (`months`, oldest
- * first, ending with last month): a month that sold ≥ 1.5× the normal
+ * first, ending with last month): a month that sold ≥ 2× the normal
  * monthly pace — plus neighbouring months that did too and sold at least
- * half as much — totalling ≥ 5 units. `currentMonth` is this business month,
+ * half as much — totalling ≥ 8 units (SEASON_RULES). `currentMonth` is this business month,
  * "2026-12".
  */
 export function detectYearlyPeak(
@@ -281,8 +281,8 @@ export function detectYearlyPeak(
   const r = SEASON_RULES;
   const total = months.reduce((sum, m) => sum + m.units, 0);
   if (total <= 0 || months.length === 0) return null;
-  // units ≥ 1.5 × total / n, in integers.
-  const peak = peakAround(months, (m) => m.units * months.length * 2 >= 3 * total);
+  // units ≥ minRatio × total / n, in integers.
+  const peak = peakAround(months, (m) => m.units * months.length >= r.minRatio * total);
   if (!peak) return null;
   const peakUnits = peak.reduce((sum, m) => sum + m.units, 0);
   if (peakUnits < r.minUnits) return null;
