@@ -138,10 +138,27 @@ describe("request list params", () => {
         { from: "2026-11-01", status: "FULFILLED", catalogue: "out", page: "2" },
         today,
       ),
-    ).toEqual({ from: "2026-11-01", to: "", status: "FULFILLED", catalogue: "out", page: 2 });
+    ).toEqual({
+      from: "2026-11-01",
+      to: "",
+      status: "FULFILLED",
+      catalogue: "out",
+      page: 2,
+      item: "",
+    });
     expect(
       parseRequestListParams({ from: "2026-02-30", status: "LOST", catalogue: "maybe" }, today),
-    ).toEqual({ from: "", to: "", status: "", catalogue: "", page: 1 });
+    ).toEqual({ from: "", to: "", status: "", catalogue: "", page: 1, item: "" });
+    // One item's group (from the Most Requested report); anything else is ignored.
+    expect(parseRequestListParams({ item: "text:rice cooker" }, today).item).toBe(
+      "text:rice cooker",
+    );
+    expect(parseRequestListParams({ item: "product:abc123" }, today).item).toBe("product:abc123");
+    expect(parseRequestListParams({ item: "rice cooker" }, today).item).toBe("");
+    expect(parseRequestListParams({ item: "text:" }, today).item).toBe("");
+    expect(requestListQuery({ item: "text:rice cooker", status: "OPEN" })).toBe(
+      "?status=OPEN&item=text%3Arice+cooker",
+    );
     expect(requestListQuery({ status: "OPEN", catalogue: "in", page: 1 })).toBe(
       "?status=OPEN&catalogue=in",
     );

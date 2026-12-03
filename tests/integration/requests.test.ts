@@ -241,6 +241,10 @@ describe("grouped list", () => {
     expect(await keys({ status: "DISMISSED" })).not.toContain(`text:air fryer ${run}`);
     expect(await keys({ from: today(), to: today() })).toContain(`text:air fryer ${run}`);
     expect(await keys({ to: "2020-01-01" })).not.toContain(`text:air fryer ${run}`);
+    // One item's group (links from the Most Requested report).
+    expect(await keys({ item: `text:air fryer ${run}` })).toEqual([`text:air fryer ${run}`]);
+    expect(await keys({ item: `product:${product.id}` })).toEqual([`product:${product.id}`]);
+    expect(await keys({ item: "text:nothing like this" })).toEqual([]);
     // A bad date is ignored, not a crash.
     expect(await keys({ from: "2026-02-30" })).toContain(`text:air fryer ${run}`);
   });

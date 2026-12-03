@@ -93,6 +93,7 @@ export function RequestGroupsList({
             aria-label="Filter requests"
             className="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[10rem_10rem_1fr_1fr_auto]"
           >
+            {params.item && <input type="hidden" name="item" value={params.item} />}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="filter-from">From</Label>
               <Input id="filter-from" name="from" type="date" defaultValue={params.from} />
@@ -148,6 +149,17 @@ export function RequestGroupsList({
         </CardContent>
       </Card>
 
+      {params.item && (
+        <p className="text-sm" data-testid="request-item-filter">
+          Showing one item only ·{" "}
+          <Link
+            href={`/requests${requestListQuery({ ...params, item: "", page: 1 })}`}
+            className="font-medium text-primary hover:underline"
+          >
+            Show all items
+          </Link>
+        </p>
+      )}
       <p className="text-sm text-muted-foreground" data-testid="request-count">
         {result.total === 0
           ? empty

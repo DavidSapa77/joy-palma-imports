@@ -81,6 +81,8 @@ export type RequestListParams = {
   catalogue: CatalogueFilter | "";
   /** 1-based page of groups. */
   page: number;
+  /** One item's group only ("product:<id>" / "text:<name>"), e.g. from the Most Requested report. */
+  item: string;
 };
 
 const firstValue = (value: unknown) => (Array.isArray(value) ? value[0] : value);
@@ -88,6 +90,15 @@ const paramsSchema = z.object({
   status: z.preprocess(firstValue, z.enum([...REQUEST_STATUSES, ""])).catch(""),
   catalogue: z.preprocess(firstValue, z.enum([...CATALOGUE_FILTERS, ""])).catch(""),
   page: z.preprocess(firstValue, z.coerce.number().int().min(1).max(100_000)).catch(1),
+  item: z
+    .preprocess(
+      firstValue,
+      z
+        .string()
+        .max(200)
+        .regex(/^(product|text):\S/),
+    )
+    .catch(""),
 });
 
 export function parseRequestListParams(
@@ -100,7 +111,7 @@ export function parseRequestListParams(
 
 export function requestListQuery(params: Partial<RequestListParams>): string {
   const query = new URLSearchParams();
-  for (const key of ["from", "to", "status", "catalogue"] as const) {
+  for (const key of ["from", "to", "status", "catalogue", "item"] as const) {
     const value = params[key];
     if (value) query.set(key, value);
   }
@@ -110,5 +121,5 @@ export function requestListQuery(params: Partial<RequestListParams>): string {
 }
 
 export function hasRequestFilters(params: RequestListParams): boolean {
-  return Boolean(params.from || params.to || params.status || params.catalogue);
+  return Boolean(params.from || params.to || params.status || params.catalogue || params.item);
 }

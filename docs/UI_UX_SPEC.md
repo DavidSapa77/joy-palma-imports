@@ -210,6 +210,7 @@ Dialog from product or Stock page: product, current stock (read-only), change (+
 ### 4.13 Reports hub
 - Landing grid of report cards with icon, title, one-line description.
 - Every report page: **period picker** (This week, This month, Last month, This quarter, This year, Last 12 months, Custom), category filter where relevant, **Export CSV**, **Print**.
+- Implementation (Task 8.3): one page per report at `/reports/<report>` (hub cards filtered by role; Staff Activity needs `report.staff`). The period picker also offers **Last 90 days** (the default for Slow Movers and Most Requested; Monthly Summary defaults to the last 12 months); choices live in the URL and are plain links / GET forms (full page load). Export CSV is `/reports/<report>/export` with the same query (`report.export`; profit/cost columns only with permission). Seasonality picks Last 12 months or a calendar year. Most Requested items link to their group in the requests list (`/requests?item=<group key>`). Tables scroll sideways inside their card on phones.
 
 | Report | Visual | Table columns |
 |---|---|---|

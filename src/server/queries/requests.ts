@@ -99,7 +99,8 @@ export async function listRequestGroups(
   context: { role: Role; timeZone: string; today: string },
 ): Promise<RequestGroupsPage> {
   assertCan(context.role, "request.view");
-  const groups = await loadRequestGroups(requestListWhere(params, context));
+  const all = await loadRequestGroups(requestListWhere(params, context));
+  const groups = params.item ? all.filter((g) => g.key === params.item) : all;
   const requestCount = groups.reduce((sum, g) => sum + g.times, 0);
 
   const pageCount = Math.max(1, Math.ceil(groups.length / REQUEST_GROUPS_PAGE_SIZE));
