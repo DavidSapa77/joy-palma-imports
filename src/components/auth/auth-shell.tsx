@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
  * - Desktop (≥ 1024px): split screen — a deep-teal brand panel (~45%) with the
  *   business name and a large welcome headline, and the form card centred on a
  *   darker backdrop with a soft glow.
- * - Phones and tablets: no split — a compact brand header, then the card at full width.
+ * - Phones and tablets: no split — a compact header centred above the card (logo,
+ *   business name, eyebrow; no greeting, so it suits first-time users too).
  *
  * Colours come from `.auth-theme` (app/globals.css); see the contrast notes there.
  */
@@ -119,16 +120,17 @@ export function AuthShell({ brand, children }: { brand: AuthBrand; children: Rea
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(224,159,62,0.10),transparent_60%),radial-gradient(ellipse_at_top_left,rgba(15,76,92,0.55),transparent_55%)]"
         />
 
-        {/* Phones and tablets: compact brand header */}
-        <header className="relative mb-6 flex w-full max-w-[400px] flex-col gap-3 lg:hidden">
-          <div className="flex items-center gap-3">
-            <Logo brand={brand} />
-            <BrandName name={brand.name} className="min-w-0 text-base break-words" />
-          </div>
+        {/* Phones and tablets: compact, centred brand header (neutral: no greeting). */}
+        <header
+          className="relative mb-8 flex w-full max-w-[400px] flex-col items-center gap-3 text-center lg:hidden"
+          data-testid="auth-mobile-header"
+        >
+          <Logo
+            brand={brand}
+            className="size-14 rounded-xl text-xl [&>span]:bottom-2 [&>span]:w-5"
+          />
+          <BrandName name={brand.name} className="max-w-full text-lg break-words" />
           <Eyebrow className="text-[0.7rem] tracking-[0.16em]" />
-          <p className="text-3xl font-extrabold tracking-tight">
-            Welcome back<span className="text-gold">.</span>
-          </p>
         </header>
 
         <div className="relative w-full max-w-[400px]">{children}</div>

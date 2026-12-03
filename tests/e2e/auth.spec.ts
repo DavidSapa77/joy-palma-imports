@@ -30,7 +30,17 @@ test("login page layout", async ({ page }, testInfo) => {
   const panel = page.getByTestId("auth-brand-panel");
   if (isMobile(project)) {
     await expect(panel).toBeHidden();
-    await expect(page.getByText("Welcome back.")).toBeVisible();
+    // Neutral, centred header: logo, business name, eyebrow — no greeting.
+    const header = page.getByTestId("auth-mobile-header");
+    await expect(header).toBeVisible();
+    await expect(header).toContainText("Imports • Inventory • Sales");
+    const [headerBox, card] = [
+      await header.boundingBox(),
+      await page.getByRole("heading", { level: 1, name: "Sign in" }).boundingBox(),
+    ];
+    const vw = page.viewportSize()!.width;
+    expect(Math.abs(headerBox!.x + headerBox!.width / 2 - vw / 2)).toBeLessThanOrEqual(2);
+    expect(headerBox!.y + headerBox!.height).toBeLessThan(card!.y);
   } else {
     await expect(panel).toBeVisible();
     await expect(panel.getByTestId("auth-headline")).toContainText(/^Welcome\s*to\s*.+\.$/);
@@ -41,6 +51,9 @@ test("login page layout", async ({ page }, testInfo) => {
     expect(panelBox!.width / viewport.width).toBeGreaterThan(0.4);
     expect(panelBox!.width / viewport.width).toBeLessThan(0.5);
   }
+
+  // Neutral for first-time users: no "welcome back" anywhere before sign-in.
+  await expect(page.getByText(/welcome back/i)).toHaveCount(0);
 
   // Full-width button: as wide as the email field (with its icon).
   const signInButton = page.getByRole("button", { name: "Sign in" });
