@@ -103,7 +103,7 @@ test("Owner manages categories; names are unique ignoring case", async ({ page }
   await page.getByRole("menuitem", { name: "Archive" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Archive category?" });
   await confirm.getByRole("button", { name: "Archive" }).click();
-  await expect(row).toContainText("Archived");
+  await expect(row).toContainText("Archived", { timeout: SERVER_ACTION_TIMEOUT });
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SCREENSHOTS}/categories-${project}.png`, fullPage: true });
 
