@@ -90,9 +90,14 @@ const clampLimit = (limit: number | undefined, fallback: number) =>
  * DateTime columns. Passing a Date straight into raw SQL would compare it in
  * the database session's TimeZone, which need not be UTC (e.g. a local
  * PostgreSQL set to the machine's zone), shifting every boundary.
+ *
+ * Built from epoch seconds with to_timestamp(): both functions are IMMUTABLE,
+ * so PostgreSQL computes the bound once. A text parameter cast to timestamptz
+ * is only STABLE and was re-parsed for every row (in FILTER clauses that
+ * cost ~0.2 s on 25,000 sale lines — Task 10.2 performance).
  */
 const utc = (instant: Date) =>
-  Prisma.sql`(${instant.toISOString()}::timestamptz AT TIME ZONE 'UTC')`;
+  Prisma.sql`(to_timestamp(${instant.getTime() / 1000}::double precision) AT TIME ZONE 'UTC')`;
 
 /** Local (business time zone) timestamp of a UTC `timestamp` column. */
 const local = (column: Prisma.Sql, timeZone: string) =>

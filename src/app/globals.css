@@ -305,8 +305,50 @@
     overflow: visible !important;
   }
   .report-print .heat-cell,
+  .report-print .heat-swatch,
+  .report-print .print-exact,
   .report-print [data-chart] {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+}
+
+/* Seasonality heatmap (report-views.tsx). One short class per cell instead of
+   utility classes + inline style: the report has thousands of cells, and every
+   byte is sent twice (HTML and the React payload). */
+@layer components {
+  .heat-cell {
+    padding: 0.125rem;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    text-align: center;
+    vertical-align: middle;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-variant-numeric: tabular-nums;
+    border-radius: 0.25rem;
+    background-clip: content-box;
+    background-color: var(--heat-0);
+    color: var(--muted-foreground);
+  }
+  .heat-cell[data-level="1"] { background-color: var(--heat-1); color: var(--foreground); }
+  .heat-cell[data-level="2"] { background-color: var(--heat-2); color: var(--foreground); }
+  .heat-cell[data-level="3"] { background-color: var(--heat-3); color: #fff; }
+  .heat-cell[data-level="4"] { background-color: var(--heat-4); color: #fff; }
+  .heat-cell[data-level="5"] { background-color: var(--heat-5); color: #fff; }
+  .dark .heat-cell[data-level="3"],
+  .dark .heat-cell[data-level="4"],
+  .dark .heat-cell[data-level="5"] { color: #0f1418; }
+  .heat-swatch {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 0.25rem;
+    background-color: var(--heat-0);
+  }
+  .heat-swatch[data-level="1"] { background-color: var(--heat-1); }
+  .heat-swatch[data-level="2"] { background-color: var(--heat-2); }
+  .heat-swatch[data-level="3"] { background-color: var(--heat-3); }
+  .heat-swatch[data-level="4"] { background-color: var(--heat-4); }
+  .heat-swatch[data-level="5"] { background-color: var(--heat-5); }
 }

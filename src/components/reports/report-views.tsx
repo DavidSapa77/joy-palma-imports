@@ -453,28 +453,14 @@ function SeasonalityView({
                     >
                       {r.name}
                     </th>
-                    {r.units.map((u, i) => {
-                      const level = heatLevel(u, max);
-                      return (
-                        <td
-                          key={months[i]}
-                          className="heat-cell px-0.5 py-0.5"
-                          title={`${r.name} — ${trendKeyLabel(months[i]!)}: ${u} sold`}
-                        >
-                          <span
-                            className={cn(
-                              "flex h-8 min-w-9 items-center justify-center rounded text-xs tabular-nums",
-                              level >= 3 ? "text-white dark:text-[#0f1418]" : "text-foreground",
-                              level === 0 && "text-muted-foreground",
-                            )}
-                            style={{ background: `var(--heat-${level})` }}
-                            data-level={level}
-                          >
-                            {u}
-                          </span>
-                        </td>
-                      );
-                    })}
+                    {/* Kept tiny on purpose: 300 products × 12 months of cells. Styling is in
+                        globals.css (.heat-cell, keyed on data-level); the row and column
+                        headers name each number for screen readers. */}
+                    {r.units.map((u, i) => (
+                      <td key={months[i]} className="heat-cell" data-level={heatLevel(u, max)}>
+                        {u}
+                      </td>
+                    ))}
                     <td className={cn(tdNum, "font-medium")}>{r.total}</td>
                   </tr>
                 ))}
@@ -486,11 +472,7 @@ function SeasonalityView({
             >
               Fewer
               {[0, 1, 2, 3, 4, 5].map((l) => (
-                <span
-                  key={l}
-                  className="heat-cell inline-block size-4 rounded"
-                  style={{ background: `var(--heat-${l})` }}
-                />
+                <span key={l} className="heat-swatch" data-level={l} />
               ))}
               More
             </div>
@@ -743,7 +725,7 @@ function Restock({
                         aria-label={`Restock score for ${r.name}`}
                       >
                         <div
-                          className="heat-cell h-1.5 rounded-full bg-[var(--chart-1)]"
+                          className="print-exact h-1.5 rounded-full bg-[var(--chart-1)]"
                           style={{ width: `${r.score}%` }}
                         />
                       </div>

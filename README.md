@@ -136,6 +136,17 @@ No code changes are needed, only the connection strings.
 
 `pnpm test:e2e` builds the app into `.next-e2e` (separate from `pnpm dev`), starts it on port 3100 against **`TEST_DATABASE_URL`** (never the dev database), creates throwaway `@test.local` users and runs every test at 360px and 1280px. First time only, install the browser: `pnpm exec playwright install chromium`. Set `E2E_SCREENSHOT_DIR` to choose where screenshots go (default `test-results/screenshots`).
 
+## Performance check
+
+Times every heavy page of a production build against a large dataset (~50,000 sale lines over two years). It uses the **test** database, which it wipes first; the next `pnpm test:integration` / `pnpm test:e2e` rebuilds it. Results and targets: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) §11.
+
+```bash
+pnpm perf:seed     # fill joy_palma_test with the large dataset
+pnpm perf:build    # production build into .next-e2e (never .next)
+pnpm perf:start    # serve it on port 3100 against the test database (leave running)
+pnpm perf:check    # in another terminal: cold + 5 warm fetches per page, fails at 3 s
+```
+
 ## Continuous integration
 
 GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push and pull request using Node 22: install → lint → typecheck → unit tests, plus a second job that runs the integration tests against a throwaway PostgreSQL 17 service. Keep it green before merging.

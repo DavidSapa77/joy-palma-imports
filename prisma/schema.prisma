@@ -191,6 +191,8 @@ model StockInItem {
   lineCost  Int
 
   @@index([productId])
+  // Stock-in detail and history (Task 10.2 performance).
+  @@index([stockInId])
 }
 
 model Sale {
@@ -235,6 +237,8 @@ model SaleItem {
   lineCost    Int
 
   @@index([productId])
+  // Receipts, sale detail, voids, item counts in the sales list (Task 10.2).
+  @@index([saleId])
 }
 
 model StockAdjustment {
@@ -264,6 +268,8 @@ model StockMovement {
   user           User         @relation(fields: [userId], references: [id])
 
   @@index([productId, occurredAt])
+  // Movement ledger, newest first (Task 10.2).
+  @@index([occurredAt])
 }
 
 model CustomerRequest {
@@ -297,6 +303,8 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
+  // Audit log filtered by user, newest first (Task 10.2).
+  @@index([userId, createdAt])
 }
 
 model Setting {

@@ -126,7 +126,7 @@ Indexes: `(isArchived, name)`, `(categoryId)`.
 | Column | Type | Notes |
 |---|---|---|
 | id | String | PK |
-| stockInId | String | FK → StockIn (cascade) |
+| stockInId | String | FK → StockIn (cascade); indexed (Task 10.2) |
 | productId | String | FK → Product |
 | quantity | Int | > 0 |
 | unitCost | Int | pesewas |
@@ -168,7 +168,7 @@ Indexes: `(soldAt)`, `(status, soldAt)`, `(soldById, soldAt)`.
 | lineTotal | Int | quantity × unitPrice |
 | lineCost | Int | quantity × unitCost |
 
-Index: `(productId)`.
+Index: `(productId)`, `(saleId)` (Task 10.2: the foreign key had no index).
 
 ### 4.9 `StockAdjustment`
 | Column | Type | Notes |
@@ -193,7 +193,7 @@ Index: `(productId)`.
 | occurredAt | DateTime | |
 | userId | String | FK → User |
 
-Index: `(productId, occurredAt)`.
+Index: `(productId, occurredAt)`, `(occurredAt)` (Task 10.2: the ledger newest first).
 
 ### 4.11 `CustomerRequest` (unmet demand)
 | Column | Type | Notes |
@@ -222,7 +222,7 @@ Index: `(itemName)`, `(productId)`, `(requestedAt)`.
 | ipAddress | String? | |
 | createdAt | DateTime | |
 
-Index: `(entityType, entityId)`, `(createdAt)`.
+Index: `(entityType, entityId)`, `(createdAt)`, `(userId, createdAt)` (Task 10.2).
 
 ### 4.13 `Setting` (single row)
 | Column | Type | Notes |
@@ -461,6 +461,7 @@ model StockInItem {
   lineCost  Int
 
   @@index([productId])
+  @@index([stockInId]) // Task 10.2: stock-in detail
 }
 
 model Sale {
@@ -505,6 +506,7 @@ model SaleItem {
   lineCost    Int
 
   @@index([productId])
+  @@index([saleId]) // Task 10.2: receipts, sale detail, voids
 }
 
 model StockAdjustment {
@@ -534,6 +536,7 @@ model StockMovement {
   user           User         @relation(fields: [userId], references: [id])
 
   @@index([productId, occurredAt])
+  @@index([occurredAt]) // Task 10.2: movement ledger, newest first
 }
 
 model CustomerRequest {
@@ -567,6 +570,7 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([createdAt])
+  @@index([userId, createdAt]) // Task 10.2: audit log filtered by user
 }
 
 model Setting {

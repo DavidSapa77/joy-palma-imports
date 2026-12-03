@@ -15,6 +15,7 @@ Severity: **High** = could expose or change data without permission · **Medium*
 | 1 | Headers | No Content-Security-Policy, framing protection, HSTS, Referrer-Policy or Permissions-Policy | Medium | **Fixed** — nonce-based CSP per request + static headers |
 | 2 | Queries | Stock adjustments / movement ledger and the users list relied only on their page guard | Medium | **Fixed** — checked inside the query too |
 | 3 | Uploads | Server actions' default 1 MB body limit was hit before our own 1 MB image check, giving a framework error instead of our message | Low | **Fixed** — `serverActions.bodySizeLimit: "2mb"` |
+| 7 | Performance | Report bounds re-parsed per row; 4 missing indexes; very large Seasonality markup — dashboard up to 4.1 s cold | Medium | **Fixed** — every page under 1 s on ~50,000 sale lines (§11) |
 | 4 | Dependencies | 9 advisories (1 critical, 4 high, 4 moderate), all in build/dev tools | Medium | **6 fixed** with pnpm overrides; 3 remain in dev-only CLIs (explained §9) |
 | 5 | Middleware (9.3) | Middleware no longer checks permissions | Info | **Confirmed safe** — every restricted page, export and file route checks itself (§2) |
 | 6 | Logo route | `/files/logo/*` is served without sign-in | Info | **By design** — the logo shows on the sign-in page (§6) |
@@ -60,7 +61,7 @@ Effective permissions = role + active per-user extras − removed ones (Task 9.3
 - **Owner-only permissions can't be obtained by any path:**
   - *Direct action / crafted form data:* `savePermissionChanges` refuses `user.manage` / `settings.manage` (`NOT_GRANTABLE`); a Manager or a Sales user given everything else is refused by `user.manage` (action-guards and permission-overrides tests).
   - *A row written straight into the table:* `effectivePermissions` drops `NEVER_GRANTABLE` grants anyway (tested).
-  - *Tampered session cookie:* the session is an encrypted JWT (JWE, `A256CBC-HS512` with `AUTH_SECRET`); a changed byte fails decryption and the user is treated as signed out (`tests/e2e/security.spec.ts`). Without the secret a cookie with extra permissions can't be made.
+  - *Tampered session cookie:* the session is an encrypted JWT (JWE, `A256CBC-HS512` with `AUTH_SECRET`); any changed character (header, ciphertext or tag) fails decryption and the user is treated as signed out (`tests/unit/session-token.test.ts`, and over HTTP in `tests/e2e/security.spec.ts`). A token made with any other secret is rejected too. (While writing the HTTP test, a tampered cookie *seemed* accepted 3 runs out of 4: requests still in flight from the open page answered with a fresh `Set-Cookie` and put the valid cookie back. The test now uses a new browser context; decryption itself never accepted a changed token.) Without the secret a cookie with extra permissions can't be made.
   - *Owner targets:* an Owner's permissions can't be changed, so neither can your own.
 
 ## 4. Prices, costs and totals never come from the browser
@@ -128,8 +129,52 @@ After: 3 moderate/high advisories left, none reachable at runtime. Revisit when 
 
 ## 11. Performance
 
-<!-- PERF -->
-Measured separately (production build, ~50,000 sale lines); results in the performance commit.
+**Dataset** (`pnpm perf:seed`, test database only): 300 products in 8 categories, 28,199 sales with **49,730 sale lines** over two years (~3 % voided, some with discounts, seasonal products), 25 stock-ins (7,500 lines), 58,771 stock movements (a consistent ledger), 400 customer requests and 31,271 audit rows.
+
+**Method:** a production build (`pnpm perf:build` → `.next-e2e`) on port 3100 against that data (`pnpm perf:start`); `pnpm perf:check` signs in as the Owner and fetches each page *in full* — the HTML including every streamed Suspense section — once cold, then five more times. Same machine as development (Windows laptop, PostgreSQL 17 local, the developer's `pnpm dev` also running), so single runs vary ±50 %.
+
+**Target:** under 3 s per page (under 1 s preferred). **Result: every page now loads in under 1 s, cold and warm** (before: the dashboard took up to 4.1 s cold, Restock Suggestions and Seasonality over 1 s).
+
+| Page | Before: cold / worst warm (ms) | After: cold / median / worst warm (ms) |
+|---|---|---|
+| `/dashboard` | 4127 / 2497 | 719 / 192 / 216 |
+| `/dashboard?period=thisYear` | 1169 / 1022 | 285 / 304 / 331 |
+| `/sales` | 209 / 192 | 99 / 107 / 145 |
+| `/sales?page=400` | 266 / 182 | 97 / 139 / 160 |
+| `/sales?status=VOIDED` | 205 / 234 | 90 / 119 / 123 |
+| `/sales/<id>` (receipt) | 52 / 56 | 50 / 33 / 44 |
+| `/products` | 118 / 143 | 144 / 102 / 134 |
+| `/products?page=10` | 144 / 139 | 104 / 100 / 112 |
+| `/stock/in` | 142 / 164 | 135 / 110 / 117 |
+| `/stock/in/<id>` (300 lines) | 635 / 638 | 429 / 372 / 405 |
+| `/stock/movements` | 230 / 262 | 138 / 102 / 126 |
+| `/requests` | 504 / 499 | 294 / 348 / 493 |
+| `/admin/audit` | 194 / 222 | 182 / 146 / 161 |
+| `/admin/audit?page=1000` | 239 / 200 | 142 / 151 / 193 |
+| `/admin/audit?q=…` (search) | 540 / 588 | 266 / 243 / 251 |
+| `/reports/best-sellers` | 160 / 184 | 93 / 101 / 116 |
+| `/reports/best-sellers?period=last12Months` | 519 / 607 | 345 / 355 / 459 |
+| `/reports/slow-movers` | 229 / 283 | 171 / 145 / 245 |
+| `/reports/monthly-summary` | 381 / 329 | 165 / 116 / 233 |
+| `/reports/seasonality` | 616 / 1183 (another run: 4033 cold) | 238 / 230 / 320 |
+| `/reports/categories?period=thisYear` | 197 / 439 | 55 / 58 / 74 |
+| `/reports/most-requested?period=last12Months` | 104 / 115 | 71 / 71 / 81 |
+| `/reports/restock-suggestions` | 1476 / 1350 | 505 / 403 / 442 |
+| `/reports/staff-activity?period=last12Months` | 240 / 147 | 78 / 87 / 198 |
+| `/reports/best-sellers/export` (CSV) | 150 / 160 | 57 / 223 / 268 |
+
+**What was changed**
+
+1. **Report date bounds were re-parsed for every row.** Raw SQL passed each period boundary as a text parameter cast to `timestamptz` — only *stable* in PostgreSQL, so it wasn't folded into a constant and was parsed again for every row it was compared with. In the seasons query behind Restock Suggestions (five bounds in `FILTER` clauses, ~24,000 rows) that alone took ~200 ms. `utc()` in `server/queries/reports.ts` now builds bounds with `to_timestamp(epoch)` (*immutable*): `getRestockSuggestions` went from ~620 ms to ~100 ms, and every report using bounds benefits. Report output on the large dataset is byte-for-byte identical before and after (`reports:check`).
+2. **Four missing indexes** (migration `20261203171925_perf_indexes`): `SaleItem(saleId)` — every receipt, sale detail, void and item count scanned all sale lines (4.8 ms → 0.18 ms at 50k lines, growing with history); `StockInItem(stockInId)` (1.2 → 0.16 ms); `StockMovement(occurredAt)` — the movement ledger sorted all movements on every view (27 → 0.6 ms); `AuditLog(userId, createdAt)` for the audit log's user filter (3.9 → 2.5 ms).
+3. **Seasonality heatmap markup:** 300 products × 12 months of cells, each with utility classes, an inline style and a tooltip — 2.4 MB of HTML + React payload. Cells are now one short class keyed on `data-level` (styles in `globals.css`); the row and column headers still name each number for screen readers. 2.4 MB → 0.77 MB; 1.1 s median → 0.23 s.
+
+**Per-query timings** (`reports:check` on this dataset, worst of 3): every report query ≤ 180 ms (restock 149 ms, seasonality 178 ms).
+
+**Notes / follow-ups**
+- Restock Suggestions (300 rows), Requests and a 300-line stock-in render ~1.7–2 MB of HTML before compression; `next start` gzips responses (repetitive markup compresses ~10×), so they stay fast, but on a slow 3G phone a shorter default list (e.g. the top 50 suggestions with "show all") would help. Not needed for the 3 s target.
+- Real shipments are 10–60 lines, not 300.
+- `pnpm perf:seed` wipes the test database; the next `pnpm test:integration` / `pnpm test:e2e` rebuilds it.
 
 ## 12. Remaining risks and follow-ups
 

@@ -23,6 +23,10 @@
     "db:generate": "prisma generate",
     "stock:rebuild": "tsx scripts/rebuild-stock.ts",
     "reports:check": "tsx --conditions=react-server scripts/report-check.ts",
+    "perf:seed": "node scripts/with-test-db.mjs tsx scripts/perf-seed.ts",
+    "perf:build": "node scripts/with-test-db.mjs next build",
+    "perf:start": "node scripts/with-test-db.mjs next start -p 3100",
+    "perf:check": "node scripts/perf-check.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {
