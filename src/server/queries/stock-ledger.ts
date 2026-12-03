@@ -4,6 +4,7 @@ import type { AdjustmentReason, MovementType, Prisma, UnitOfMeasure } from "@pri
 
 import { prisma } from "@/lib/db";
 import { dateRangeWhere, type DateRangeFilter } from "@/lib/date-filter";
+import { assertCan, type Access } from "@/lib/permissions";
 import { REASON_LABELS } from "@/lib/stock-adjustment-rules";
 import { pageWindow } from "@/lib/validators/list-params";
 import type { AdjustmentListParams, MovementListParams } from "@/lib/validators/stock-adjustment";
@@ -32,7 +33,8 @@ function productFilter(q: string, productId: string): Prisma.ProductWhereInput |
   };
 }
 
-type Context = { timeZone: string; today: string };
+/** Who is asking (checked here too, not only by the page) and the business day. */
+type Context = Access & { timeZone: string; today: string };
 
 const paging = (total: number, requested: number) => pageWindow(total, requested, LEDGER_PAGE_SIZE);
 
@@ -77,6 +79,7 @@ export async function listAdjustments(
   params: AdjustmentListParams,
   context: Context,
 ): Promise<AdjustmentPage> {
+  assertCan(context, "stock.view");
   const where = adjustmentWhere(params, context);
   const total = await prisma.stockAdjustment.count({ where });
   const { page, pageCount, skip, take } = paging(total, params.page);
@@ -155,6 +158,7 @@ export async function listMovements(
   params: MovementListParams,
   context: Context,
 ): Promise<LedgerPage> {
+  assertCan(context, "stock.view");
   const where = movementWhere(params, context);
   const total = await prisma.stockMovement.count({ where });
   const { page, pageCount, skip, take } = paging(total, params.page);

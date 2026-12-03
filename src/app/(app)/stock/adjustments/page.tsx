@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { AdjustStockButton } from "@/components/stock/adjust-stock-button";
 import { LedgerFilters } from "@/components/stock/ledger-filters";
 import { AdjustmentList } from "@/components/stock/stock-ledger-lists";
-import { can } from "@/lib/permissions";
+import { accessOf, can } from "@/lib/permissions";
 import { guardRoute } from "@/lib/route-guard.server";
 import { ADJUSTMENT_REASONS, REASON_LABELS } from "@/lib/stock-adjustment-rules";
 import { businessToday } from "@/lib/stock-in-rules";
@@ -34,6 +34,7 @@ export default async function AdjustmentsPage({
   const params = parseAdjustmentListParams(raw, { today });
   const [result, products] = await Promise.all([
     listAdjustments(params, {
+      ...accessOf(user),
       timeZone: settings.timeZone,
       today,
     }),

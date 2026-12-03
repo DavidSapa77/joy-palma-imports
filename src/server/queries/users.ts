@@ -4,6 +4,7 @@ import type { Role } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
 import type { Formatters } from "@/lib/formatters";
+import { assertCan, type Access } from "@/lib/permissions";
 import { overrideSummaries } from "@/server/users/permission-overrides";
 
 export type UserRow = {
@@ -20,7 +21,8 @@ export type UserRow = {
 };
 
 /** Admin → Users table: active users first, then by name. Never selects password hashes. */
-export async function listUsers(format: Formatters): Promise<UserRow[]> {
+export async function listUsers(access: Access, format: Formatters): Promise<UserRow[]> {
+  assertCan(access, "user.manage");
   const users = await prisma.user.findMany({
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
     select: {

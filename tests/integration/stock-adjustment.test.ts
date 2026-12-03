@@ -363,6 +363,19 @@ describe("concurrency", () => {
   });
 });
 
+describe("stock history lists check permissions themselves (Task 10.2)", () => {
+  it("refuse Sales Staff even if called without the page guard", async () => {
+    const ctx = { ...roleAccess("SALES"), timeZone: TZ, today: today() };
+    const params = { from: "", to: "", q: "", productId: "", page: 1 };
+    await expect(listAdjustments({ ...params, id: "", reason: "" }, ctx)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(listMovements({ ...params, type: "" }, ctx)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+  });
+});
+
 describe("ledger and rebuildStock", () => {
   it("after stock-ins, sales, voids and adjustments, every product's ledger equals its stock", async () => {
     const a = await product(0);
@@ -454,7 +467,7 @@ describe("lists", () => {
       actor("OWNER"),
       parse(p.id, { mode: "remove", quantity: "1", reason: "THEFT", note: "Shop front" }),
     );
-    const ctx = { timeZone: TZ, today: today() };
+    const ctx = { ...roleAccess("VIEWER"), timeZone: TZ, today: today() }; // stock.view, read-only
     const base = {
       from: today(),
       to: today(),
@@ -493,7 +506,7 @@ describe("lists", () => {
       actor("OWNER"),
       parse(p.id, { mode: "remove", quantity: "1", reason: "EXPIRED" }),
     );
-    const ctx = { timeZone: TZ, today: today() };
+    const ctx = { ...roleAccess("VIEWER"), timeZone: TZ, today: today() }; // stock.view, read-only
     const base = { from: "", to: "", q: "", productId: p.id, type: "" as const, page: 1 };
 
     const all = await listMovements(base, ctx);

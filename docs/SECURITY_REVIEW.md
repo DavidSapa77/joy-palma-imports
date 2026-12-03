@@ -1,0 +1,139 @@
+# Security & Performance Review (Task 10.2)
+
+**Product:** Joy Palma Imports — Inventory & Sales Intelligence System
+**Date:** 3 Dec 2026 · **Scope:** the whole app at commit `c0a4d7e` plus the fixes below
+**Method:** code review of every entry point, plus automated checks that stay in the test suite (listed with each finding).
+
+Severity: **High** = could expose or change data without permission · **Medium** = defence-in-depth gap or hardening · **Low / Info** = no direct risk, documented.
+
+---
+
+## 1. Summary
+
+| # | Area | Finding | Severity | Status |
+|---|---|---|---|---|
+| 1 | Headers | No Content-Security-Policy, framing protection, HSTS, Referrer-Policy or Permissions-Policy | Medium | **Fixed** — nonce-based CSP per request + static headers |
+| 2 | Queries | Stock adjustments / movement ledger and the users list relied only on their page guard | Medium | **Fixed** — checked inside the query too |
+| 3 | Uploads | Server actions' default 1 MB body limit was hit before our own 1 MB image check, giving a framework error instead of our message | Low | **Fixed** — `serverActions.bodySizeLimit: "2mb"` |
+| 4 | Dependencies | 9 advisories (1 critical, 4 high, 4 moderate), all in build/dev tools | Medium | **6 fixed** with pnpm overrides; 3 remain in dev-only CLIs (explained §9) |
+| 5 | Middleware (9.3) | Middleware no longer checks permissions | Info | **Confirmed safe** — every restricted page, export and file route checks itself (§2) |
+| 6 | Logo route | `/files/logo/*` is served without sign-in | Info | **By design** — the logo shows on the sign-in page (§6) |
+| — | Everything else | Server-side permission checks, overrides, prices, data exposure, cookies, CSRF, rate limit, secrets | — | **No issues found** (each with a test) |
+
+No High findings.
+
+---
+
+## 2. Every entry point checks effective permissions on the server
+
+Effective permissions = role + active per-user extras − removed ones (Task 9.3). The checks use `can(access, …)` / `assertCan` / `requirePermission`, all on the session's re-read permission list.
+
+**Server actions** (all through `server/action-runner.ts` → `requirePermission` → Zod → transaction + audit → revalidate, except where noted):
+
+| Action | Permission |
+|---|---|
+| createProduct / updateProduct | `product.edit` (+ `product.price.change` / `product.cost.change` if a price differs, checked in `manage-products.ts`) |
+| changeProductPrice | `product.price.change` (+ `product.cost.change` if the cost changes) |
+| archive / restoreProduct | `product.archive` |
+| receiveStock | `stock.in` (+ `stock.in.updateCost` for the "update cost" option) |
+| adjustStock | `stock.adjust` |
+| createSale | `sale.create` (+ `sale.discount`, `sale.backdate` for those fields) |
+| voidSale | `sale.void` |
+| logRequest / setRequestStatus | `request.create` / `request.manage` |
+| categories (create, rename, archive, restore) | `category.manage` |
+| users (create, update, reset password, deactivate, reactivate) | `user.manage` (Owner only, never grantable) |
+| permissions (save, give Manager, reset) | `user.manage` + service-level `assertCan` |
+| saveSettings | `settings.manage` (own runner, same order) |
+| login / setPassword / changePassword / signOut | the signed-in session itself (no permission); setPassword only for the forced change, changePassword needs the current password |
+
+**Route handlers:** `/products/export` (`product.view` + `report.export`), `/reports/<report>/export` (`report.export` + the report's own permission), `/files/products/<name>` (`product.view`), `/files/logo/<name>` (public by design, §6), `/api/auth/*` (Auth.js).
+
+**Pages:** every page under `/(app)` that `lib/routes.ts` restricts calls `guardRoute()` in the page or a layout above it, against the freshly re-read session. Since Task 9.3 the middleware only handles signed-out and forced-password redirects (its edge token can be stale), so this matters: `tests/unit/route-guards.test.ts` walks every `page.tsx` / `route.ts` and fails if a restricted one has no guard (pages) or no `requirePermission` (route handlers). None is missing.
+
+**Queries:** report, dashboard, audit, request, sales, product, stock-in queries check the caller's access themselves (and strip cost/profit without `product.cost.view` / `report.profit`). Finding #2: `listAdjustments`, `listMovements` (`stock.view`) and `listUsers` (`user.manage`) relied on the page guard only — not reachable any other way, but now checked inside too (tests in `stock-adjustment.test.ts`, `users.test.ts`). Option lists for forms (product names/prices for New Sale, categories, suppliers) carry no restricted data.
+
+**Proof:** `tests/integration/action-guards.test.ts` (Task 10.1) calls every restricted action and the report export directly as a plain Sales Staff member: all refused, nothing written; with the matching permission given they work, and the Owner-only ones stay refused. `tests/e2e/data-exposure.spec.ts` and `shell.spec.ts` check the 403s over HTTP.
+
+## 3. Per-user overrides
+
+- **Expired grants never apply:** `effectivePermissions` ignores an override from its `expiresAt` on; the session re-reads permissions every minute *and* exactly when the next extra ends (`permissionsUntil`). Tested: `tests/unit/permissions.test.tsx`, `tests/integration/permission-overrides.test.ts` ("right when an extra ends").
+- **Owner-only permissions can't be obtained by any path:**
+  - *Direct action / crafted form data:* `savePermissionChanges` refuses `user.manage` / `settings.manage` (`NOT_GRANTABLE`); a Manager or a Sales user given everything else is refused by `user.manage` (action-guards and permission-overrides tests).
+  - *A row written straight into the table:* `effectivePermissions` drops `NEVER_GRANTABLE` grants anyway (tested).
+  - *Tampered session cookie:* the session is an encrypted JWT (JWE, `A256CBC-HS512` with `AUTH_SECRET`); a changed byte fails decryption and the user is treated as signed out (`tests/e2e/security.spec.ts`). Without the secret a cookie with extra permissions can't be made.
+  - *Owner targets:* an Owner's permissions can't be changed, so neither can your own.
+
+## 4. Prices, costs and totals never come from the browser
+
+- **Sales:** the action schema accepts only `productId` + `quantity` per line (Zod drops anything else, e.g. a forged `unitPrice`); `recordSale` locks the product rows and copies `sellingPrice` / `costPrice` from the database; totals are computed on the server. Discount (`sale.discount`) and back-dating (`sale.backdate`) are permission-checked and validated (discount ≤ subtotal, DB CHECK). Tested in `sales.test.ts` ("price taken from DB, not client").
+- **Stock-in:** the unit cost *is* user input by design (what the shipment cost), from people with `stock.in`; updating the product's cost needs `stock.in.updateCost`.
+- **Price changes:** `product.price.change` / `product.cost.change`, recorded in PriceHistory and the audit log.
+
+## 5. Cost, profit and staff data never reach the browser without permission
+
+`tests/e2e/data-exposure.spec.ts` fetches the **HTML and the React Server Components payload** of every page a Sales Staff member and a Viewer can open, and fails on any cost/profit key with a number (`costPrice`, `unitCost`, `lineCost`, `totalCost`, `cogs`, `profit`, `grossProfit`, `marginPct`, `stockValue`…) for Sales Staff, any staff-activity figure for Viewers, and any password hash for anyone. Result: **clean** (the Viewer run also proves the detector finds cost figures when they are allowed). It also checks the report and product CSV exports return 403 for Sales Staff and Staff Activity for Viewers.
+
+## 6. Uploads (logo, product photos)
+
+- **Type by content:** the first bytes must be PNG, JPEG or WebP (`server/uploads/image-files.ts`); the browser's MIME type is ignored; SVG is refused (it can carry scripts).
+- **Size:** at most 1 MB (checked before reading the type); server actions accept up to 2 MB so the user gets our message (finding #3).
+- **No path traversal:** stored names are generated (`logo-<24 hex>.png`); reads only accept names matching `^logo-[a-z0-9]{16,32}\.(png|jpg|webp)$` (products: `product-…`), and the file is sniffed again before it is served.
+- **Safe headers:** the served `Content-Type` comes from the sniffed type, with `X-Content-Type-Options: nosniff`.
+- **Who can see them:** product photos need a session with `product.view` (`private` cache). The **logo is public by design** — it is shown on the sign-in page and receipts before anyone signs in; it holds nothing confidential.
+- Upload actions themselves need `product.edit` / `settings.manage`.
+
+## 7. Security headers
+
+Set on every response (`next.config.ts`, `lib/security-headers.ts`) and per page request (CSP, `middleware.ts`):
+
+| Header | Value |
+|---|---|
+| Content-Security-Policy | `default-src 'self'; script-src 'self' 'nonce-<per request>' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` |
+| Strict-Transport-Security | `max-age=63072000; includeSubDomains` (production only) |
+| X-Frame-Options | `DENY` |
+| X-Content-Type-Options | `nosniff` |
+| Referrer-Policy | `strict-origin-when-cross-origin` |
+| Permissions-Policy | `camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()` |
+| Cross-Origin-Opener-Policy | `same-origin` |
+
+Notes: Next.js reads the nonce from the request's CSP header and puts it on all its scripts; no inline script runs without it. `style-src` keeps `'unsafe-inline'` because React style props and Recharts set style attributes (a nonce there would disable `'unsafe-inline'`). `img-src https:` because the Owner may point the logo at an https URL. In `next dev` the CSP adds `'unsafe-eval'` (React Refresh) and `ws:` (hot reload). No `upgrade-insecure-requests`: the production build also runs over plain http on the LAN and in tests; on Vercel HTTPS + HSTS cover it. `tests/e2e/security.spec.ts` checks the headers, that every script carries the nonce, a fresh nonce per request, and **no CSP violations** on the dashboard, reports with charts, products and New Sale.
+
+## 8. Sessions, CSRF, sign-in limits, deactivation
+
+- **Session cookie:** Auth.js JWT session, `HttpOnly`, `SameSite=Lax`, `Path=/`; on https (production) Auth.js uses the `__Secure-` prefixed cookie with `Secure`. Checked in `security.spec.ts` (over http it can't be Secure). 12 h inactivity expiry.
+- **CSRF on server actions:** Next.js compares the request's `Origin` with the host and refuses other sites (no `serverActions.allowedOrigins` configured). `security.spec.ts` captures a real server action and replays it: from `https://evil.example` → refused, nothing written; from the app's own origin → accepted. Auth.js protects its own endpoints with its CSRF token.
+- **Sign-in rate limit:** 5 failed attempts per email + IP in 15 minutes, stored in the database (`auth.spec.ts` "rate limit message on the 6th attempt", `auth.test.ts`).
+- **Deactivated users** lose access at the next re-check (at most a minute): `refreshSessionToken` returns null → signed out (`users.test.ts`).
+- Passwords: bcrypt (cost 10); never in audit rows or diffs (`audit.ts` redaction + `audit-log.ts` stripping, tested).
+
+## 9. Dependencies (`pnpm audit`)
+
+Before: 9 advisories (1 critical, 4 high, 4 moderate) — **all in build/dev tooling**, none in code that handles requests:
+
+| Package (via) | Severity | Fix |
+|---|---|---|
+| cross-spawn 7.0.x (eslint) | critical (Windows batch-file command injection) | override → 7.1.2 |
+| postcss 8.4.31 (next) ×4 | high / moderate | override → 8.5.34 (our own CSS at build time only) |
+| effect (prisma CLI config) | high (ReDoS) | override → 3.22.6 |
+| deepmerge-ts 7 (prisma CLI config) | high (stack exhaustion on recursive objects) | **remains** — fix needs a major version the Prisma 6 CLI doesn't use; only merges Prisma's own config files at migrate/generate time |
+| minimatch 9/10 (shadcn CLI → ts-morph) ×2 | moderate (ReDoS, escape) | **remains** — needs minimatch 11 (major); only runs when a developer adds a UI component |
+
+After: 3 moderate/high advisories left, none reachable at runtime. Revisit when upgrading Prisma (Phase 11 / Prisma 7) and shadcn.
+
+## 10. Secrets (public repository)
+
+- `.env*` is git-ignored; only `.env.example` (placeholders) has ever been committed.
+- The full git history was searched for database URLs, `AUTH_SECRET`, the Owner seed password, private keys and GitHub/npm tokens, and **compared against the real values in the local `.env`** (without printing them): **none of the real values appear in any commit.** Matches were placeholders (`.env.example`, README) and the throwaway password of the CI workflow's temporary PostgreSQL container (not reachable from outside, not used anywhere else).
+- Uploads (`public/uploads/`) are git-ignored.
+
+## 11. Performance
+
+<!-- PERF -->
+Measured separately (production build, ~50,000 sale lines); results in the performance commit.
+
+## 12. Remaining risks and follow-ups
+
+- Production file storage (Phase 11.3a): uploads are on local disk; on Vercel they must move to Blob/Supabase storage with the same checks.
+- Middleware edge token can be stale for permissions by design; page guards are authoritative (enforced by `route-guards.test.ts`) — keep adding `guardRoute()` to new restricted pages.
+- Switch the GitHub repository to private before handover (PLAN risks table).
+- Re-run `pnpm audit` after Prisma/shadcn upgrades.

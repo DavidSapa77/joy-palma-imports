@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { LedgerFilters } from "@/components/stock/ledger-filters";
 import { MovementLedger } from "@/components/stock/stock-ledger-lists";
+import { accessOf } from "@/lib/permissions";
 import { guardRoute } from "@/lib/route-guard.server";
 import { MOVEMENT_LABELS, MOVEMENT_TYPES } from "@/lib/stock-adjustment-rules";
 import { businessToday } from "@/lib/stock-in-rules";
@@ -17,11 +18,12 @@ export default async function MovementsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await guardRoute("/stock/movements");
+  const { user } = await guardRoute("/stock/movements");
   const [settings, format] = await Promise.all([getSettings(), getFormatters()]);
   const today = businessToday(new Date(), settings.timeZone);
   const params = parseMovementListParams(await searchParams, { today });
   const result = await listMovements(params, {
+    ...accessOf(user),
     timeZone: settings.timeZone,
     today,
   });

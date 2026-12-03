@@ -35,6 +35,8 @@ vi.mock("next/cache", () => ({
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
 const actions = await import("@/server/actions/users");
+const { listUsers } = await import("@/server/queries/users");
+const { makeFormatters } = await import("@/lib/formatters");
 const { hashPassword, verifyPassword } = await import("@/lib/password");
 const { TEMPORARY_PASSWORD_PATTERN } = await import("@/lib/temporary-password");
 const { authenticate } = await import("@/server/auth/authenticate");
@@ -474,5 +476,17 @@ describe("reset password", () => {
       ok: false,
       error: expect.stringMatching(/Change password/),
     });
+  });
+});
+
+describe("users list (Task 10.2)", () => {
+  it("is only for user.manage, even if called without the page guard", async () => {
+    const format = makeFormatters({ currencySymbol: "₵", timeZone: "Africa/Accra" });
+    for (const role of ["MANAGER", "SALES", "VIEWER"] as const) {
+      await expect(listUsers(roleAccess(role), format)).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+    }
+    expect((await listUsers(roleAccess("OWNER"), format)).length).toBeGreaterThan(0);
   });
 });
