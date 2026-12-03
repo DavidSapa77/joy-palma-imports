@@ -123,12 +123,12 @@ test("Owner: the hub, every report, period switching and a CSV export", async ({
   await expect(page.getByTestId("restock-reason").first()).not.toBeEmpty();
   await page
     .getByRole("navigation", { name: "Suggested action" })
-    .getByRole("link", { name: "Stop importing" })
+    .getByRole("link", { name: "Consider stopping" })
     .click();
-  await expect(page).toHaveURL(/\?action=STOP_IMPORTING$/);
+  await expect(page).toHaveURL(/\?action=CONSIDER_STOPPING$/);
   await expect(page.getByTestId("report-skeleton")).toHaveCount(0, { timeout: 15_000 });
   for (const badge of await page.locator("[data-action]").all()) {
-    await expect(badge).toHaveAttribute("data-action", "STOP_IMPORTING");
+    await expect(badge).toHaveAttribute("data-action", "CONSIDER_STOPPING");
   }
   await screenshot(page, "restock");
 

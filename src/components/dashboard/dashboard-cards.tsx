@@ -461,7 +461,7 @@ const ACTION_BADGE: Record<RestockAction, "success" | "gold" | "secondary" | "da
   IMPORT_MORE: "success",
   SEASONAL: "gold",
   HOLD: "secondary",
-  STOP_IMPORTING: "danger",
+  CONSIDER_STOPPING: "danger",
 };
 
 export async function RestockCard({

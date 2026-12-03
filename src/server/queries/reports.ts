@@ -810,7 +810,7 @@ export type RestockSuggestion = {
   reason: string;
   /** Set when last year's coming look-ahead window was a peak. */
   season: Season | null;
-  /** Set when the last 12 months had a clear peak (never "Stop importing"). */
+  /** Set when the last 12 months had a clear peak (never "Consider stopping"). */
   yearlyPeak: YearlyPeak | null;
 };
 

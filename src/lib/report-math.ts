@@ -117,7 +117,7 @@ export const RESTOCK_THRESHOLDS = {
   importMaxDaysLeft: 60,
   /** Nothing sold in the window: "Import more" only with this many open requests. */
   importMinRequestsWithoutSales: 3,
-  /** "Stop importing": the product sells at under this share of the best seller's pace… */
+  /** "Consider stopping": the product sells at under this share of the best seller's pace… */
   stopMaxVelocity: 0.25,
   /** …and its stock lasts at least this many days at that pace (or it didn't sell at all). */
   stopMinDaysLeft: 180,
@@ -128,7 +128,7 @@ export const RESTOCK_THRESHOLDS = {
  * the coming lead-time days LAST year (from today's date last year; the
  * "Import lead time" setting, default 90) against the product's normal pace
  * (its average over the last 365 days). Separately, a peak anywhere in the
- * last 12 months keeps a product from ever being "Stop importing".
+ * last 12 months keeps a product from ever being "Consider stopping".
  */
 export const SEASON_RULES = {
   /** Default look-ahead: Settings → Import lead time (days). */
@@ -140,14 +140,14 @@ export const SEASON_RULES = {
   minRatio: 2,
 } as const;
 
-export const RESTOCK_ACTIONS = ["IMPORT_MORE", "SEASONAL", "HOLD", "STOP_IMPORTING"] as const;
+export const RESTOCK_ACTIONS = ["IMPORT_MORE", "SEASONAL", "HOLD", "CONSIDER_STOPPING"] as const;
 export type RestockAction = (typeof RESTOCK_ACTIONS)[number];
 
 export const RESTOCK_ACTION_LABELS: Readonly<Record<RestockAction, string>> = {
   IMPORT_MORE: "Import more",
   SEASONAL: "Seasonal",
   HOLD: "Hold",
-  STOP_IMPORTING: "Stop importing",
+  CONSIDER_STOPPING: "Consider stopping",
 };
 
 const MONTH_SHORT = [
@@ -325,7 +325,7 @@ export type RestockCandidate = {
   openRequests: number;
   /** Seasonal products (detectSeason); null/absent otherwise. */
   season?: Season | null;
-  /** A peak in the last 12 months (detectYearlyPeak): never "Stop importing". */
+  /** A peak in the last 12 months (detectYearlyPeak): never "Consider stopping". */
   yearlyPeak?: YearlyPeak | null;
 };
 
@@ -408,10 +408,10 @@ export function scoreRestock<T extends RestockCandidate>(
  * - Seasonal: last year's coming look-ahead window was a peak (detectSeason)
  *   and the stock is below what sold then (stock that covers it → Hold).
  * - A product with either kind of peak (detectSeason, detectYearlyPeak) is
- *   never "Stop importing": it holds until its season comes round.
+ *   never "Consider stopping": it holds until its season comes round.
  * - Import more: score ≥ 40, stock runs out within 60 days (or is gone), and
  *   — when nothing sold or is expected — at least 3 open requests.
- * - Stop importing: a catalogue item in stock that nobody asked for, selling
+ * - Consider stopping: a catalogue item in stock that nobody asked for, selling
  *   at under 25% of the best seller's pace, with ≥ 180 days of stock left
  *   (or no sales at all in the window).
  * - Hold: everything else.
@@ -437,7 +437,7 @@ export function restockAction(
     input.velocity < t.stopMaxVelocity &&
     lastsLong
   ) {
-    return "STOP_IMPORTING";
+    return "CONSIDER_STOPPING";
   }
   return "HOLD";
 }
@@ -490,7 +490,7 @@ export function restockReason(row: RestockCandidate & RestockScore): string {
       return [[sales, stock, requests].filter(Boolean).join(", "), season]
         .filter(Boolean)
         .join("; ");
-    case "STOP_IMPORTING":
+    case "CONSIDER_STOPPING":
       return `${sales}, ${stock}, nobody asking`;
     case "HOLD": {
       const t = RESTOCK_THRESHOLDS;
@@ -523,7 +523,7 @@ const ACTION_ORDER: Readonly<Record<RestockAction, number>> = {
   IMPORT_MORE: 0,
   SEASONAL: 1,
   HOLD: 2,
-  STOP_IMPORTING: 3,
+  CONSIDER_STOPPING: 3,
 };
 
 /** Highest score first; then Import more, Seasonal, Hold, Stop; then most sold. */

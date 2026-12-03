@@ -160,8 +160,8 @@ describe("restock score", () => {
     expect(by.Blender).toMatchObject({ score: 47, scarcity: 0, demand: 0, daysLeft: 231 });
     expect(by.Blender!.velocity).toBeCloseTo(14 / 15);
     expect(by.Lotion).toMatchObject({ score: 50, velocity: 1, daysLeft: 340, action: "HOLD" });
-    expect(by.Kettle).toMatchObject({ score: 10, daysLeft: 720, action: "STOP_IMPORTING" });
-    expect(by.Fan).toMatchObject({ score: 0, daysLeft: null, action: "STOP_IMPORTING" });
+    expect(by.Kettle).toMatchObject({ score: 10, daysLeft: 720, action: "CONSIDER_STOPPING" });
+    expect(by.Fan).toMatchObject({ score: 0, daysLeft: null, action: "CONSIDER_STOPPING" });
     expect(by.Iron).toMatchObject({ score: 67, scarcity: 1, demand: 1, action: "IMPORT_MORE" });
     expect(by["Rice cooker"]).toMatchObject({ score: 43, scarcity: 1, action: "HOLD" });
     expect(by["Air fryer"]).toMatchObject({ score: 37, action: "HOLD" });
@@ -189,7 +189,7 @@ describe("restock score", () => {
   it("is 0 for everything when nothing sold and nothing was asked for", () => {
     const scored = scoreRestock([item({ name: "a", stock: 3 }), item({ name: "b" })]);
     expect(scored.map((s) => s.score)).toEqual([0, 0]);
-    expect(scored.map((s) => s.action)).toEqual(["STOP_IMPORTING", "HOLD"]);
+    expect(scored.map((s) => s.action)).toEqual(["CONSIDER_STOPPING", "HOLD"]);
   });
 });
 
@@ -210,8 +210,8 @@ describe("restockAction thresholds", () => {
 
   it("stops importing slow, overstocked catalogue items nobody asks for", () => {
     const slow = { ...base, unitsSold: 2, stock: 50, score: 5, velocity: 0.1 };
-    expect(restockAction({ ...slow, daysLeft: 180 })).toBe("STOP_IMPORTING");
-    expect(restockAction({ ...slow, daysLeft: null })).toBe("STOP_IMPORTING");
+    expect(restockAction({ ...slow, daysLeft: 180 })).toBe("CONSIDER_STOPPING");
+    expect(restockAction({ ...slow, daysLeft: null })).toBe("CONSIDER_STOPPING");
     expect(restockAction({ ...slow, daysLeft: 179 })).toBe("HOLD");
     expect(restockAction({ ...slow, daysLeft: 400, openRequests: 1 })).toBe("HOLD");
     expect(restockAction({ ...slow, daysLeft: 400, velocity: 0.25 })).toBe("HOLD");
@@ -295,7 +295,7 @@ describe("seasons (look ahead to last year's coming 90 days)", () => {
     );
   });
 
-  it("is never Stop importing: Hold when the stock already covers the season", () => {
+  it("is never Consider stopping: Hold when the stock already covers the season", () => {
     const [covered] = scoreRestock([
       { inCatalogue: true, unitsSold: 1, stock: 30, openRequests: 0, season: umbrellaSeason },
       { inCatalogue: true, unitsSold: 60, stock: 10, openRequests: 0 },
@@ -304,12 +304,12 @@ describe("seasons (look ahead to last year's coming 90 days)", () => {
     expect(restockReason(covered!)).toBe(
       "Sold 1 in the last 60 days, 30 in stock (~120 days); Sold 22 in Apr–May last year — stock covers it",
     );
-    // The same product without a season would be "Stop importing".
+    // The same product without a season would be "Consider stopping".
     const [plain] = scoreRestock([
       { inCatalogue: true, unitsSold: 1, stock: 30, openRequests: 0 },
       { inCatalogue: true, unitsSold: 60, stock: 10, openRequests: 0 },
     ]);
-    expect(plain!.action).toBe("STOP_IMPORTING");
+    expect(plain!.action).toBe("CONSIDER_STOPPING");
   });
 
   it("labels the badge with the month to import before", () => {
@@ -320,7 +320,7 @@ describe("seasons (look ahead to last year's coming 90 days)", () => {
       "Seasonal — in season now",
     );
     expect(restockActionLabel("IMPORT_MORE", null, "2023-04")).toBe("Import more");
-    expect(restockActionLabel("STOP_IMPORTING", null, "2023-04")).toBe("Stop importing");
+    expect(restockActionLabel("CONSIDER_STOPPING", null, "2023-04")).toBe("Consider stopping");
   });
 });
 
@@ -380,7 +380,7 @@ describe("lead time (Settings → Import lead time)", () => {
   }
 });
 
-describe("yearly peaks (never Stop importing)", () => {
+describe("yearly peaks (never Consider stopping)", () => {
   const year = (units: number[], startYear = 2025, startMonth = 12) =>
     units.map((u, i) => {
       const d = new Date(Date.UTC(startYear, startMonth - 1 + i, 1));
@@ -421,14 +421,14 @@ describe("yearly peaks (never Stop importing)", () => {
     });
   });
 
-  it("keeps a peaked product from Stop importing and labels the next peak", () => {
+  it("keeps a peaked product from Consider stopping and labels the next peak", () => {
     const yearlyPeak = detectYearlyPeak(shoes, "2026-12");
     const [row, plain] = scoreRestock([
       { inCatalogue: true, unitsSold: 2, stock: 21, openRequests: 0, yearlyPeak, name: "Shoes" },
       { inCatalogue: true, unitsSold: 2, stock: 21, openRequests: 0, name: "Plain" },
       { inCatalogue: true, unitsSold: 40, stock: 10, openRequests: 0, name: "Top" },
     ]);
-    expect(plain!.action).toBe("STOP_IMPORTING");
+    expect(plain!.action).toBe("CONSIDER_STOPPING");
     expect(row).toMatchObject({ action: "HOLD", score: 3 });
     expect(restockActionLabel(row!.action, null, "2026-12", yearlyPeak)).toBe(
       "Seasonal — next peak August",

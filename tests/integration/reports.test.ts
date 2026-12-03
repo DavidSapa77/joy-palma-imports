@@ -735,9 +735,9 @@ describe("getRestockSuggestions", () => {
       [name("blender"), 47, 14, 54, 231, 0, "HOLD"], // sells well, but restocked on 10 Feb
       [`Rice cooker ${run}`, 43, 0, 0, 0, 2, "HOLD"], // not carried; 2 open requests
       [`Air fryer ${run}`, 37, 0, 0, 0, 1, "HOLD"], // the December request is outside 60 days
-      [name("kettle"), 10, 3, 36, 720, 0, "STOP_IMPORTING"],
+      [name("kettle"), 10, 3, 36, 720, 0, "CONSIDER_STOPPING"],
       [name("heater"), 0, 0, 3, null, 0, "HOLD"], // would be "Stop", but July was a peak
-      [name("fan"), 0, 0, 10, null, 0, "STOP_IMPORTING"], // never sold
+      [name("fan"), 0, 0, 10, null, 0, "CONSIDER_STOPPING"], // never sold
     ]);
     expect(fixture[0]).toMatchObject({
       inCatalogue: true,
@@ -774,12 +774,12 @@ describe("getRestockSuggestions", () => {
         "Hold",
         "No sales in the last 60 days, not carried, 1 open request; too few requests to import yet",
       ],
-      ["Stop importing", "Sold 3 in the last 60 days, 36 in stock (~720 days), nobody asking"],
+      ["Consider stopping", "Sold 3 in the last 60 days, 36 in stock (~720 days), nobody asking"],
       [
         "Seasonal — next peak July",
         "Sold 8 in Jul 2022; next peak in Jul — none sold in 60 days, 3 in stock",
       ],
-      ["Stop importing", "No sales in the last 60 days, 10 in stock, nobody asking"],
+      ["Consider stopping", "No sales in the last 60 days, 10 in stock, nobody asking"],
     ]);
     expect(fixture.find((r) => r.productId === ids.heater)).toMatchObject({
       season: null,

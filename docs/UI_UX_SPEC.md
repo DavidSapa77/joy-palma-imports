@@ -220,7 +220,7 @@ Dialog from product or Stock page: product, current stock (read-only), change (+
 | Seasonality | Heatmap: products (rows) × months (cols), colour = units sold | Same, numeric |
 | Categories | Donut / bar | Category, Units, Revenue, Profit (before discounts), % |
 | Most Requested | Bar chart | Item, Requests, Qty wanted, In catalogue?, Status |
-| Restock Suggestions | Score bar per row | Product, Score, Units sold (60d), Stock left, Days left, Open requests, Suggested action ("Import more", "Hold", "Stop importing") |
+| Restock Suggestions | Score bar per row | Product, Score, Units sold (60d), Stock left, Days left, Open requests, Suggested action ("Import more", "Hold", "Consider stopping") |
 | Staff Activity | Bar | Staff, Sales, Revenue, Voids |
 
 Each chart has an accessible table alternative and tooltips with exact values.

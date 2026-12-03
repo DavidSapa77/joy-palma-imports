@@ -101,7 +101,7 @@ async function main() {
     ]),
   );
   console.log(`  Actions: ${JSON.stringify(counts)}`);
-  for (const action of ["SEASONAL", "STOP_IMPORTING"] as const) {
+  for (const action of ["SEASONAL", "CONSIDER_STOPPING"] as const) {
     const rows = restock.filter((r) => r.action === action);
     if (rows.length) console.log(`\n${RESTOCK_ACTION_LABELS[action]} (${rows.length}):`);
     rows.forEach((r) => console.log(line(r)));

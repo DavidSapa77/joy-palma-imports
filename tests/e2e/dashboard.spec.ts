@@ -104,7 +104,7 @@ test("Owner: KPIs with comparison, period and trend switching, every card", asyn
   ).toBeVisible();
   const restock = page.getByTestId("restock-row").first();
   await expect(restock.locator("[data-action]")).toHaveText(
-    /Import more|Seasonal|Hold|Stop importing/,
+    /Import more|Seasonal|Hold|Consider stopping/,
   );
   await expect(restock.getByTestId("restock-reason")).not.toBeEmpty();
   await expect(page.getByTestId("recent-sale").first().getByRole("link")).toHaveAttribute(
