@@ -8,14 +8,22 @@ export type ChangeOwnPasswordInput = {
   userId: string;
   newPassword: string;
   confirmPassword: string;
+  /**
+   * Required for a voluntary change (the Account page): proves it is really
+   * them at the keyboard. Left out on the forced first-login change, where
+   * they have just signed in with the temporary password.
+   */
+  currentPassword?: string;
   ipAddress?: string | null;
 };
+
+export type PasswordField = "currentPassword" | "newPassword" | "confirmPassword";
 
 export type ChangeOwnPasswordResult =
   | { ok: true }
   | {
       ok: false;
-      fieldErrors: Partial<Record<"newPassword" | "confirmPassword", string>>;
+      fieldErrors: Partial<Record<PasswordField, string>>;
     };
 
 /**
@@ -29,7 +37,10 @@ export async function changeOwnPassword(
 ): Promise<ChangeOwnPasswordResult> {
   const parsed = setPasswordSchema.safeParse(input);
   if (!parsed.success) {
-    const fieldErrors: Partial<Record<"newPassword" | "confirmPassword", string>> = {};
+    const fieldErrors: Partial<Record<PasswordField, string>> = {};
+    if (input.currentPassword !== undefined && input.currentPassword === "") {
+      fieldErrors.currentPassword = "Enter your current password";
+    }
     for (const issue of parsed.error.issues) {
       const field = issue.path[0];
       if ((field === "newPassword" || field === "confirmPassword") && !fieldErrors[field]) {
@@ -41,6 +52,19 @@ export async function changeOwnPassword(
 
   const user = await db.user.findUnique({ where: { id: input.userId } });
   if (!user || !user.isActive) throw new Error("User not found or inactive");
+
+  if (input.currentPassword !== undefined) {
+    const current = input.currentPassword;
+    if (current === "" || !(await verifyPassword(current, user.passwordHash))) {
+      return {
+        ok: false,
+        fieldErrors: {
+          currentPassword:
+            current === "" ? "Enter your current password" : "That isn't your current password",
+        },
+      };
+    }
+  }
 
   if (await verifyPassword(parsed.data.newPassword, user.passwordHash)) {
     return {

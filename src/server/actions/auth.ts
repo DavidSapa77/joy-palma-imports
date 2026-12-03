@@ -5,11 +5,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { auth, clientIp, signIn, signOut, unstable_update } from "@/lib/auth";
-import { LOGIN_PATH, SET_PASSWORD_PATH } from "@/lib/auth.config";
+import { ACCOUNT_PATH, LOGIN_PATH, SET_PASSWORD_PATH } from "@/lib/auth.config";
 import { prisma } from "@/lib/db";
 import { HOME_PATH } from "@/lib/routes";
 import { requestOrigin, safeCallbackUrl } from "@/lib/validators/auth";
-import { changeOwnPassword } from "@/server/auth/change-password";
+import { changeOwnPassword, type PasswordField } from "@/server/auth/change-password";
 
 export type LoginErrorCode = "invalid" | "rate_limited" | "inactive";
 export type LoginState = { email: string; error?: LoginErrorCode };
@@ -55,10 +55,14 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
 }
 
 export type SetPasswordState = {
-  fieldErrors?: Partial<Record<"newPassword" | "confirmPassword", string>>;
+  fieldErrors?: Partial<Record<PasswordField, string>>;
 };
 
-/** Signed-in user sets a new password (forced when mustChangePassword). */
+/**
+ * The forced "set a new password" step after a reset or at first sign-in
+ * (/set-password). Only for users who must change it: everyone else changes
+ * their password on the Account page, which asks for the current one.
+ */
 export async function setPasswordAction(
   _prev: SetPasswordState,
   formData: FormData,
@@ -66,6 +70,11 @@ export async function setPasswordAction(
   // Every signed-in user may change their own password, so there is no extra permission check.
   const session = await auth();
   if (!session) redirect(LOGIN_PATH);
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { mustChangePassword: true },
+  });
+  if (!user?.mustChangePassword) redirect(ACCOUNT_PATH);
 
   const result = await changeOwnPassword(prisma, {
     userId: session.user.id,
@@ -78,6 +87,31 @@ export async function setPasswordAction(
   // Re-read the user into the session (mustChangePassword is now false).
   await unstable_update({});
   redirect(HOME_PATH);
+}
+
+export type ChangePasswordState = SetPasswordState & {
+  /** Increases on every successful change, so the form can reset and say so. */
+  savedCount?: number;
+};
+
+/** Account page: change your own password (current password required). */
+export async function changePasswordAction(
+  prev: ChangePasswordState,
+  formData: FormData,
+): Promise<ChangePasswordState> {
+  const session = await auth();
+  if (!session) redirect(LOGIN_PATH);
+  if (session.user.mustChangePassword) redirect(SET_PASSWORD_PATH);
+
+  const result = await changeOwnPassword(prisma, {
+    userId: session.user.id,
+    currentPassword: String(formData.get("currentPassword") ?? ""),
+    newPassword: String(formData.get("newPassword") ?? ""),
+    confirmPassword: String(formData.get("confirmPassword") ?? ""),
+    ipAddress: clientIp(await headers()),
+  });
+  if (!result.ok) return { fieldErrors: result.fieldErrors, savedCount: prev.savedCount };
+  return { savedCount: (prev.savedCount ?? 0) + 1 };
 }
 
 export async function signOutAction(): Promise<void> {

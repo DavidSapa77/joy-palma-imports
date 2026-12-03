@@ -79,7 +79,11 @@ const Note = ({ children }: { children: ReactNode }) => (
 );
 
 const ProductLink = ({ id, name }: { id: string; name: string }) => (
-  <Link href={`/products/${id}`} className="hover:underline">
+  // 44px tall on phones (UI spec §6); a normal line from 640px.
+  <Link
+    href={`/products/${id}`}
+    className="inline-flex min-h-11 items-center hover:underline sm:min-h-0"
+  >
     {name}
   </Link>
 );
@@ -628,7 +632,7 @@ function MostRequested({
                   <td className={td}>
                     <Link
                       href={groupHref(r.key)}
-                      className="hover:underline"
+                      className="inline-flex min-h-11 items-center hover:underline sm:min-h-0"
                       data-testid="request-group-link"
                     >
                       {r.itemName}

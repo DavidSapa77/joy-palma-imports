@@ -185,5 +185,6 @@ describe("active link and page title", () => {
     expect(pageTitle("/dashboard")).toBe("Dashboard");
     expect(pageTitle("/admin/audit")).toBe("Audit Log");
     expect(pageTitle("/sales/new")).toBe("New Sale");
+    expect(pageTitle("/account")).toBe("Account"); // not in the nav, still titled
   });
 });

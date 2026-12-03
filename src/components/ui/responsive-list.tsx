@@ -41,23 +41,27 @@ export function ResponsiveList<Row extends { id: string }>({
   rows,
   columns,
   empty,
+  emptyAction,
   testId,
   footer,
 }: {
   rows: Row[];
   columns: Column<Row>[];
   empty: string;
+  /** The primary action under the empty message (UI spec §5), e.g. "New sale" or "Clear filters". */
+  emptyAction?: ReactNode;
   testId: string;
   footer?: ListFooter;
 }) {
   if (rows.length === 0) {
     return (
-      <p
-        className="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground"
+      <div
+        className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-8 text-center"
         data-testid={`${testId}-empty`}
       >
-        {empty}
-      </p>
+        <p className="text-sm text-muted-foreground">{empty}</p>
+        {emptyAction}
+      </div>
     );
   }
   const primary = columns.filter((c) => c.primary);
@@ -148,6 +152,23 @@ export function ResponsiveList<Row extends { id: string }>({
         )}
       </ul>
     </>
+  );
+}
+
+/** A link button for an empty list: "Clear filters" (outline) or the page's main action. */
+export function EmptyAction({
+  href,
+  children,
+  variant = "default",
+}: {
+  href: string;
+  children: ReactNode;
+  variant?: "default" | "outline";
+}) {
+  return (
+    <Button asChild variant={variant}>
+      <Link href={href}>{children}</Link>
+    </Button>
   );
 }
 

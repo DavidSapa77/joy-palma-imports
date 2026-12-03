@@ -385,4 +385,37 @@ describe("changeOwnPassword", () => {
     expect(JSON.stringify(audit)).not.toContain("A-brand-new-pass");
     expect(JSON.stringify(audit)).not.toContain(REDACTED); // nothing secret was even passed in
   });
+
+  it("Account page (voluntary change): needs the right current password", async () => {
+    const { email, ip } = fresh();
+    const user = await createUser(email);
+    const change = (currentPassword: string) =>
+      changeOwnPassword(prisma, {
+        userId: user.id,
+        currentPassword,
+        newPassword: "Another-new-pass-9",
+        confirmPassword: "Another-new-pass-9",
+        ipAddress: ip,
+      });
+
+    expect(await change("")).toEqual({
+      ok: false,
+      fieldErrors: { currentPassword: "Enter your current password" },
+    });
+    expect(await change("not-my-password")).toEqual({
+      ok: false,
+      fieldErrors: { currentPassword: "That isn't your current password" },
+    });
+    const unchanged = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(unchanged.passwordHash).toBe(passwordHash);
+
+    expect(await change(PASSWORD)).toEqual({ ok: true });
+    expect(
+      (await authenticate(prisma, { email, password: "Another-new-pass-9", ipAddress: ip })).ok,
+    ).toBe(true);
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { entityId: user.id, action: "UPDATE" },
+    });
+    expect(JSON.stringify(audit)).not.toContain(PASSWORD);
+  });
 });

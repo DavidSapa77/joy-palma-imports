@@ -121,12 +121,12 @@ for (const role of ROLES) {
       await page.screenshot({ path: `${SCREENSHOTS}/shell-${role}-${testInfo.project.name}.png` });
     }
 
-    // User menu: name, role badge, change password, sign out.
+    // User menu: name, role badge, account & password, sign out.
     await page.getByRole("button", { name: "Account menu" }).click();
     const menu = page.getByRole("menu");
     await expect(menu.getByText(ROLE_USER_NAMES[role])).toBeVisible();
     await expect(menu.getByTestId("role-badge")).toHaveText(ROLE_BADGE[role]);
-    await expect(menu.getByRole("menuitem", { name: "Change password" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Account & password" })).toBeVisible();
     await expect(menu.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
     await page.keyboard.press("Escape");
 

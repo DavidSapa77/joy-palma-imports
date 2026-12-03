@@ -595,7 +595,7 @@ export function NewSaleForm({
                           aria-label={mode === "amount" ? "Amount" : "Percent"}
                           onClick={() => setDiscountMode(mode)}
                           className={cn(
-                            "min-h-10 min-w-10 rounded-sm px-2 text-sm font-medium sm:min-h-7",
+                            "min-h-11 min-w-11 rounded-sm px-2 text-sm font-medium sm:min-h-7 sm:min-w-10",
                             discountMode === mode
                               ? "bg-primary text-primary-foreground"
                               : "text-muted-foreground hover:bg-muted",

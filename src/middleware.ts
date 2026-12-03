@@ -11,8 +11,9 @@ import { authConfig } from "@/lib/auth.config";
 export const { auth: middleware } = NextAuth(authConfig);
 
 export const config = {
-  // Everything except Auth.js endpoints, Next.js internals and static files.
+  // Everything except Auth.js endpoints, Next.js internals, static files and the
+  // app icons / PWA manifest (needed on the sign-in page to add it to a home screen).
   matcher: [
-    "/((?!api/auth|files/logo|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|svg|webp|ico|txt)$).*)",
+    "/((?!api/auth|files/logo|_next/static|_next/image|favicon.ico|icon/|apple-icon|manifest\\.webmanifest|.*\\.(?:png|jpg|jpeg|svg|webp|ico|txt)$).*)",
   ],
 };

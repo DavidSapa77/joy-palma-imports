@@ -10,6 +10,15 @@ import { toast } from "sonner";
 
 import { FormAlert } from "@/components/auth/form-alert";
 import { ProductCombobox } from "@/components/stock/product-combobox";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -150,11 +159,17 @@ function AdjustStockForm({
       ? computeAdjustment(mode, quantity, product.quantityInStock)
       : null;
 
+  // Valid form → confirm first (UI spec §5: AlertDialog for stock adjustments).
+  const [confirming, setConfirming] = useState(false);
   const submit = form.handleSubmit(() => {
     if (preview && !preview.ok) {
       form.setError("quantity", { message: preview.message });
       return;
     }
+    setConfirming(true);
+  });
+
+  function save() {
     startTransition(async () => {
       const result = await adjustStockAction(form.getValues());
       if (!result.ok) {
@@ -163,16 +178,19 @@ function AdjustStockForm({
           if (FIELDS.has(name)) form.setError(name as keyof AdjustStockValues, { message });
         }
         setError(fieldErrors.length ? null : result.error);
+        // A field problem (e.g. stock changed meanwhile) is shown on the form itself.
+        if (fieldErrors.length) setConfirming(false);
         toast.error(result.error);
         return;
       }
       toast.success(
         `Stock adjusted: ${result.productName} ${result.before} → ${result.after} (${formatChange(result.change)})`,
       );
+      setConfirming(false);
       onDone();
       router.refresh();
     });
-  });
+  }
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -321,10 +339,35 @@ function AdjustStockForm({
           Cancel
         </Button>
         <Button type="submit" disabled={pending || (preview !== null && !preview.ok)}>
-          {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
           Save adjustment
         </Button>
       </DialogFooter>
+
+      <AlertDialog
+        open={confirming}
+        onOpenChange={(next) => {
+          if (!next && !pending) setConfirming(false);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Adjust stock of {product?.name ?? "this product"}?</AlertDialogTitle>
+            <AlertDialogDescription data-testid="adjust-confirm-text">
+              {product && preview?.ok
+                ? `Stock goes from ${product.quantityInStock.toLocaleString("en-GB")} to ${preview.newQuantity.toLocaleString("en-GB")} (${formatChange(preview.change)})${reason ? `, reason: ${REASON_LABELS[reason].toLowerCase()}` : ""}. This is recorded in the stock history and can't be undone — make another adjustment to correct it.`
+                : "This is recorded in the stock history."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {error && <FormAlert>{error}</FormAlert>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>Go back</AlertDialogCancel>
+            <Button onClick={save} disabled={pending}>
+              {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+              Adjust stock
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   );
 }

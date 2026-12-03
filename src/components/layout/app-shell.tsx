@@ -16,6 +16,7 @@ import { BottomNav } from "./bottom-nav";
 import { BusinessBrand, type Brand } from "./business-brand";
 import { GlobalSearch } from "./global-search";
 import { NavList } from "./nav-list";
+import { OfflineBanner } from "./offline-banner";
 import { UserMenu, type ShellUser } from "./user-menu";
 
 /**
@@ -101,6 +102,8 @@ export function AppShell({
           </Can>
           <UserMenu user={user} />
         </header>
+
+        <OfflineBanner />
 
         {/* Printing (receipts): only the page content, no app chrome. */}
         <main className="mx-auto w-full max-w-[1280px] flex-1 p-4 pb-28 sm:p-6 sm:pb-28 lg:pb-6 print:max-w-none print:p-0">

@@ -81,6 +81,16 @@ test("Owner records a damaged item: stock drops on the product page and the ledg
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SCREENSHOTS}/adjust-dialog-${project}.png` });
   await dialog.getByRole("button", { name: "Save adjustment" }).click();
+  // Confirm first (AlertDialog): "Go back" keeps the form, "Adjust stock" saves.
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm.getByTestId("adjust-confirm-text")).toContainText(
+    "Stock goes from 10 to 8 (−2), reason: damaged",
+  );
+  await confirm.getByRole("button", { name: "Go back" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(dialog.getByLabel("Note")).toHaveValue("Cracked lid");
+  await dialog.getByRole("button", { name: "Save adjustment" }).click();
+  await confirm.getByRole("button", { name: "Adjust stock" }).click();
   await expect(page.getByText(`Stock adjusted: ${name} 10 → 8 (−2)`)).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("stat-stock-value")).toHaveText("8 in stock");

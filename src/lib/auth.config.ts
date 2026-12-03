@@ -14,6 +14,8 @@ export const SESSION_MAX_AGE_SECONDS = 12 * 60 * 60;
 
 export const LOGIN_PATH = "/login";
 export const SET_PASSWORD_PATH = "/set-password";
+/** Your own profile and voluntary password change (inside the app shell). */
+export const ACCOUNT_PATH = "/account";
 
 export const authConfig = {
   pages: { signIn: LOGIN_PATH },

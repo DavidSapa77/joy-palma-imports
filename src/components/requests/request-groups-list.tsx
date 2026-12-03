@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Pager } from "@/components/ui/responsive-list";
+import { EmptyAction, Pager } from "@/components/ui/responsive-list";
 import type { Formatters } from "@/lib/formatters";
 import {
   groupStatusSummary,
@@ -154,7 +154,7 @@ export function RequestGroupsList({
           Showing one item only ·{" "}
           <Link
             href={`/requests${requestListQuery({ ...params, item: "", page: 1 })}`}
-            className="font-medium text-primary hover:underline"
+            className="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-0"
           >
             Show all items
           </Link>
@@ -166,6 +166,24 @@ export function RequestGroupsList({
           : `${result.total.toLocaleString("en-GB")} item${result.total === 1 ? "" : "s"} from ${result.requestCount.toLocaleString("en-GB")} request${result.requestCount === 1 ? "" : "s"}, most requested first`}
       </p>
 
+      {result.total === 0 && (
+        <div
+          className="flex flex-col items-center gap-3 rounded-lg border border-dashed px-4 py-8 text-center"
+          data-testid="request-empty"
+        >
+          <p className="text-sm text-muted-foreground">
+            {filtered
+              ? empty
+              : "When a customer asks for something you don't have, tap “Log request” — the most requested items show here."}
+          </p>
+          {filtered && (
+            <EmptyAction href="/requests" variant="outline">
+              Clear filters
+            </EmptyAction>
+          )}
+        </div>
+      )}
+
       {result.total > 0 && (
         <ul className="flex flex-col gap-3" aria-label="Requested items">
           {result.groups.map((group) => (
@@ -176,7 +194,7 @@ export function RequestGroupsList({
                     {group.product ? (
                       <Link
                         href={`/products/${group.product.id}?tab=requests`}
-                        className="text-primary underline-offset-4 hover:underline"
+                        className="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline sm:min-h-0"
                       >
                         {group.itemName}
                       </Link>

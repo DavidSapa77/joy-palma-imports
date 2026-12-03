@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { Pager, ResponsiveList, type Column } from "@/components/ui/responsive-list";
+import { EmptyAction, Pager, ResponsiveList, type Column } from "@/components/ui/responsive-list";
 import type { Formatters } from "@/lib/formatters";
 import { formatChange, MOVEMENT_LABELS, REASON_LABELS } from "@/lib/stock-adjustment-rules";
 import { cn } from "@/lib/utils";
@@ -88,9 +88,19 @@ export function AdjustmentList({
       <p className="text-sm text-muted-foreground" data-testid="adjustment-count">
         {countLine(result.total, "adjustment", filtered, "No stock adjustments yet.")}
       </p>
-      {result.total > 0 && (
-        <ResponsiveList rows={result.rows} columns={columns} empty="" testId="adjustment" />
-      )}
+      <ResponsiveList
+        rows={result.rows}
+        columns={columns}
+        empty={filtered ? "No adjustments match these filters." : "No stock adjustments yet."}
+        emptyAction={
+          filtered && (
+            <EmptyAction href="/stock/adjustments" variant="outline">
+              Clear filters
+            </EmptyAction>
+          )
+        }
+        testId="adjustment"
+      />
       <Pager
         page={result.page}
         pageCount={result.pageCount}
@@ -172,9 +182,23 @@ export function MovementLedger({
       <p className="text-sm text-muted-foreground" data-testid="ledger-count">
         {countLine(result.total, "movement", filtered, "No stock movements yet.")}
       </p>
-      {result.total > 0 && (
-        <ResponsiveList rows={result.rows} columns={columns} empty="" testId="ledger" />
-      )}
+      <ResponsiveList
+        rows={result.rows}
+        columns={columns}
+        empty={
+          filtered
+            ? "No movements match these filters."
+            : "No stock movements yet — they appear when stock is received, sold or adjusted."
+        }
+        emptyAction={
+          filtered && (
+            <EmptyAction href="/stock/movements" variant="outline">
+              Clear filters
+            </EmptyAction>
+          )
+        }
+        testId="ledger"
+      />
       <Pager
         page={result.page}
         pageCount={result.pageCount}

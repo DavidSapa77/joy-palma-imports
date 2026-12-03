@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Pager, ResponsiveList, type Column } from "@/components/ui/responsive-list";
+import { EmptyAction, Pager, ResponsiveList, type Column } from "@/components/ui/responsive-list";
 import type { Formatters } from "@/lib/formatters";
 import { stockInListQuery, type StockInListParams } from "@/lib/validators/stock-in";
 import type { StockInListPage, StockInListRow } from "@/server/queries/stock-in";
@@ -147,6 +147,15 @@ export function StockInList({
         rows={result.rows}
         columns={columns}
         empty={filtered ? "No stock-ins match these filters." : "No stock received yet."}
+        emptyAction={
+          filtered ? (
+            <EmptyAction href="/stock/in" variant="outline">
+              Clear filters
+            </EmptyAction>
+          ) : (
+            canReceive && <EmptyAction href="/stock/in/new">Receive stock</EmptyAction>
+          )
+        }
         testId="stockin"
       />
       <Pager

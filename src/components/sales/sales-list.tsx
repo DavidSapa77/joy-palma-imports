@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Pager, ResponsiveList, type Column } from "@/components/ui/responsive-list";
+import { EmptyAction, Pager, ResponsiveList, type Column } from "@/components/ui/responsive-list";
 import type { Formatters } from "@/lib/formatters";
 import { PAYMENT_METHOD_LABELS } from "@/lib/sale-rules";
 import { cn } from "@/lib/utils";
@@ -227,6 +227,15 @@ export function SalesList({
         rows={result.rows}
         columns={columns}
         empty={emptyText}
+        emptyAction={
+          filtered ? (
+            <EmptyAction href="/sales" variant="outline">
+              Clear filters
+            </EmptyAction>
+          ) : (
+            canSell && <EmptyAction href="/sales/new">New sale</EmptyAction>
+          )
+        }
         testId="sale"
         footer={{
           cells: {

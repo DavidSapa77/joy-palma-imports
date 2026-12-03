@@ -1,7 +1,7 @@
 "use client";
 
 import { LoaderCircle, Lock } from "lucide-react";
-import { useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 
 import { PasswordInput } from "@/components/auth/password-input";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,10 @@ export function SetPasswordForm() {
   const [clientErrors, setClientErrors] = useState<SetPasswordState["fieldErrors"]>();
   const errors = clientErrors ?? state.fieldErrors ?? {};
 
+  // Sent from onSubmit (not the form's `action`), so React doesn't clear the
+  // typed passwords when the server refuses them.
   function validateBeforeSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     const data = new FormData(event.currentTarget);
     const parsed = setPasswordSchema.safeParse({
       newPassword: data.get("newPassword"),
@@ -30,9 +33,9 @@ export function SetPasswordForm() {
     });
     if (parsed.success) {
       setClientErrors(undefined);
+      startTransition(() => formAction(data));
       return;
     }
-    event.preventDefault();
     const found: NonNullable<SetPasswordState["fieldErrors"]> = {};
     for (const issue of parsed.error.issues) {
       const field = issue.path[0];
@@ -44,12 +47,7 @@ export function SetPasswordForm() {
   }
 
   return (
-    <form
-      action={formAction}
-      onSubmit={validateBeforeSubmit}
-      noValidate
-      className="flex flex-col gap-5"
-    >
+    <form onSubmit={validateBeforeSubmit} noValidate className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="newPassword">New password</Label>
         <PasswordInput

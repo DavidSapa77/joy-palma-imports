@@ -1,7 +1,7 @@
 "use client";
 
 import type { Role } from "@prisma/client";
-import { ChevronsUpDown, KeyRound, LogOut } from "lucide-react";
+import { ChevronsUpDown, LogOut, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useTransition } from "react";
 
@@ -16,7 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { SET_PASSWORD_PATH } from "@/lib/auth.config";
+import { ACCOUNT_PATH } from "@/lib/auth.config";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { signOutAction } from "@/server/actions/auth";
 
@@ -36,7 +36,7 @@ export function RoleBadge({ role }: { role: Role }) {
   );
 }
 
-/** Top-bar user menu: name, role badge, change password, sign out (UI spec §4.2). */
+/** Top-bar user menu: name, role badge, account & password (/account), sign out (UI spec §4.2). */
 export function UserMenu({ user }: { user: ShellUser }) {
   const [signingOut, startSignOut] = useTransition();
 
@@ -67,9 +67,9 @@ export function UserMenu({ user }: { user: ShellUser }) {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild className="min-h-11 sm:min-h-9">
-          <Link href={SET_PASSWORD_PATH}>
-            <KeyRound aria-hidden="true" />
-            Change password
+          <Link href={ACCOUNT_PATH}>
+            <UserRound aria-hidden="true" />
+            Account &amp; password
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem

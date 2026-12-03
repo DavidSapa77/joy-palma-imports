@@ -81,7 +81,7 @@ export default async function SaleReceiptPage({
                 scroll={false}
                 aria-current={paper === p ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-10 min-w-12 items-center justify-center rounded-sm px-2 text-sm font-medium sm:min-h-7",
+                  "inline-flex min-h-11 min-w-12 items-center justify-center rounded-sm px-2 text-sm font-medium sm:min-h-7",
                   paper === p
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:bg-muted",

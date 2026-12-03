@@ -114,7 +114,7 @@ Brand colours only (§2.1: deep teal `#0F4C5C`, gold `#E09F3E`) on a dark teal b
 - Accessibility: every input has a visible label; icons are `aria-hidden`; gold focus ring; AA contrast on both panels (small gold text uses the lighter gold `#F2C57C`; full gold only for large text and the button background with dark text); the spinner stops when the user prefers reduced motion.
 
 ### 4.2 App shell
-- **Desktop (≥1024px):** left sidebar 240 px (collapsible to 72 px icons), top bar with page title, global product search (⌘K), "New Sale" button, user menu (name, role badge, change password, sign out).
+- **Desktop (≥1024px):** left sidebar 240 px (collapsible to 72 px icons), top bar with page title, global product search (⌘K), "New Sale" button, user menu (name, role badge, "Account & password", sign out).
 - **Mobile:** top bar (title + avatar), bottom nav, drawer for other sections.
 - Business name and logo from Settings in sidebar header.
 
@@ -236,13 +236,20 @@ Sections: Business profile (name, logo, address, phone, email), Regional (curren
 ### 4.16 Admin — Audit Log
 Filterable list: When, Who, Action, Entity, summary ("Changed price of Product A from ₵40.00 to ₵45.00"). Expand for before/after JSON diff.
 
+### 4.17 Account (every role)
+`/account`, opened from the user menu ("Account & password"), inside the app shell: **Your details** (name, email, role badge, last sign-in — changed only by the Owner under Admin → Users) and **Change password** (current password, new password ≥ 10 characters, confirm; errors under each field, typed values kept when the server refuses; success toast "Password changed", the user stays signed in). `/set-password` is only the forced step after a reset or at first sign-in (no current password asked, since they just signed in with the temporary one); anyone else opening it is sent to `/account`.
+
+### 4.18 Install on a phone (PWA)
+Web app manifest: name "Joy Palma Imports", short name "Joy Palma", start URL `/dashboard`, `display: standalone` (opens without the browser bars), theme and background colour `#0F4C5C`. Icons are the "JP" monogram (white letters, gold underline, brand teal): favicon 32 px, 192/512 px, a maskable 512 px for Android and a 180 px Apple touch icon. Icons and manifest load without signing in. Page titles: "<Page> · Joy Palma Imports" (e.g. "New Sale · Joy Palma Imports").
+
 ## 5. States & feedback
-- **Loading:** skeletons for tables/cards; buttons show spinner and disable.
+- **Loading:** skeletons for tables/cards; buttons show spinner and disable. Skeletons stream inside a page with `<Suspense>` *after* its permission check (dashboard cards, report pages); there is no route-level `loading.tsx`, which would stream every page and turn the 403/404 pages into HTTP 200. A page that fails to load shows "This page didn't load" with **Try again** inside the shell; an unknown record shows a friendly "Not found" (HTTP 404).
 - **Empty states:** friendly illustration/icon + one-line explanation + primary action (e.g. "No products yet — Add your first product").
 - **Success:** toast bottom-right (desktop) / top (mobile), 4 s.
 - **Errors:** inline under fields for validation; toast for server errors with "Try again". Never lose form data on error.
-- **Confirmations:** AlertDialog for void, archive, deactivate, stock adjustment.
-- **Offline:** banner "You're offline — changes can't be saved right now." (no offline queue in v1).
+- **Confirmations:** AlertDialog for void, archive, deactivate, stock adjustment (the adjustment dialog asks "Adjust stock of X? Stock goes from 10 to 8 (−2)…" before saving; "Go back" keeps the form).
+- **Offline:** banner "You're offline — changes can't be saved right now." under the top bar while the browser is offline (no offline queue in v1).
+- **Empty lists:** one line plus the primary action the role can take (e.g. "New sale", "Receive stock", "Add product"), or "Clear filters" when filters hide everything.
 
 ## 6. Accessibility
 - WCAG 2.1 AA contrast; focus rings visible; all inputs labelled; charts have data-table fallback; touch targets ≥ 44 px; works with keyboard only.

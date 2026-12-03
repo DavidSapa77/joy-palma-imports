@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { AuthCard, AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { auth } from "@/lib/auth";
-import { LOGIN_PATH } from "@/lib/auth.config";
+import { ACCOUNT_PATH, LOGIN_PATH } from "@/lib/auth.config";
 import { signOutAction } from "@/server/actions/auth";
 import { getSettings } from "@/server/queries/settings";
 
@@ -13,11 +13,15 @@ import { SetPasswordForm } from "./set-password-form";
 
 export const metadata: Metadata = { title: "Set new password · Joy Palma Imports" };
 
-/** Set a new password (UI spec §4.1), same split brand layout as the sign-in page. */
+/**
+ * Forced "set a new password" step (UI spec §4.1), same split brand layout as
+ * the sign-in page. A voluntary change is on the Account page (/account).
+ */
 export default async function SetPasswordPage() {
   const [session, settings] = await Promise.all([auth(), getSettings()]);
   if (!session) redirect(LOGIN_PATH);
-  const forced = session.user.mustChangePassword;
+  // Only for the forced change (first sign-in, after a reset); otherwise → Account.
+  if (!session.user.mustChangePassword) redirect(ACCOUNT_PATH);
 
   return (
     <AuthShell brand={{ name: settings.businessName, logoUrl: settings.logoUrl }}>
@@ -28,9 +32,7 @@ export default async function SetPasswordPage() {
           </div>
           <h1 className="text-3xl font-bold tracking-tight">Set a new password</h1>
           <p className="text-sm text-muted-foreground">
-            {forced
-              ? `Hi ${session.user.name}, please choose a new password to continue.`
-              : `Choose a new password for ${session.user.email}.`}
+            Hi {session.user.name}, please choose a new password to continue.
           </p>
         </div>
         <SetPasswordForm />

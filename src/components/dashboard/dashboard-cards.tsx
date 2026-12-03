@@ -26,6 +26,7 @@ import { getPeriodRange } from "@/lib/dates";
 import type { Formatters } from "@/lib/formatters";
 import type { RestockAction } from "@/lib/report-math";
 import { stockStatus } from "@/lib/stock-status";
+import { can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import {
   getDashboardTrend,
@@ -38,6 +39,9 @@ import {
 } from "@/server/queries/dashboard";
 import { getBestSellers, getKpis, getRestockSuggestions, type Kpi } from "@/server/queries/reports";
 import { listRequestProductOptions } from "@/server/queries/requests";
+
+/** A product name link in a card row: 44px tall on phones (UI spec §6), normal line from 640px. */
+const TAP_LINK = "block min-w-0 truncate py-3 hover:underline sm:py-0";
 
 /**
  * Dashboard cards (UI spec §4.3). Each card is an async server component that
@@ -72,8 +76,22 @@ function DashCard({
   );
 }
 
-function Empty({ children }: { children: ReactNode }) {
-  return <p className="py-4 text-sm text-muted-foreground">{children}</p>;
+/** An empty card: one line, plus its primary action when the role can take it (UI spec §5). */
+function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-start gap-2 py-4">
+      <p className="text-sm text-muted-foreground">{children}</p>
+      {action}
+    </div>
+  );
+}
+
+function EmptyLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Button asChild variant="outline" size="sm" className="h-11 sm:h-8">
+      <Link href={href}>{children}</Link>
+    </Button>
+  );
 }
 
 function MoreLink({ href, children }: { href: string; children: ReactNode }) {
@@ -291,16 +309,17 @@ export async function TopSellersCard({
       title={`Top sellers · ${DASHBOARD_PERIOD_LABELS[period].toLowerCase()}`}
     >
       {rows.length === 0 ? (
-        <Empty>No sales in this period yet.</Empty>
+        <Empty
+          action={can(ctx.role, "sale.create") && <EmptyLink href="/sales/new">New sale</EmptyLink>}
+        >
+          No sales in this period yet.
+        </Empty>
       ) : (
         <ol className="flex flex-col gap-3">
           {rows.map((r) => (
             <li key={r.productId} className="flex flex-col gap-1" data-testid="top-seller">
               <div className="flex items-baseline justify-between gap-3 text-sm">
-                <Link
-                  href={`/products/${r.productId}`}
-                  className="min-w-0 truncate hover:underline"
-                >
+                <Link href={`/products/${r.productId}`} className={TAP_LINK}>
                   <span className="text-muted-foreground tabular-nums">{r.rank}.</span> {r.name}
                 </Link>
                 <span className="shrink-0 tabular-nums">
@@ -346,10 +365,7 @@ export async function LowStockCard({
               data-testid="low-stock-row"
             >
               <div className="flex min-w-0 flex-col gap-1">
-                <Link
-                  href={`/products/${r.productId}`}
-                  className="truncate text-sm hover:underline"
-                >
+                <Link href={`/products/${r.productId}`} className={cn(TAP_LINK, "text-sm")}>
                   {r.name}
                 </Link>
                 <span>
@@ -436,7 +452,7 @@ export async function NotSellingCard({ ctx }: { ctx: DashboardContext }) {
               className="flex items-center justify-between gap-2 py-2 text-sm"
               data-testid="not-selling-row"
             >
-              <Link href={`/products/${r.productId}`} className="min-w-0 truncate hover:underline">
+              <Link href={`/products/${r.productId}`} className={TAP_LINK}>
                 {r.name}
               </Link>
               <span className="shrink-0 text-right text-muted-foreground tabular-nums">
@@ -475,7 +491,13 @@ export async function RestockCard({
   return (
     <DashCard testId="restock-card" title="Restock suggestions">
       {rows.length === 0 ? (
-        <Empty>No products yet.</Empty>
+        <Empty
+          action={
+            can(ctx.role, "product.edit") && <EmptyLink href="/products/new">Add product</EmptyLink>
+          }
+        >
+          No products yet.
+        </Empty>
       ) : (
         <ul className="flex flex-col divide-y">
           {rows.map((r) => (
@@ -483,7 +505,7 @@ export async function RestockCard({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 truncate text-sm font-medium">
                   {r.productId ? (
-                    <Link href={`/products/${r.productId}`} className="hover:underline">
+                    <Link href={`/products/${r.productId}`} className={TAP_LINK}>
                       {r.name}
                     </Link>
                   ) : (
@@ -532,7 +554,11 @@ export async function RecentSalesCard({ ctx, format }: CardProps) {
   return (
     <DashCard testId="recent-sales-card" title="Recent sales">
       {rows.length === 0 ? (
-        <Empty>No sales recorded yet.</Empty>
+        <Empty
+          action={can(ctx.role, "sale.create") && <EmptyLink href="/sales/new">New sale</EmptyLink>}
+        >
+          No sales recorded yet.
+        </Empty>
       ) : (
         <ul className="flex flex-col divide-y">
           {rows.map((s) => (

@@ -106,8 +106,15 @@ export function activeLink(links: readonly NavLink[], pathname: string): NavLink
 }
 
 /** Top-bar title for a path: the label of the most specific nav link. */
+/** Pages outside the navigation that still need a top-bar title. */
+const OTHER_TITLES: Readonly<Record<string, string>> = { "/account": "Account" };
+
 export function pageTitle(pathname: string): string {
-  return activeLink(flattenNav(NAV_ITEMS), pathname)?.label ?? "Joy Palma Imports";
+  return (
+    OTHER_TITLES[pathname] ??
+    activeLink(flattenNav(NAV_ITEMS), pathname)?.label ??
+    "Joy Palma Imports"
+  );
 }
 
 export type BottomNavItem = NavLink & { raised?: boolean };

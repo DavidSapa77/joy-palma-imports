@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Pager, ResponsiveList, type Column } from "@/components/ui/responsive-list";
+import { EmptyAction, Pager, ResponsiveList, type Column } from "@/components/ui/responsive-list";
 import {
   AUDIT_ACTION_LABELS,
   AUDIT_ACTIONS,
@@ -269,7 +269,21 @@ export function AuditLogList({
             : "Nothing has been recorded yet."
           : `${total.toLocaleString("en-GB")} entr${total === 1 ? "y" : "ies"}, newest first`}
       </p>
-      {total > 0 && <ResponsiveList rows={result.rows} columns={columns} empty="" testId="audit" />}
+      <ResponsiveList
+        rows={result.rows}
+        columns={columns}
+        empty={
+          filtered ? "No audit entries match these filters." : "Nothing has been recorded yet."
+        }
+        emptyAction={
+          filtered && (
+            <EmptyAction href={PATH} variant="outline">
+              Clear filters
+            </EmptyAction>
+          )
+        }
+        testId="audit"
+      />
       <Pager
         page={result.page}
         pageCount={result.pageCount}
