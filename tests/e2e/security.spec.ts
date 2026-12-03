@@ -94,13 +94,20 @@ test("session cookie: HttpOnly, SameSite=Lax; a tampered cookie is not accepted"
   // the __Secure- prefixed, Secure cookie (docs/SECURITY_REVIEW.md).
   expect(cookie.secure).toBe(false);
 
-  // Flip characters in the encrypted token: it no longer decrypts, so it's ignored.
+  // Change one character of the encrypted token. A fresh browser context holds
+  // only that cookie: in the old one, requests still in flight from the
+  // dashboard could answer with a Set-Cookie and put the valid cookie back.
+  const i = Math.floor(cookie.value.length / 2);
   const tampered =
-    cookie.value.slice(0, 40) + (cookie.value[40] === "A" ? "B" : "A") + cookie.value.slice(41);
-  await context.clearCookies();
-  await context.addCookies([{ ...cookie, value: tampered }]);
-  await page.goto("/admin/users");
-  await expect(page).toHaveURL(/\/login\?callbackUrl=/);
+    cookie.value.slice(0, i) + (cookie.value[i] === "A" ? "B" : "A") + cookie.value.slice(i + 1);
+  const browser = context.browser()!;
+  const fresh = await browser.newContext();
+  await fresh.addCookies([{ ...cookie, value: tampered }]);
+  const other = await fresh.newPage();
+  expect(await (await other.request.get("/api/auth/session")).json()).toBeNull();
+  await other.goto("/admin/users");
+  await expect(other).toHaveURL(/\/login\?callbackUrl=/);
+  await fresh.close();
 });
 
 test("server actions refuse a request from another site (CSRF); the same request from here works", async ({
