@@ -13,12 +13,13 @@ import {
   th,
   thNum,
 } from "@/components/reports/report-ui";
+import { RESTOCK_ACTION_BADGE } from "@/components/reports/restock-action-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { trendKeyLabel } from "@/lib/dashboard";
 import type { Formatters } from "@/lib/formatters";
 import { ROLE_LABELS } from "@/lib/permissions";
-import { RESTOCK_ACTION_LABELS, RESTOCK_ACTIONS, type RestockAction } from "@/lib/report-math";
+import { RESTOCK_ACTION_LABELS, RESTOCK_ACTIONS } from "@/lib/report-math";
 import {
   reportQuery,
   type BestSellerSortParam,
@@ -665,13 +666,6 @@ function MostRequested({
 
 // ---------------------------------------------------------------------------
 
-const ACTION_BADGE: Record<RestockAction, "success" | "gold" | "secondary" | "danger"> = {
-  IMPORT_MORE: "success",
-  SEASONAL: "gold",
-  HOLD: "secondary",
-  CONSIDER_STOPPING: "danger",
-};
-
 function Restock({
   report,
   params,
@@ -732,7 +726,7 @@ function Restock({
                     </span>
                     {/* Phones: the action and score next to the name, not off to the right. */}
                     <span className="mt-1.5 flex flex-wrap items-center gap-2 sm:hidden">
-                      <Badge variant={ACTION_BADGE[r.action]}>{r.actionLabel}</Badge>
+                      <Badge variant={RESTOCK_ACTION_BADGE[r.action]}>{r.actionLabel}</Badge>
                       <span className="text-xs text-muted-foreground tabular-nums">
                         Score {r.score}/100
                       </span>
@@ -757,7 +751,7 @@ function Restock({
                     </div>
                   </td>
                   <td className={cn(td, "hidden sm:table-cell")}>
-                    <Badge variant={ACTION_BADGE[r.action]} data-action={r.action}>
+                    <Badge variant={RESTOCK_ACTION_BADGE[r.action]} data-action={r.action}>
                       {r.actionLabel}
                     </Badge>
                   </td>

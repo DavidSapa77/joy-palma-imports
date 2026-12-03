@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { RevenueTrendChart } from "@/components/dashboard/revenue-trend-chart";
 import { StockBadge } from "@/components/products/stock-badge";
 import { LogRequestButton } from "@/components/requests/log-request-dialog";
+import { RESTOCK_ACTION_BADGE } from "@/components/reports/restock-action-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +25,6 @@ import {
 } from "@/lib/dashboard";
 import { getPeriodRange } from "@/lib/dates";
 import type { Formatters } from "@/lib/formatters";
-import type { RestockAction } from "@/lib/report-math";
 import { stockStatus } from "@/lib/stock-status";
 import { can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -473,13 +473,6 @@ export async function NotSellingCard({ ctx }: { ctx: DashboardContext }) {
 // ---------------------------------------------------------------------------
 // Restock suggestions
 
-const ACTION_BADGE: Record<RestockAction, "success" | "gold" | "secondary" | "danger"> = {
-  IMPORT_MORE: "success",
-  SEASONAL: "gold",
-  HOLD: "secondary",
-  CONSIDER_STOPPING: "danger",
-};
-
 export async function RestockCard({
   ctx,
   leadTimeDays,
@@ -512,7 +505,7 @@ export async function RestockCard({
                     r.name
                   )}
                 </span>
-                <Badge variant={ACTION_BADGE[r.action]} data-action={r.action}>
+                <Badge variant={RESTOCK_ACTION_BADGE[r.action]} data-action={r.action}>
                   {r.actionLabel}
                 </Badge>
               </div>
