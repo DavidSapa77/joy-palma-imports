@@ -21,6 +21,7 @@ This is a private, staff-only app. There is **no public website and no sign-up**
 | [Database Model](docs/DATABASE_MODEL.md)  | Tables, Prisma schema, transaction flows, report queries                  |
 | [UI/UX Specification](docs/UI_UX_SPEC.md) | Brand, navigation, every screen, states, accessibility                    |
 | [Build Plan](docs/PLAN.md)                | Phased task list from setup to deployment                                 |
+| [Deployment](docs/DEPLOYMENT.md)          | Putting it online on Vercel + Neon, backups, updates, go-live checklist   |
 
 ## Stack
 
@@ -33,7 +34,7 @@ Next.js 15 · TypeScript · Tailwind CSS · shadcn/ui · Prisma · PostgreSQL (l
 - **Node.js 22 LTS** (22.12 or newer). The repo has an `.nvmrc`, so with nvm run `nvm use`.
 - **pnpm 10.** The exact version is pinned in `package.json`; the easiest way to get it is
   `corepack enable` (Corepack ships with Node 22).
-- **PostgreSQL 17** installed locally for development (production uses Neon, see [Production database](#production-database-neon--phase-11)).
+- **PostgreSQL 17** installed locally for development (production uses Neon, see [Production](#production-vercel--neon)).
 
 ### 1. Install dependencies
 
@@ -113,33 +114,36 @@ Open [http://localhost:3000](http://localhost:3000) and sign in with `SEED_OWNER
 
 **Testing on a phone:** same Wi-Fi, open `http://<computer-IP>:3000` (e.g. `http://192.168.100.7:3000`; find the IP with `ipconfig` on Windows or `ipconfig getifaddr en0` on macOS). `pnpm dev` listens on every network interface (`-H 0.0.0.0`; Next.js prints `Network: http://0.0.0.0:3000`, use the computer's IP instead), and sign-in redirects are relative, so the phone stays on that address. The first time, allow Node.js through the Windows firewall for **private** networks. Don't set `AUTH_URL` for local development: it would pin redirects to one host.
 
-## Production database (Neon) — Phase 11
+## Production (Vercel + Neon)
 
-Development runs on the local PostgreSQL database above. At deployment (Phase 11) we create a [Neon](https://neon.tech) project (region closest to Ghana, e.g. AWS Europe (Frankfurt)) and switch the two connection strings in Vercel's environment variables:
+Step-by-step guide, written for a first-time deployer: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. In short:
 
-- `DATABASE_URL` → Neon **pooled** string (host contains `-pooler`), used by the app at runtime
-- `DIRECT_URL` → Neon **direct** string, used by `prisma migrate deploy`
-
-No code changes are needed, only the connection strings.
+- **Neon** PostgreSQL in AWS Europe (Frankfurt); Vercel functions in **`fra1`** (set in [`vercel.json`](vercel.json)), the closest regions to Ghana.
+- Vercel builds with `pnpm build:production` = `prisma generate && prisma migrate deploy && next build`, on Node 22 (`engines`).
+- `DATABASE_URL` → Neon **pooled** string (host contains `-pooler`), used at runtime; `DIRECT_URL` → Neon **direct** string, used by migrations; `AUTH_SECRET` → a new random value.
+- Uploaded logo and product photos go to a **private Vercel Blob** store when `BLOB_READ_WRITE_TOKEN` is set (local disk otherwise), and are still served only through the app's own `/files/…` routes.
+- `pnpm db:seed:production` creates only the Settings row and the Owner (who must change the password at first sign-in); it refuses to run with `SEED_DEMO`.
 
 ## Scripts
 
-| Command                 | Does                                                              |
-| ----------------------- | ----------------------------------------------------------------- |
-| `pnpm dev`              | Start the dev server                                              |
-| `pnpm build`            | Production build                                                  |
-| `pnpm start`            | Run the production build                                          |
-| `pnpm lint`             | ESLint                                                            |
-| `pnpm typecheck`        | TypeScript type check (`tsc --noEmit`)                            |
-| `pnpm test`             | Unit tests (Vitest)                                               |
-| `pnpm test:integration` | Integration tests against `TEST_DATABASE_URL` (migrates it first) |
-| `pnpm test:e2e`         | End-to-end tests (Playwright) at 360px and 1280px — see below     |
-| `pnpm db:migrate`       | Create/apply Prisma migrations (development)                      |
-| `pnpm db:seed`          | Seed the database                                                 |
-| `pnpm db:generate`      | Regenerate the Prisma Client                                      |
-| `pnpm db:studio`        | Browse the database in Prisma Studio                              |
-| `pnpm format`           | Format all files with Prettier                                    |
-| `pnpm format:check`     | Check formatting without writing                                  |
+| Command                   | Does                                                              |
+| ------------------------- | ----------------------------------------------------------------- |
+| `pnpm dev`                | Start the dev server                                              |
+| `pnpm build`              | Production build                                                  |
+| `pnpm build:production`   | Vercel's build: `prisma generate`, `prisma migrate deploy`, build |
+| `pnpm start`              | Run the production build                                          |
+| `pnpm lint`               | ESLint                                                            |
+| `pnpm typecheck`          | TypeScript type check (`tsc --noEmit`)                            |
+| `pnpm test`               | Unit tests (Vitest)                                               |
+| `pnpm test:integration`   | Integration tests against `TEST_DATABASE_URL` (migrates it first) |
+| `pnpm test:e2e`           | End-to-end tests (Playwright) at 360px and 1280px — see below     |
+| `pnpm db:migrate`         | Create/apply Prisma migrations (development)                      |
+| `pnpm db:seed`            | Seed the database                                                 |
+| `pnpm db:seed:production` | Production seed: Settings + Owner only (docs/DEPLOYMENT.md §7)    |
+| `pnpm db:generate`        | Regenerate the Prisma Client                                      |
+| `pnpm db:studio`          | Browse the database in Prisma Studio                              |
+| `pnpm format`             | Format all files with Prettier                                    |
+| `pnpm format:check`       | Check formatting without writing                                  |
 
 ## End-to-end tests
 
@@ -171,4 +175,4 @@ See [docs/PLAN.md](docs/PLAN.md) for the full conventions and folder structure.
 
 ## Status
 
-Phases 0–10 done (the full app, tests, security and performance review); Phase 11 (deployment) next — see the [Build Plan](docs/PLAN.md).
+Phases 0–10 done (the full app, tests, security and performance review); Phase 11 (deployment) prepared — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — see the [Build Plan](docs/PLAN.md).

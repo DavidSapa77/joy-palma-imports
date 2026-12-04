@@ -19,7 +19,7 @@ import { PrismaClient, type PaymentMethod, type Prisma } from "@prisma/client";
 
 import { getPeriodRange, startOfBusinessDay, toBusinessDate, type CivilDate } from "@/lib/dates";
 import { formatMoney, toPesewas } from "@/lib/money";
-import { hashPassword, MIN_PASSWORD_LENGTH } from "@/lib/password";
+import { hashPassword } from "@/lib/password";
 import { InventoryError } from "@/server/services/errors";
 import { changeSellingPrice, createProduct } from "@/server/services/products";
 import { recordSale, voidSale } from "@/server/services/sales";
@@ -39,6 +39,7 @@ import {
   UNMET_REQUESTS,
   type DemoProduct,
 } from "./seed-data";
+import { upsertOwner, upsertSettings } from "./seed-owner";
 
 if (existsSync(".env")) process.loadEnvFile(".env"); // `prisma db seed` already loads it; direct `tsx` runs don't
 
@@ -88,47 +89,7 @@ function pick<T>(items: readonly T[]): T {
 // Always: settings + owner
 // ---------------------------------------------------------------------------
 
-function requireEnv(name: string): string {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`${name} is not set. Fill it in .env before seeding.`);
-  return value;
-}
-
-async function seedSettings() {
-  // update: {} — never overwrite settings the Owner has changed in the app.
-  return prisma.setting.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
-}
-
-async function seedOwner() {
-  const email = requireEnv("SEED_OWNER_EMAIL").toLowerCase();
-  const password = requireEnv("SEED_OWNER_PASSWORD");
-  if (password.length < MIN_PASSWORD_LENGTH) {
-    throw new Error(`SEED_OWNER_PASSWORD must be at least ${MIN_PASSWORD_LENGTH} characters.`);
-  }
-
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) {
-    // Keep the password: the Owner may have changed it in the app since the first seed.
-    const owner = await prisma.user.update({
-      where: { id: existing.id },
-      data: { role: "OWNER", isActive: true },
-    });
-    console.log("✓ Owner account already exists (password left unchanged)");
-    return owner;
-  }
-
-  const owner = await prisma.user.create({
-    data: {
-      name: process.env.SEED_OWNER_NAME?.trim() || "Joy Palma",
-      email,
-      passwordHash: await hashPassword(password),
-      role: "OWNER",
-      mustChangePassword: false,
-    },
-  });
-  console.log("✓ Owner account created");
-  return owner;
-}
+// See prisma/seed-owner.ts (shared with the production seed).
 
 // ---------------------------------------------------------------------------
 // Demo: users + categories (idempotent upserts)
@@ -645,9 +606,9 @@ async function printSummary(symbol: string) {
 // ---------------------------------------------------------------------------
 
 async function main() {
-  const settings = await seedSettings();
+  const settings = await upsertSettings(prisma);
   console.log("✓ Settings ready");
-  const owner = await seedOwner();
+  const owner = await upsertOwner(prisma, process.env);
 
   if (process.env.SEED_DEMO?.trim().toLowerCase() === "true") {
     const { manager, sales1, sales2 } = await seedDemoUsers();

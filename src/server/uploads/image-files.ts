@@ -1,27 +1,24 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
+
+import { fileStore } from "@/server/uploads/storage";
 
 /**
- * Uploaded images (business logo, product photos), stored on the local disk
- * under public/uploads (gitignored) for now. Production needs real file
- * storage (docs/PLAN.md Phase 11): local disk on Vercel is read-only and not
- * shared between instances.
+ * Uploaded images (business logo, product photos): the checks, then the
+ * file store (server/uploads/storage.ts) — local disk in development, a
+ * private Vercel Blob store in production.
  *
  * Files are served by route handlers under app/files/ rather than straight
- * from /public, because `next start` only serves public files that existed at
- * build time. File names are random and never reused; replaced images are
- * kept on disk (nothing is hard-deleted).
+ * from /public or a storage URL: `next start` only serves public files that
+ * existed at build time, and product photos need a signed-in user. File
+ * names are random and never reused; replaced images are kept (nothing is
+ * hard-deleted).
  */
 
-export const MAX_IMAGE_BYTES = 1024 * 1024; // 1 MB
+export { uploadDir } from "@/server/uploads/storage";
 
-/** Upload directory; tests point UPLOAD_DIR at a temp folder. */
-export function uploadDir(): string {
-  return process.env.UPLOAD_DIR ?? path.join(process.cwd(), "public", "uploads");
-}
+export const MAX_IMAGE_BYTES = 1024 * 1024; // 1 MB
 
 type ImageType = { ext: "png" | "jpg" | "webp"; contentType: string };
 
@@ -55,8 +52,7 @@ export async function storeImageFile(
   if (!type) return { ok: false, error: "NOT_AN_IMAGE" };
 
   const name = `${namePrefix}-${randomBytes(12).toString("hex")}.${type.ext}`;
-  await mkdir(uploadDir(), { recursive: true });
-  await writeFile(path.join(uploadDir(), name), bytes);
+  await fileStore().put(name, bytes, type.contentType);
   return { ok: true, name };
 }
 
@@ -69,11 +65,8 @@ export async function readImageFile(
   pattern: RegExp,
 ): Promise<{ bytes: Uint8Array<ArrayBuffer>; contentType: string } | null> {
   if (!pattern.test(name)) return null;
-  try {
-    const bytes = new Uint8Array(await readFile(path.join(uploadDir(), name)));
-    const type = sniffImage(bytes);
-    return type ? { bytes, contentType: type.contentType } : null;
-  } catch {
-    return null;
-  }
+  const bytes = await fileStore().get(name);
+  if (!bytes) return null;
+  const type = sniffImage(bytes);
+  return type ? { bytes, contentType: type.contentType } : null;
 }

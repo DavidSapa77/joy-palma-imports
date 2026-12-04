@@ -142,11 +142,11 @@ joy-palma-imports/
 
 ## Phase 11 — Deployment & handover (½ day)
 - [x] 11.0 **Client decisions (Dec 2026):** there is **no public website or landing page** and **no sign-up**. The site's address only leads into the app: visiting `/` signed out goes to `/login`, signed in to `/dashboard` (tested in `tests/e2e/auth.spec.ts`). Accounts are only ever created by the **Owner** (Admin → Users: name, email, role, temporary password shown once) and handed to the person, who sets their own password at first sign-in. Access = role + the Owner's per-user permission overrides (PRD §4.2).
-- [ ] 11.1 Neon production DB: switch DATABASE_URL/DIRECT_URL to Neon (pooled / direct strings); Vercel project linked to GitHub; env vars set; `prisma migrate deploy` in build; production env must have `SEED_DEMO="false"` (demo accounts must never exist there).
-- [ ] 11.2 Seed production Owner account with `SEED_DEMO="false"`, so demo accounts and demo data never exist in production.
-- [ ] 11.3 Custom domain (optional) + HTTPS.
-- [ ] 11.3a **File storage for uploads (logo):** in development logos are saved under `public/uploads/` (gitignored) and served by `src/app/files/logo/[name]/route.ts`. Vercel's disk is read-only and not shared between instances, so production needs real file storage (e.g. Vercel Blob or Supabase Storage): swap `src/server/settings/logo-storage.ts` (`storeLogo` / `readLogo`) for the storage client and keep the same `/files/logo/…` URLs or store full URLs.
-- [ ] 11.4 Backups confirmed (Neon PITR).
+- [x] 11.1 **Prepared for Vercel + Neon** (step-by-step guide: [DEPLOYMENT.md](./DEPLOYMENT.md)): `vercel.json` (build `pnpm build:production` = `prisma generate && prisma migrate deploy && next build`, region `fra1` next to Neon AWS Europe (Frankfurt)); Node 22 via `engines`; `DATABASE_URL` = Neon pooled, `DIRECT_URL` = direct; every production variable and the ones that must not be set listed in DEPLOYMENT.md and `.env.example`. Tested locally with a production build against a fresh empty database. *Still to do by the client: create the accounts and paste the variables.*
+- [x] 11.2 Production seed `pnpm db:seed:production` (`prisma/seed-production.ts`): only Settings + the OWNER from `SEED_OWNER_*` (forced password change at first sign-in), refuses when `SEED_DEMO` is set, never creates demo users or data.
+- [ ] 11.3 Custom domain (optional) + HTTPS — steps in DEPLOYMENT.md §9.
+- [x] 11.3a **File storage for uploads:** `src/server/uploads/storage.ts` — local disk in development, a **private** Vercel Blob store in production (when `BLOB_READ_WRITE_TOKEN` is set). Same content checks and 1 MB limit; files are still served only through our own `/files/…` routes (product photos need a signed-in user), never by a storage URL.
+- [ ] 11.4 Backups confirmed (Neon point-in-time restore; plan and restore steps in DEPLOYMENT.md §10).
 - [ ] 11.5 User guide (`docs/USER_GUIDE.md`): one page per role with screenshots.
 - [ ] 11.6 Handover: owner login, how to add staff, how to read Best Sellers & Restock Suggestions.
 

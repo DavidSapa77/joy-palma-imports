@@ -82,6 +82,7 @@ Effective permissions = role + active per-user extras − removed ones (Task 9.3
 - **Safe headers:** the served `Content-Type` comes from the sniffed type, with `X-Content-Type-Options: nosniff`.
 - **Who can see them:** product photos need a session with `product.view` (`private` cache). The **logo is public by design** — it is shown on the sign-in page and receipts before anyone signs in; it holds nothing confidential.
 - Upload actions themselves need `product.edit` / `settings.manage`.
+- **Storage (Task 11.1):** `server/uploads/storage.ts` has two drivers: local disk (development, tests) and a **private** Vercel Blob store in production, chosen by `BLOB_READ_WRITE_TOKEN` (or `BLOB_STORE_ID` on Vercel). All the checks above run before the driver is called, and again on every read. The browser never gets a storage URL: the database keeps our own `/files/…` addresses and the routes above fetch from the store, so the session check on product photos still applies (a public Blob URL would be viewable by anyone who had it, even after their account was deactivated). The store is private as defence in depth: its files can't be downloaded without the server's token. Blob writes use `allowOverwrite: false`. On Vercel without a configured store, uploads fail with a clear message instead of writing to the read-only disk. Tested in `tests/unit/storage.test.ts` (fake Blob SDK); the choice is explained in [DEPLOYMENT.md](./DEPLOYMENT.md#reference-how-production-is-set-up-in-the-code).
 
 ## 7. Security headers
 
@@ -178,7 +179,8 @@ After: 3 moderate/high advisories left, none reachable at runtime. Revisit when 
 
 ## 12. Remaining risks and follow-ups
 
-- Production file storage (Phase 11.3a): uploads are on local disk; on Vercel they must move to Blob/Supabase storage with the same checks.
+- ~~Production file storage (Phase 11.3a)~~ — done in Task 11.1: private Vercel Blob store behind the same routes and checks (§6).
+- Production: `AUTH_SECRET` must be a new value (never the development one); the production seed only creates Settings + the Owner (with a forced password change) and refuses `SEED_DEMO` — see [DEPLOYMENT.md](./DEPLOYMENT.md).
 - Middleware edge token can be stale for permissions by design; page guards are authoritative (enforced by `route-guards.test.ts`) — keep adding `guardRoute()` to new restricted pages.
 - Switch the GitHub repository to private before handover (PLAN risks table).
 - Re-run `pnpm audit` after Prisma/shadcn upgrades.

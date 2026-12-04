@@ -31,5 +31,5 @@ next-env.d.ts
 test-results/
 playwright-report/
 
-# Local uploads (logos) — production needs real file storage (PLAN Phase 11)
+# Local uploads (development; production uses a private Vercel Blob store)
 public/uploads/
