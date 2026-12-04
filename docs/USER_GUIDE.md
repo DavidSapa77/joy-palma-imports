@@ -206,7 +206,7 @@ Do this every time a shipment or delivery arrives. **Stock only goes up through 
 
 Use this when the real stock is different from the app: something broke, went missing, or you counted the shelf.
 
-1. Open the product (from **Products**) and tap **Adjust stock**. You can also go to **Stock** → **Adjustments**.
+1. Open the product (from **Products**) and tap **⋯** → **Adjust stock**. You can also go to **Stock** → **Adjustments**.
 2. Choose what to do:
    - **Remove:** for example, 2 broken
    - **Add:** for example, 1 found
@@ -214,12 +214,17 @@ Use this when the real stock is different from the app: something broke, went mi
 3. Choose the **Reason**: Damaged, Lost, Theft, Expired, Recount, Returned by customer, or Other. If you choose **Other**, a note is required.
 4. Check **New stock will be: …**.
 5. Tap **Save adjustment**.
+6. The app asks you to check once more, for example "Stock goes from 23 to 21 (−2), reason: damaged". If it is right, tap **Adjust stock** to save. If not, tap **Go back**: what you typed is kept, so you can fix it.
 
 Every adjustment is kept in the stock history with your name. It can't be deleted.
 
 ![Adjust stock dialog](images/user-guide/adjust.png)
 
 *Removing 2 damaged blenders: the app shows the new stock before you save.*
+
+![Adjust stock confirmation](images/user-guide/adjust-confirm.png)
+
+*The check before saving: tap Adjust stock to save, or Go back to change something.*
 
 ### Voiding a sale
 
