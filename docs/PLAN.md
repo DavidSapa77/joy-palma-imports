@@ -147,7 +147,7 @@ joy-palma-imports/
 - [ ] 11.3 Custom domain (optional) + HTTPS — steps in DEPLOYMENT.md §9.
 - [x] 11.3a **File storage for uploads:** `src/server/uploads/storage.ts` — local disk in development, a **private** Vercel Blob store in production (when `BLOB_READ_WRITE_TOKEN` is set). Same content checks and 1 MB limit; files are still served only through our own `/files/…` routes (product photos need a signed-in user), never by a storage URL.
 - [ ] 11.4 Backups confirmed (Neon point-in-time restore; plan and restore steps in DEPLOYMENT.md §10).
-- [ ] 11.5 User guide (`docs/USER_GUIDE.md`): one page per role with screenshots.
+- [x] 11.5 User guide ([USER_GUIDE.md](./USER_GUIDE.md)): plain English, by role; screenshot placeholders marked `[Screenshot: …]` to fill in.
 - [ ] 11.6 Handover: owner login, how to add staff, how to read Best Sellers & Restock Suggestions.
 
 ---

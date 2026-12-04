@@ -1,0 +1,463 @@
+# Joy Palma Imports — User Guide
+
+This guide explains how to use the Joy Palma Imports app: the system that replaces the sales book.
+
+**Who is it for?**
+
+- **Everyone:** sections 1, 2, 3 and 7.
+- **Managers:** also section 4.
+- **The owner:** everything, especially sections 5 and 6.
+
+You only see the menus and buttons your account is allowed to use. If something in this guide is missing on your screen, your account doesn't have that permission. Ask the owner.
+
+> **About the pictures:** lines like **[Screenshot: …]** mark where a picture of the screen will go.
+
+---
+
+## Contents
+
+1. [Signing in and your password](#1-signing-in-and-your-password)
+2. [Putting the app on your phone](#2-putting-the-app-on-your-phone)
+3. [For everyone: sales and customer requests](#3-for-everyone-sales-and-customer-requests)
+4. [For managers: stock, voids and the audit log](#4-for-managers-stock-voids-and-the-audit-log)
+5. [For the owner: staff, permissions, prices and settings](#5-for-the-owner-staff-permissions-prices-and-settings)
+6. [For the owner: deciding what to import](#6-for-the-owner-deciding-what-to-import)
+7. [Common questions and problems](#7-common-questions-and-problems)
+
+---
+
+## 1. Signing in and your password
+
+### Signing in for the first time
+
+You can't create your own account. **The owner creates it for you** and gives you two things:
+
+- your **email address** (this is your sign-in name)
+- a **temporary password**
+
+Then:
+
+1. Open the app's web address in your phone's browser (Chrome, Safari…). The owner will give you the address.
+2. Type your **Email address** and the **temporary password**.
+3. Tap **Sign in**.
+4. The app asks you to **Set a new password**. Choose a password that only you know. It must be at least 10 characters.
+5. Type it again in **Confirm new password**.
+6. Tap **Save new password**. You are now in the app.
+
+The temporary password stops working once you have chosen your own.
+
+**[Screenshot: Sign in screen]**
+
+**[Screenshot: Set a new password screen]**
+
+**Tips for a good password:** use a short sentence you can remember, like `MangoesAreSweetInMay`. Never use the shop's name or your phone number, and never tell anyone your password, not even other staff.
+
+### Changing your password
+
+1. Tap your **initials** (the round button at the top right).
+2. Tap **Account & password**.
+3. Under **Change password**, type your **Current password**.
+4. Type your **New password** (at least 10 characters), then type it again in **Confirm new password**.
+5. Tap **Change password**. You will see "Password changed" and stay signed in.
+
+**[Screenshot: Account page]**
+
+### If you forget your password
+
+Nobody can see your password, not even the owner. Instead, **ask the owner** to reset it:
+
+- The owner gives you a new temporary password.
+- You sign in with it and choose a new password, as on your first day.
+
+(The **Forgot password?** link on the sign-in screen tells you the same thing.)
+
+### Signing out
+
+On a shared phone or computer, always sign out when you finish: tap your **initials** → **Sign out**.
+
+---
+
+## 2. Putting the app on your phone
+
+You can put the app on your home screen like a normal app. It then opens full screen, without the browser bars.
+
+### iPhone (Safari)
+
+1. Open the app's address in **Safari**. Safari is the easiest; on an older iPhone it is the only browser that can do this.
+2. Tap the **Share** button (the square with an arrow pointing up) at the bottom of the screen.
+3. Scroll down and tap **Add to Home Screen**.
+4. Tap **Add** (top right).
+
+The **JP** icon is now on your home screen.
+
+### Android (Chrome)
+
+1. Open the app's address in **Chrome**.
+2. Tap the **⋮** menu (three dots, top right).
+3. Tap **Add to Home screen** or **Install app**.
+4. Tap **Add** or **Install**.
+
+The **JP** icon is now on your home screen.
+
+**[Screenshot: the JP icon on a phone's home screen]**
+
+> The app needs the internet to work. Look at section 7 if it says you are offline.
+
+---
+
+## 3. For everyone: sales and customer requests
+
+### Recording a sale
+
+Record every sale **at the moment it happens**. The app fills in the date, the time and the prices by itself.
+
+1. Tap **Sale** (the round button in the middle of the bottom menu). On a computer, click **New Sale**.
+2. In **Search products**, type part of the product's name or its code. Tap the product to add it to the cart.
+   - Products sold often also appear under **Quick add**. Tap one to add it.
+   - The green or orange badge shows how many are in stock. **Out of stock** products can't be added.
+3. Set the **quantity** with **−** and **+**, or type it.
+4. Add the other products the customer is buying in the same way. To take a product out, tap **✕**.
+5. Check the **Total**. The app calculates every line and the total. You can't change a price on this screen.
+6. Choose how the customer paid: **Cash**, **MoMo**, **Bank** or **Card**.
+7. *(Optional)* Open **Customer (optional)** to type the customer's name and phone.
+8. Tap **Complete sale**. Tap it only once, and wait for the next screen.
+9. You will see **Sale recorded** with the receipt number (for example `R-2026-000123`) and the total.
+
+**[Screenshot: New Sale screen with two products in the cart]**
+
+**[Screenshot: "Sale recorded" message]**
+
+**Giving the customer a receipt**
+
+- To print it, tap **Print receipt**, then **Print** on the receipt page. This works with a receipt printer or any printer.
+- Without a printer, show the customer the receipt on your screen.
+- To start the next sale, tap **New sale**.
+
+**Discounts (owner and manager only)**
+
+If your account may give discounts, you will see **Discount** under **Subtotal**:
+
+1. Choose **Amount** (for example ₵10) or **Percent** (for example 5%).
+2. Type the discount. The **Total** updates at once.
+
+If you don't see **Discount**, your account can't give discounts. Ask a manager.
+
+**Sales from the old book (owner and manager only)**
+
+Owners and managers see a **Change** link next to the date ("Now · …"). Use it only to type in sales copied from the old sales book. You can't choose a date in the future.
+
+### Logging a customer request ("we don't have it")
+
+When a customer asks for something the shop doesn't have, **log it**, even if they leave. These requests tell the owner what to import next.
+
+1. On the New Sale screen, tap **Customer asked for something we don't have?**
+   (You can also tap **Log a request** on the Dashboard, or go to **Requests** in the menu.)
+2. Under **What did the customer ask for?**, type the item:
+   - If we sell it, choose it from the list.
+   - If we don't sell it, just type what they asked for, like "red rice cooker, 5 litres".
+3. *(Optional)* Type the **Quantity wanted** and a **Note** (colour, size, budget…).
+4. Tap **Log request**.
+
+If the item **is in stock**, the app tells you, so you can sell it instead.
+
+Sales staff can see what they logged today under **My requests today**.
+
+**[Screenshot: Log a customer request]**
+
+---
+
+## 4. For managers: stock, voids and the audit log
+
+### Receiving stock (Stock-In)
+
+Do this every time a shipment or delivery arrives. **Stock only goes up through Stock-In.** Nobody can type a stock number directly.
+
+1. Go to **Stock** → **Stock-In** → **Receive stock**.
+2. **Date:** today is filled in. Change it only if the goods arrived on an earlier day.
+3. **Supplier / shipment ref:** optional, for example the supplier's name or the container number.
+4. For each product in the delivery:
+   - choose the **Product**
+   - type the **Quantity** received
+   - type the **Unit cost** (what one piece cost us)
+5. A product we have never sold before? Tap **New product** to add it without leaving the page.
+6. **Update product cost price to this cost** is ticked by default. Leave it ticked if this is the new normal cost.
+7. Check **Total units** and **Total cost** at the bottom.
+8. Tap **Save stock-in**. The stock goes up at once.
+
+**[Screenshot: Receive stock screen]**
+
+### Adjusting stock (damaged, lost, recount)
+
+Use this when the real stock is different from the app: something broke, went missing, or you counted the shelf.
+
+1. Open the product (from **Products**) and tap **Adjust stock**. You can also go to **Stock** → **Adjustments**.
+2. Choose what to do:
+   - **Remove:** for example, 2 broken
+   - **Add:** for example, 1 found
+   - **Set counted quantity:** you counted the shelf; type the number you counted
+3. Choose the **Reason**: Damaged, Lost, Theft, Expired, Recount, Returned by customer, or Other. If you choose **Other**, a note is required.
+4. Check **New stock will be: …**.
+5. Tap **Adjust stock**, then confirm.
+
+Every adjustment is kept in the stock history with your name. It can't be deleted.
+
+**[Screenshot: Adjust stock dialog]**
+
+### Voiding a sale
+
+If a sale was recorded by mistake (wrong product, recorded twice, the customer changed their mind), **void** it. Nothing is ever deleted: the sale stays in the history marked **VOIDED**, and its stock goes back on the shelf.
+
+1. Go to **Sales** and tap the sale. Search by receipt number if needed.
+2. Tap **Void sale**.
+3. Type the **Reason**, for example "Recorded twice" or "Customer returned the kettle".
+4. Confirm.
+
+**Why is a reason needed?** So that later, anyone can understand what happened. The owner sees every void with its reason and who did it. A clear reason protects you.
+
+Only the owner and managers can void a sale. Sales staff who make a mistake should tell a manager straight away.
+
+**[Screenshot: Void sale dialog]**
+
+### Reading the audit log
+
+**Admin** → **Audit Log** shows everything important that was done in the app, newest first: sales, voids, price changes, stock-ins, adjustments, sign-ins, and changes to staff accounts.
+
+- Each line says **when**, **who**, and **what**, for example "Changed selling price of Rice cooker from ₵350.00 to ₵380.00".
+- Use the **Filters** to show only one person, one kind of action, or some dates.
+- Search by product, receipt number, stock-in, user or email.
+- Tap a line to see exactly what changed, before and after.
+
+**[Screenshot: Audit Log]**
+
+---
+
+## 5. For the owner: staff, permissions, prices and settings
+
+### Creating a staff account
+
+There is **no sign-up page**. You create every account yourself.
+
+1. Go to **Admin** → **Users** → **Add user**.
+2. Type the person's **Name** and **Email**.
+3. Choose their **Role** (see the table below).
+4. Tap **Add user**.
+5. The app shows a **Temporary password**. **You won't see it again.** Tap **Copy**, or write it down.
+6. Give the person their email and the temporary password **privately**: in person, or by a private message to them alone. They choose their own password the first time they sign in.
+
+**[Screenshot: Add user dialog with the temporary password]**
+
+### Roles explained
+
+| Role | Who | What they can do |
+|---|---|---|
+| **Owner** | You | Everything, including staff accounts, prices and business settings |
+| **Manager** | Your trusted shop lead | Products, receiving and adjusting stock, sales, discounts, voids, all reports, the audit log. Can set a price when **creating** a product, but can't change it later |
+| **Sales Staff** | Shop attendants | Record sales and customer requests, see products and how many are in stock. No prices, stock changes, voids, cost or profit |
+| **Viewer** | Accountant or partner | Look at reports and records only. Can't change anything |
+
+To change someone's role: **Admin** → **Users** → **⋯** next to the person → **Edit**.
+
+### Giving or removing individual permissions
+
+Sometimes one person needs a bit more, or less, than their role allows. Open **Admin** → **Users** → **⋯** next to the person → **Permissions**.
+
+- Each permission has a **switch**. Turn it **on** to give it, or **off** to take it away.
+- A permission you gave is marked **Extra**; one you took away is marked **Removed**.
+- For an **Extra**, you can set **Until** (a date and time). It then ends by itself.
+- Tap **Save changes**. The change reaches the person within a minute; they don't need to sign out.
+- **Reset to role defaults** removes all their extras and removals.
+- Managing staff and business settings can **never** be given to anyone. They stay with the owner.
+
+**When the manager is away**
+
+At the top of the page you will see **Covering for the manager?**
+
+1. Choose **Until**: the date and time the manager is back. Tomorrow at 18:00 is filled in.
+2. Tap **Give Manager permissions**.
+
+That person can now do everything a manager can, until that time. It then stops by itself.
+
+The Users list shows **Custom permissions** next to anyone with changes (**· temporary** if they end at a set time). Every change is written in the audit log.
+
+**[Screenshot: Permissions page with "Covering for the manager?"]**
+
+### When someone leaves: deactivating staff
+
+Accounts are **never deleted**, because their sales must stay in the history. Instead:
+
+1. **Admin** → **Users** → **⋯** next to the person → **Deactivate**.
+2. Confirm.
+
+They can't sign in any more, and they are signed out within a minute. Their past sales stay exactly as they were. To let them back later, choose **Reactivate**.
+
+**Forgotten password?** Use **⋯** → **Reset password**. The app shows a new temporary password; give it to the person privately.
+
+### Changing prices
+
+Only the owner can change a price after a product is created.
+
+1. Open the product (**Products** → tap the product).
+2. Tap **⋯** → **Change price**.
+3. Type the **New selling price** and, if needed, the **New cost price**.
+4. *(Optional)* Add a **Note (optional)**, for example "New supplier price".
+5. Save.
+
+New sales use the new price **straight away**. **Past sales keep the price they were sold at**, so old receipts and reports never change. Every price change is kept in the product's **Price history** and in the audit log.
+
+**[Screenshot: Change price dialog]**
+
+### Business settings
+
+Go to **Admin** → **Settings**.
+
+- **Business profile:** **Business name**, **Logo** (PNG, JPEG or WebP, up to 1 MB), address, phone and email. These appear in the app and on every receipt.
+- **Regional:** currency and **Time zone** (Africa/Accra). Leave these as they are unless you are sure.
+- **Inventory:**
+  - **Default low-stock threshold:** when a product counts as "running low".
+  - **Import lead time (days):** how long a shipment takes to arrive. Restock Suggestions look this far ahead for busy seasons. The default is 90 days. If your goods usually take 2 months, set 60.
+- **Receipt:** **Footer text**, the message at the bottom of every receipt, for example "Thank you for shopping with us!" Check it in **Receipt preview**.
+
+Tap **Save settings** at the bottom. You will see "Settings saved".
+
+**[Screenshot: Settings page]**
+
+---
+
+## 6. For the owner: deciding what to import
+
+The app answers one question: **"What should I import more of, and what should I stop buying?"**
+
+### The Dashboard
+
+The Dashboard opens when you sign in.
+
+- **Period:** choose **Today**, **This week**, **This month** and so on at the top.
+- **Revenue**, **Sales**, **Items sold**, **Gross profit**: each card shows the change from the period before (for example "▲ 12% vs last month").
+- **Revenue trend:** a chart of the last 30 days or 12 months. Tap **Show as table** to see the numbers.
+- **Top sellers**, **Low stock**, **Most requested · not in stock**, **Not selling (30+ days)**, **Restock suggestions** and **Recent sales**: each card has a link to the full list or report.
+
+**[Screenshot: Dashboard]**
+
+### Reports
+
+Go to **Reports** and tap a report. At the top of every report:
+
+- **Period picker:** This week, This month, Last month, This quarter, This year, Last 12 months, Last 90 days, or **Custom** (choose your own dates).
+- **Export CSV:** downloads the full list as a file that opens in Excel or Google Sheets.
+- **Print:** prints the report, or saves it as a PDF.
+
+**[Screenshot: Reports page]**
+
+#### Best Sellers
+
+What sells most, sorted **by units**, **by revenue** or **by profit**. The top 10 are shown as a chart.
+
+- **Use it to:** see your strongest products. Make sure they never run out.
+- Profit here is **before discounts**, because discounts are given on the whole sale, not on one product.
+
+#### Slow Movers
+
+Products **in stock** that sold **2 or fewer** in the period. It shows when each last sold and **how much money is sitting on the shelf** (stock value at cost).
+
+- **Use it to:** find money tied up in stock that isn't moving. Think about a promotion, a lower price, or not importing it again.
+
+#### Most Requested
+
+What customers asked for that we didn't have, ranked by how often. Tap an item to see every request.
+
+- **Use it to:** find new products to import, and products we sell but ran out of.
+- It is only as good as the requests staff log. Remind staff to log every request (section 3).
+
+#### Restock Suggestions
+
+Every product with a **score from 0 to 100** and a **suggested action**. The score mixes three things:
+
+- how much it sold in the **last 60 days** (counts most)
+- how **soon its stock runs out**
+- how many customers **asked for it**
+
+It also looks ahead by your **Import lead time** for busy seasons.
+
+| Action | What it means |
+|---|---|
+| **Import more** | It sells well and will run out within about 2 months, or customers keep asking for it. Order it now, so it arrives before it runs out. |
+| **Seasonal** | It sold much more at this time last year, for example "Seasonal — import before August". Order early so it arrives before the busy months. |
+| **Hold** | Nothing to do now: there is enough stock, or not enough sales to be sure. |
+| **Consider stopping** | It sells very slowly compared with your best sellers, the stock on the shelf will last 6 months or more, and nobody is asking for it. Think about not importing it again. The app never suggests this for a product that has a busy season. |
+
+**Always read the reason line** under each product's name, for example *"Sold 18 in the last 60 days, 4 in stock (~13 days), 2 open requests"*. It tells you **why** the app suggests the action. You know things the app doesn't: a supplier problem, a price change, a one-off big order. Use the suggestion as advice, and decide yourself.
+
+Use **Suggested action** at the top to show only one kind, for example only **Import more**. Long lists show the **top 50**; tap **Show all** to see every product. Export CSV always includes every product.
+
+**[Screenshot: Restock Suggestions]**
+
+#### Seasonality
+
+A colour grid: products down the side, months across the top. **Darker means more sold.** Choose **Last 12 months** or a year.
+
+- **Use it to:** see which months each product sells in, for example school items in August or fans in the hot season. Order early so goods arrive before the busy month.
+
+#### Monthly Summary
+
+Month by month: **revenue**, **cost of goods**, **discounts**, **gross profit** and **margin**. Figures here are **after discounts**: what the shop really earned.
+
+- **Use it to:** follow the business month by month, and give the numbers to your accountant (Export CSV).
+
+#### Other reports
+
+- **Categories:** units, revenue and profit for each category.
+- **Staff Activity:** sales, revenue and voids recorded by each staff member. Owner and managers only.
+
+### A simple routine
+
+- **Every day:** look at the Dashboard: today's sales, low stock, and requests.
+- **Every week:** check **Restock Suggestions** (and read the reasons) and **Most Requested**.
+- **Before placing an order:** check **Best Sellers** and **Seasonality** for the coming months, and **Slow Movers** for what to stop buying.
+- **Every month:** **Monthly Summary**, exported for your records.
+
+---
+
+## 7. Common questions and problems
+
+**I can't sign in. It says "Email or password is incorrect".**
+
+- Check the email is spelled correctly.
+- Check Caps Lock is off. Tap the **eye** icon to see what you typed.
+- Still not working? Ask the owner to reset your password.
+
+**It says "Too many attempts, try again in 15 minutes".**
+
+- After **5 wrong passwords**, the app waits 15 minutes before you can try again. This protects your account from guessing.
+- Wait 15 minutes and try again carefully, or ask the owner to reset your password.
+
+**It says "This account has been deactivated".**
+
+- Your account was switched off. Ask the owner to reactivate it.
+
+**It says "Only 5 available" (or another number) when I add a product to a sale.**
+
+- You can't sell more than the app says is in stock. The quantity has been set to the most you can sell.
+- If the shelf really has more, the stock in the app is wrong. Ask a manager to check it: maybe a delivery wasn't received in the app, or the shelf needs a recount (section 4).
+- **"Only 1 of "Rice cooker" left now"** means someone else sold it while you were serving. Your cart is kept; change the quantity and tap **Complete sale** again.
+
+**I recorded a sale by mistake.**
+
+- Don't record a second "opposite" sale. Tell a **manager or the owner**, who will **void** it with a reason (section 4). The stock goes back on the shelf, and the mistake stays visible in the history with the reason.
+
+**The app says "You're offline — changes can't be saved right now".**
+
+- Your phone has lost the internet. Check mobile data or Wi-Fi.
+- **Nothing you do is saved while offline.** Wait for the message to disappear, then try again. Write the sale on paper if you must, and enter it as soon as you are back online.
+- If a sale didn't go through, you'll see "The sale could not be saved". Your cart is kept, so tap **Complete sale** again once you are online.
+
+**I see "You don't have access".**
+
+- Your account isn't allowed to open that page. If you need it for your work, ask the owner.
+
+**The customer wants a receipt again later.**
+
+- Go to **Sales**, find the sale by its receipt number or date, and tap **Print**. Sales staff can find their own sales from today.
+
+**Can I delete a product, a sale or a staff member?**
+
+- No. Nothing is deleted, so the history is always complete. Products are **archived** (hidden from selling), sales are **voided**, and staff are **deactivated**.

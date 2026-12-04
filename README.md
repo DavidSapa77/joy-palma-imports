@@ -12,6 +12,7 @@ This is a private, staff-only app. There is **no public website and no sign-up**
 - What each person can do comes from their **role** (Owner, Manager, Sales Staff, Viewer — [PRD §4.1](docs/PRD.md#41-permission-matrix)) plus any **per-user permission overrides** the Owner sets under Admin → Users → **Permissions** ([PRD §4.2](docs/PRD.md#42-per-user-permission-overrides-client-decision-task-93)).
 - Forgotten passwords are reset by the Owner (Admin → Users → Reset password). Nobody is ever deleted: people who leave are deactivated.
 - The very first Owner account is created by the seed from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD`.
+- How to use the app, for staff and the owner: **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)**.
 
 ## Project documents
 
@@ -22,6 +23,7 @@ This is a private, staff-only app. There is **no public website and no sign-up**
 | [UI/UX Specification](docs/UI_UX_SPEC.md) | Brand, navigation, every screen, states, accessibility                    |
 | [Build Plan](docs/PLAN.md)                | Phased task list from setup to deployment                                 |
 | [Deployment](docs/DEPLOYMENT.md)          | Putting it online on Vercel + Neon, backups, updates, go-live checklist   |
+| [User Guide](docs/USER_GUIDE.md)          | For staff and the owner: sales, stock, staff accounts, reading reports    |
 
 ## Stack
 
