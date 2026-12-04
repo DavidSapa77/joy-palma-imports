@@ -10,7 +10,7 @@ This guide explains how to use the Joy Palma Imports app: the system that replac
 
 You only see the menus and buttons your account is allowed to use. If something in this guide is missing on your screen, your account doesn't have that permission. Ask the owner.
 
-> **About the pictures:** lines like **[Screenshot: …]** mark where a picture of the screen will go.
+> **About the pictures:** they come from the demo shop (made-up products, sales and staff), not real data. Staff tasks are shown on a phone, reports and admin pages on a computer. Your screen may look a little different.
 
 ---
 
@@ -46,9 +46,13 @@ Then:
 
 The temporary password stops working once you have chosen your own.
 
-**[Screenshot: Sign in screen]**
+![Sign in screen on a phone](images/user-guide/sign-in.png)
 
-**[Screenshot: Set a new password screen]**
+*Sign in with your email address and password.*
+
+![Set a new password screen](images/user-guide/set-password.png)
+
+*The first time you sign in, choose your own password.*
 
 **Tips for a good password:** use a short sentence you can remember, like `MangoesAreSweetInMay`. Never use the shop's name or your phone number, and never tell anyone your password, not even other staff.
 
@@ -60,7 +64,9 @@ The temporary password stops working once you have chosen your own.
 4. Type your **New password** (at least 10 characters), then type it again in **Confirm new password**.
 5. Tap **Change password**. You will see "Password changed" and stay signed in.
 
-**[Screenshot: Account page]**
+![Account page with the Change password form](images/user-guide/account.png)
+
+*Your details and the Change password form, under Account & password.*
 
 ### If you forget your password
 
@@ -99,7 +105,9 @@ The **JP** icon is now on your home screen.
 
 The **JP** icon is now on your home screen.
 
-**[Screenshot: the JP icon on a phone's home screen]**
+![The Joy Palma icon on a phone's home screen](images/user-guide/home-screen.png)
+
+*Illustration: after Add to Home screen, the app opens from the JP icon like any other app.*
 
 > The app needs the internet to work. Look at section 7 if it says you are offline.
 
@@ -123,9 +131,13 @@ Record every sale **at the moment it happens**. The app fills in the date, the t
 8. Tap **Complete sale**. Tap it only once, and wait for the next screen.
 9. You will see **Sale recorded** with the receipt number (for example `R-2026-000123`) and the total.
 
-**[Screenshot: New Sale screen with two products in the cart]**
+![New Sale screen with two products in the cart](images/user-guide/new-sale.png)
 
-**[Screenshot: "Sale recorded" message]**
+*New Sale with two products in the cart and MoMo chosen as the payment method.*
+
+![The Sale recorded message](images/user-guide/sale-recorded.png)
+
+*After Complete sale: the receipt number and total, with New sale and Print receipt.*
 
 **Giving the customer a receipt**
 
@@ -156,13 +168,15 @@ When a customer asks for something the shop doesn't have, **log it**, even if th
    - If we sell it, choose it from the list.
    - If we don't sell it, just type what they asked for, like "red rice cooker, 5 litres".
 3. *(Optional)* Type the **Quantity wanted** and a **Note** (colour, size, budget…).
-4. Tap **Log request**.
+4. Tap **Save request**.
 
 If the item **is in stock**, the app tells you, so you can sell it instead.
 
 Sales staff can see what they logged today under **My requests today**.
 
-**[Screenshot: Log a customer request]**
+![Log a customer request dialog](images/user-guide/request.png)
+
+*Logging an item the shop doesn't carry, with the quantity wanted and a note.*
 
 ---
 
@@ -184,7 +198,9 @@ Do this every time a shipment or delivery arrives. **Stock only goes up through 
 7. Check **Total units** and **Total cost** at the bottom.
 8. Tap **Save stock-in**. The stock goes up at once.
 
-**[Screenshot: Receive stock screen]**
+![Receive stock screen](images/user-guide/stock-in.png)
+
+*Receiving 20 bags of rice at a unit cost of ₵135.*
 
 ### Adjusting stock (damaged, lost, recount)
 
@@ -197,11 +213,13 @@ Use this when the real stock is different from the app: something broke, went mi
    - **Set counted quantity:** you counted the shelf; type the number you counted
 3. Choose the **Reason**: Damaged, Lost, Theft, Expired, Recount, Returned by customer, or Other. If you choose **Other**, a note is required.
 4. Check **New stock will be: …**.
-5. Tap **Adjust stock**, then confirm.
+5. Tap **Save adjustment**.
 
 Every adjustment is kept in the stock history with your name. It can't be deleted.
 
-**[Screenshot: Adjust stock dialog]**
+![Adjust stock dialog](images/user-guide/adjust.png)
+
+*Removing 2 damaged blenders: the app shows the new stock before you save.*
 
 ### Voiding a sale
 
@@ -210,13 +228,15 @@ If a sale was recorded by mistake (wrong product, recorded twice, the customer c
 1. Go to **Sales** and tap the sale. Search by receipt number if needed.
 2. Tap **Void sale**.
 3. Type the **Reason**, for example "Recorded twice" or "Customer returned the kettle".
-4. Confirm.
+4. Tap **Void sale** again to confirm.
 
 **Why is a reason needed?** So that later, anyone can understand what happened. The owner sees every void with its reason and who did it. A clear reason protects you.
 
 Only the owner and managers can void a sale. Sales staff who make a mistake should tell a manager straight away.
 
-**[Screenshot: Void sale dialog]**
+![Void sale dialog](images/user-guide/void.png)
+
+*Voiding a sale needs a reason.*
 
 ### Reading the audit log
 
@@ -227,7 +247,9 @@ Only the owner and managers can void a sale. Sales staff who make a mistake shou
 - Search by product, receipt number, stock-in, user or email.
 - Tap a line to see exactly what changed, before and after.
 
-**[Screenshot: Audit Log]**
+![Audit Log page](images/user-guide/audit-log.png)
+
+*The audit log: who did what and when, newest first.*
 
 ---
 
@@ -241,10 +263,12 @@ There is **no sign-up page**. You create every account yourself.
 2. Type the person's **Name** and **Email**.
 3. Choose their **Role** (see the table below).
 4. Tap **Add user**.
-5. The app shows a **Temporary password**. **You won't see it again.** Tap **Copy**, or write it down.
+5. The app shows a **Temporary password**. **You won't see it again.** Tap **Copy**, or write it down, then tap **I've copied it — close**.
 6. Give the person their email and the temporary password **privately**: in person, or by a private message to them alone. They choose their own password the first time they sign in.
 
-**[Screenshot: Add user dialog with the temporary password]**
+![User added dialog showing a temporary password](images/user-guide/add-user.png)
+
+*After Add user: the temporary password is shown only once (demo account).*
 
 ### Roles explained
 
@@ -279,7 +303,9 @@ That person can now do everything a manager can, until that time. It then stops 
 
 The Users list shows **Custom permissions** next to anyone with changes (**· temporary** if they end at a set time). Every change is written in the audit log.
 
-**[Screenshot: Permissions page with "Covering for the manager?"]**
+![Permissions page for a sales staff member](images/user-guide/permissions.png)
+
+*A staff member's permissions, with Covering for the manager? at the top.*
 
 ### When someone leaves: deactivating staff
 
@@ -300,11 +326,13 @@ Only the owner can change a price after a product is created.
 2. Tap **⋯** → **Change price**.
 3. Type the **New selling price** and, if needed, the **New cost price**.
 4. *(Optional)* Add a **Note (optional)**, for example "New supplier price".
-5. Save.
+5. Tap **Save new price**.
 
 New sales use the new price **straight away**. **Past sales keep the price they were sold at**, so old receipts and reports never change. Every price change is kept in the product's **Price history** and in the audit log.
 
-**[Screenshot: Change price dialog]**
+![Change price dialog](images/user-guide/change-price.png)
+
+*Changing a selling price: the dialog shows the current and new price and margin.*
 
 ### Business settings
 
@@ -319,7 +347,9 @@ Go to **Admin** → **Settings**.
 
 Tap **Save settings** at the bottom. You will see "Settings saved".
 
-**[Screenshot: Settings page]**
+![Settings page](images/user-guide/settings.png)
+
+*Business settings, with a preview of the receipt.*
 
 ---
 
@@ -336,7 +366,9 @@ The Dashboard opens when you sign in.
 - **Revenue trend:** a chart of the last 30 days or 12 months. Tap **Show as table** to see the numbers.
 - **Top sellers**, **Low stock**, **Most requested · not in stock**, **Not selling (30+ days)**, **Restock suggestions** and **Recent sales**: each card has a link to the full list or report.
 
-**[Screenshot: Dashboard]**
+![Dashboard](images/user-guide/dashboard.png)
+
+*The owner's Dashboard for this month (top part).*
 
 ### Reports
 
@@ -346,7 +378,9 @@ Go to **Reports** and tap a report. At the top of every report:
 - **Export CSV:** downloads the full list as a file that opens in Excel or Google Sheets.
 - **Print:** prints the report, or saves it as a PDF.
 
-**[Screenshot: Reports page]**
+![Reports page](images/user-guide/reports.png)
+
+*The Reports page: pick a report to open it.*
 
 #### Best Sellers
 
@@ -389,7 +423,9 @@ It also looks ahead by your **Import lead time** for busy seasons.
 
 Use **Suggested action** at the top to show only one kind, for example only **Import more**. Long lists show the **top 50**; tap **Show all** to see every product. Export CSV always includes every product.
 
-**[Screenshot: Restock Suggestions]**
+![Restock Suggestions report](images/user-guide/restock.png)
+
+*Restock Suggestions: what to import more of, and what to stop buying (top part).*
 
 #### Seasonality
 
