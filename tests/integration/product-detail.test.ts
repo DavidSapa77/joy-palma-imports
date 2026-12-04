@@ -4,6 +4,7 @@ import { PrismaClient, type Role } from "@prisma/client";
 import { formatInTimeZone } from "date-fns-tz";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { TEST_TIME_ZONE, pinTestTimeZone } from "./business-zone";
 import { getTestDatabaseUrl } from "./test-env";
 import { roleAccess } from "@/lib/permissions";
 
@@ -24,7 +25,9 @@ const { receiveStock } = await import("@/server/services/stock-in");
 const { recordSale, voidSale } = await import("@/server/services/sales");
 const { adjustStock } = await import("@/server/services/stock");
 
-const TZ = "Africa/Accra";
+// A zone where it's midday now, so "today" can't change during the run.
+const TZ = TEST_TIME_ZONE;
+pinTestTimeZone(testUrl);
 const DAY = 24 * 60 * 60 * 1000;
 const run = randomUUID().slice(0, 8);
 let prisma: PrismaClient;

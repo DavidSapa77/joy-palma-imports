@@ -34,6 +34,11 @@ export default async function globalSetup(): Promise<void> {
 
   const prisma = new PrismaClient({ datasourceUrl: url });
   try {
+    // A business time zone where it's around midday now (playwright.config.ts),
+    // so nothing recorded "today" becomes yesterday during the run.
+    const timeZone = process.env.E2E_TIME_ZONE;
+    if (!timeZone) throw new Error("E2E_TIME_ZONE is not set (playwright.config.ts sets it)");
+    await prisma.setting.create({ data: { id: 1, timeZone } });
     const passwordHash = await hashPassword(E2E_PASSWORD);
     const users = [
       { email: e2eUsers.active, name: "Esi Active", isActive: true, mustChangePassword: false },

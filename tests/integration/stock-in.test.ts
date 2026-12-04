@@ -4,6 +4,7 @@ import { PrismaClient, type Role } from "@prisma/client";
 import type { Session } from "next-auth";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TEST_TIME_ZONE, pinTestTimeZone } from "./business-zone";
 import { getTestDatabaseUrl } from "./test-env";
 import { roleAccess } from "@/lib/permissions";
 
@@ -45,7 +46,11 @@ const { findStockMismatches } = await import("@/server/services/stock");
 let prisma: PrismaClient;
 const run = randomUUID().slice(0, 8);
 const users = {} as Record<Role, string>;
-const TZ = "Africa/Accra";
+// Pinned-clock tests below spell out UTC times, so they keep Accra (UTC+0).
+const ACCRA = "Africa/Accra";
+// Real-clock tests: a zone where it's midday now (no midnight during the run).
+const TZ = TEST_TIME_ZONE;
+pinTestTimeZone(testUrl);
 
 const actor = (role: Role) => ({ id: users[role], ...roleAccess(role), ipAddress: "203.0.113.9" });
 
@@ -300,7 +305,7 @@ describe("back-dating", () => {
         parse(
           formValues([{ productId: p.id, quantity: "2", unitCost: "1" }], { date: "2025-06-10" }),
         ),
-        { now, timeZone: TZ },
+        { now, timeZone: ACCRA },
       );
       expect(stockIn.receivedAt).toEqual(new Date("2025-06-10T12:00:00Z"));
       expect(stockIn.reference).toMatch(/^SI-2025-/);
@@ -320,7 +325,7 @@ describe("back-dating", () => {
         parse(
           formValues([{ productId: p.id, quantity: "2", unitCost: "1" }], { date: "2026-12-01" }),
         ),
-        { now, timeZone: TZ },
+        { now, timeZone: ACCRA },
       ),
     ).rejects.toMatchObject({ code: "FUTURE_DATE", field: "date" });
     expect(await stockOf(p.id)).toBe(0);

@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 import { getTestDatabaseUrl } from "./tests/integration/test-env";
+import { midDayTimeZone } from "./tests/support/business-clock";
 
 /**
  * End-to-end tests (pnpm test:e2e). Builds and starts a production server on
@@ -10,6 +11,16 @@ import { getTestDatabaseUrl } from "./tests/integration/test-env";
  */
 const testDatabaseUrl = getTestDatabaseUrl();
 const PORT = 3100;
+
+/**
+ * Midnight-safe runs (tests/support/business-clock.ts): the business time zone
+ * for this run is one where it's around midday now, so "today" can't change
+ * while the suite runs. Chosen once here and passed on through the
+ * environment, so the global setup (Settings row), the browsers and every
+ * worker use the same zone. Set E2E_TIME_ZONE yourself to pin one.
+ */
+process.env.E2E_TIME_ZONE ||= midDayTimeZone();
+export const E2E_TIME_ZONE = process.env.E2E_TIME_ZONE;
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -23,6 +34,8 @@ export default defineConfig({
   reporter: [["list"]],
   use: {
     baseURL: `http://localhost:${PORT}`,
+    // Browsers in the business zone, like staff in the shop (hydration.spec.ts uses another).
+    timezoneId: E2E_TIME_ZONE,
     trace: "retain-on-failure",
   },
   projects: [

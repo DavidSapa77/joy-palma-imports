@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { expect, test, type Page } from "@playwright/test";
 
 import { getTestDatabaseUrl } from "../integration/test-env";
+import { distantTimeZone } from "../support/business-clock";
 
 import { e2eProducts, e2eUsers, E2E_PASSWORD } from "./fixtures";
 import { signIn } from "./helpers";
@@ -11,7 +12,8 @@ import { signIn } from "./helpers";
  * didn't match the client", #423, #425…).
  *
  * The browser's clock is set an hour and a bit ahead of the server's and its
- * time zone differs from the business one (Africa/Accra), so anything that
+ * time zone is about half a day away from the business one (this run's
+ * E2E_TIME_ZONE, tests/support/business-clock.ts), so anything that
  * reads the clock or the browser's zone while rendering produces different
  * text on the server and in the browser, every time — not only when a minute
  * happens to tick over between the HTML arriving and the page hydrating.
@@ -30,7 +32,10 @@ import { signIn } from "./helpers";
  * mismatch fails at once.
  */
 
-test.use({ timezoneId: "America/New_York", locale: "en-US" });
+test.use({
+  timezoneId: distantTimeZone(process.env.E2E_TIME_ZONE ?? "Africa/Accra"),
+  locale: "en-US",
+});
 
 const HYDRATION_ERROR =
   /hydrat|Minified React error #(418|423|425)\b|react\.dev\/errors\/(418|423|425)/i;

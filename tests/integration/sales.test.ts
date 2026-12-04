@@ -4,6 +4,7 @@ import { PrismaClient, type Role } from "@prisma/client";
 import type { Session } from "next-auth";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TEST_TIME_ZONE, pinTestTimeZone } from "./business-zone";
 import { getTestDatabaseUrl } from "./test-env";
 import { roleAccess } from "@/lib/permissions";
 
@@ -44,7 +45,11 @@ const { findStockMismatches } = await import("@/server/services/stock");
 let prisma: PrismaClient;
 const run = randomUUID().slice(0, 8);
 const users = {} as Record<Role, string>;
-const TZ = "Africa/Accra";
+// Pinned-clock tests below spell out UTC times, so they keep Accra (UTC+0).
+const ACCRA = "Africa/Accra";
+// Real-clock tests: a zone where it's midday now (no midnight during the run).
+const TZ = TEST_TIME_ZONE;
+pinTestTimeZone(testUrl);
 
 const actor = (role: Role) => ({ id: users[role], ...roleAccess(role), ipAddress: "203.0.113.9" });
 
@@ -302,7 +307,7 @@ describe("back-dating by role", () => {
         prisma,
         actor(role),
         input([{ productId: p.id, quantity: 1 }], { soldAt: "2026-03-14T10:30" }),
-        { now, timeZone: TZ },
+        { now, timeZone: ACCRA },
       );
       expect(backdated).toBe(true);
       expect(sale.soldAt).toEqual(new Date("2026-03-14T10:30:00Z"));
@@ -321,7 +326,7 @@ describe("back-dating by role", () => {
         prisma,
         actor("SALES"),
         input([{ productId: p.id, quantity: 1 }], { soldAt: "2026-11-29T15:00" }),
-        { now, timeZone: TZ },
+        { now, timeZone: ACCRA },
       ),
     );
     expect(error).toBeInstanceOf(ForbiddenError);
@@ -330,8 +335,8 @@ describe("back-dating by role", () => {
     const { sale } = await createSaleAs(
       prisma,
       actor("SALES"),
-      input([{ productId: p.id, quantity: 1 }], { soldAt: businessDateTimeLocal(now, TZ) }),
-      { now, timeZone: TZ },
+      input([{ productId: p.id, quantity: 1 }], { soldAt: businessDateTimeLocal(now, ACCRA) }),
+      { now, timeZone: ACCRA },
     );
     expect(sale.soldAt).toEqual(now);
   });
@@ -344,7 +349,7 @@ describe("back-dating by role", () => {
           prisma,
           actor(role),
           input([{ productId: p.id, quantity: 1 }], { soldAt: "2026-11-30T15:01" }),
-          { now, timeZone: TZ },
+          { now, timeZone: ACCRA },
         ),
       );
       expect(error).toMatchObject({ code: "FUTURE_DATE", field: "soldAt" });

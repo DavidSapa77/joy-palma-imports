@@ -149,6 +149,8 @@ Step-by-step guide, written for a first-time deployer: **[docs/DEPLOYMENT.md](do
 
 `pnpm test:e2e` builds the app into `.next-e2e` (separate from `pnpm dev`), starts it on port 3100 against **`TEST_DATABASE_URL`** (never the dev database), creates throwaway `@test.local` users and runs every test at 360px and 1280px. First time only, install the browser: `pnpm exec playwright install chromium`. Set `E2E_SCREENSHOT_DIR` to choose where screenshots go (default `test-results/screenshots`).
 
+**Midnight-safe:** tests that use "today" run in a business time zone where it is around midday when the run starts ([`tests/support/business-clock.ts`](tests/support/business-clock.ts)), so they can't fail around midnight (UTC or business time). Playwright writes that zone to the Settings row and uses it for the browsers; set `E2E_TIME_ZONE` to pin one. Integration tests that use the real clock do the same per file (`tests/integration/business-zone.ts`); tests with a fixed date keep Africa/Accra.
+
 ## Performance check
 
 Times every heavy page of a production build against a large dataset (~50,000 sale lines over two years). It uses the **test** database, which it wipes first; the next `pnpm test:integration` / `pnpm test:e2e` rebuilds it. Results and targets: [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md) §11.

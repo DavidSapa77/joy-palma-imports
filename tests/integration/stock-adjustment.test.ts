@@ -6,6 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import type { AdjustStockValues } from "@/lib/validators/stock-adjustment";
 
+import { TEST_TIME_ZONE, pinTestTimeZone } from "./business-zone";
 import { getTestDatabaseUrl } from "./test-env";
 import { roleAccess } from "@/lib/permissions";
 
@@ -47,7 +48,9 @@ const { InventoryError } = await import("@/server/services/errors");
 let prisma: PrismaClient;
 const run = randomUUID().slice(0, 8);
 const users = {} as Record<Role, string>;
-const TZ = "Africa/Accra";
+// A zone where it's midday now, so "today" can't change during the run.
+const TZ = TEST_TIME_ZONE;
+pinTestTimeZone(testUrl);
 const today = () => businessToday(new Date(), TZ);
 
 const actor = (role: Role) => ({ id: users[role], ...roleAccess(role), ipAddress: "203.0.113.11" });

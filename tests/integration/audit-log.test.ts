@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { PrismaClient, type Role } from "@prisma/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { TEST_TIME_ZONE, pinTestTimeZone } from "./business-zone";
 import { getTestDatabaseUrl } from "./test-env";
 import { roleAccess } from "@/lib/permissions";
 
@@ -40,7 +41,9 @@ const { authenticate } = await import("@/server/auth/authenticate");
 let prisma: PrismaClient;
 const run = randomUUID().slice(0, 8);
 const users = {} as Record<Role, string>;
-const TZ = "Africa/Accra";
+// A zone where it's midday now, so "today" can't change during the run.
+const TZ = TEST_TIME_ZONE;
+pinTestTimeZone(testUrl);
 const format = makeFormatters({ currencySymbol: "₵", timeZone: TZ });
 const today = () => businessToday(new Date(), TZ);
 

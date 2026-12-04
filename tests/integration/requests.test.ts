@@ -4,6 +4,7 @@ import { PrismaClient, type Role } from "@prisma/client";
 import type { Session } from "next-auth";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TEST_TIME_ZONE, pinTestTimeZone } from "./business-zone";
 import { getTestDatabaseUrl } from "./test-env";
 import { roleAccess } from "@/lib/permissions";
 
@@ -41,7 +42,9 @@ const { listMyRequestsToday, listRequestGroups } = await import("@/server/querie
 
 let prisma: PrismaClient;
 const run = randomUUID().slice(0, 8);
-const TZ = "Africa/Accra";
+// A zone where it's midday now, so "today" can't change during the run.
+const TZ = TEST_TIME_ZONE;
+pinTestTimeZone(testUrl);
 const users = {} as Record<Role, string>;
 
 function actAs(role: Role) {
