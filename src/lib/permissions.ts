@@ -88,7 +88,6 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
  *    sale.viewOwnToday only, never sale.viewAll.
  */
 const OWNER_ONLY: readonly Permission[] = [
-  "product.price.change",
   "product.cost.change",
   "category.manage",
   "user.manage",
@@ -100,6 +99,8 @@ const MANAGER: readonly Permission[] = [
   "product.edit",
   "product.archive",
   "product.price.setInitial",
+  // Client decision (Dec 2026): Owner and Manager set selling prices.
+  "product.price.change",
   "product.cost.view",
   "product.cost.setInitial",
   "stock.view",

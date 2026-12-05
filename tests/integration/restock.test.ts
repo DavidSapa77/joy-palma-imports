@@ -241,10 +241,26 @@ describe("restock", () => {
     expect(audit.after).toMatchObject({ sellingPrice: 2_550 });
   });
 
-  it("a Manager can't change the price (Owner only) and nothing is written", async () => {
+  it("Manager may change the price too; without product.price.change nothing is written", async () => {
+    const m = await product(1);
+    const { priceChanged } = await restockAs(
+      prisma,
+      actor("MANAGER"),
+      restock(m.id, { quantity: "2", price: 2_100 }),
+    );
+    expect(priceChanged).toBe(true);
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: m.id } })).sellingPrice).toBe(
+      2_100,
+    );
+
+    // Someone given stock.in only (e.g. a Sales Staff member covering for the manager).
     const p = await product(1);
+    const stockOnly = {
+      ...actor("SALES"),
+      permissions: [...actor("SALES").permissions, "stock.in" as const],
+    };
     await expect(
-      restockAs(prisma, actor("MANAGER"), restock(p.id, { quantity: "4", price: 2_550 })),
+      restockAs(prisma, stockOnly, restock(p.id, { quantity: "4", price: 2_550 })),
     ).rejects.toBeInstanceOf(ForbiddenError);
     expect(await stockOf(p.id)).toBe(1);
     expect(await prisma.priceHistory.count({ where: { productId: p.id } })).toBe(0);

@@ -1,4 +1,3 @@
-
 import { type Access, can } from "@/lib/permissions";
 
 /**
@@ -13,8 +12,8 @@ import { type Access, can } from "@/lib/permissions";
  *   (owner decision, 2026-11-29).
  *
  * Edit:
- * - Selling price: editable only with product.price.change (Owner); read-only
- *   for everyone else.
+ * - Selling price: editable with product.price.change (Owner, Manager);
+ *   read-only for everyone else.
  * - Cost price: editable only with product.cost.change (Owner); read-only for
  *   roles that may see it, hidden for the rest.
  *

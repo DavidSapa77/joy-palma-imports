@@ -211,7 +211,7 @@ Want to restock something that isn't low? Tap **All products** at the top: it li
 1. On the **Stock** page, tap **Restock** next to the product. (You can also tap **Restock** on the product's own page.)
 2. Check the product name and the **Current quantity**.
 3. Type the **Quantity arriving**, for example 10.
-4. **Selling price** is already filled in. Change it **only if the price has changed** (only the owner can change it; for managers it is locked).
+4. **Selling price** is already filled in. Change it **only if the price has changed** (owner and managers only).
 5. *(Optional)* Add a **Note**, for example "December shipment".
 6. Tap **Save**. The app says, for example, "Added 10 to Rice cooker — now 12 in stock", and the product leaves the list once it is no longer low.
 
@@ -273,7 +273,7 @@ There is **no sign-up page**. You create every account yourself.
 | Role | Who | What they can do |
 |---|---|---|
 | **Owner** | You | Everything, including staff accounts, prices and business settings |
-| **Manager** | Your trusted shop lead | Products, restocking, sales, discounts, voids, all reports, the audit log. Can set a price when **creating** a product, but can't change it later |
+| **Manager** | Your trusted shop lead | Products, restocking, sales, discounts, voids, all reports, the audit log. Can set and change selling prices, but not cost prices |
 | **Sales Staff** | Shop attendants | Record sales and customer requests, see products and how many are in stock. No prices, stock changes, voids, cost or profit |
 | **Viewer** | Accountant or partner | Look at reports and records only. Can't change anything |
 
@@ -318,11 +318,11 @@ They can't sign in any more, and they are signed out within a minute. Their past
 
 ### Changing prices
 
-Only the owner can change a price after a product is created.
+The owner and managers can change a selling price after a product is created. Only the owner can change a cost price.
 
 1. Open the product (**Products** → tap the product).
 2. Tap **⋯** → **Change price**.
-3. Type the **New selling price** and, if needed, the **New cost price**.
+3. Type the **New selling price** and, if needed, the **New cost price** (owner only).
 4. *(Optional)* Add a **Note (optional)**, for example "New supplier price".
 5. Tap **Save new price**.
 

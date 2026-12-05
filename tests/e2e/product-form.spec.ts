@@ -117,7 +117,7 @@ test("Owner registers a product with its starting quantity, then changes its pri
   await archiveFromProductPage(page, name);
 });
 
-test("Manager creates a product (cost required), then can't change its price on edit", async ({
+test("Manager creates a product (cost required), then changes its selling price on edit", async ({
   page,
 }, testInfo) => {
   test.setTimeout(60_000);
@@ -139,19 +139,19 @@ test("Manager creates a product (cost required), then can't change its price on 
     timeout: SERVER_ACTION_TIMEOUT,
   });
   await expect(page.getByTestId("stat-stock-value")).toHaveText("Out of stock");
-  // The Owner-only action isn't offered.
+  // Managers may change the selling price (client decision), not the cost.
   await page.getByRole("button", { name: `Actions for ${name}` }).click();
-  await expect(page.getByRole("menuitem", { name: "Change price" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Change price" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Edit" }).click();
 
-  // Edit: prices are read-only for the Manager; other details can change.
+  // Edit: the selling price is editable for the Manager, the cost read-only.
   await expect(page).toHaveURL(/\/products\/[^/]+\/edit$/);
-  const price = page.getByLabel("Selling price");
+  const price = page.getByLabel("Selling price *");
   await expect(price).toHaveValue("99.00");
-  await expect(price).toHaveAttribute("readonly", "");
+  await expect(price).toBeEditable();
   await expect(page.getByLabel("Cost price")).toHaveAttribute("readonly", "");
-  await expect(page.getByText("Only the owner can change prices").first()).toBeVisible();
-  await expect(price).not.toBeEditable();
+  await expect(page.getByText("Only the owner can change the cost price")).toBeVisible();
+  await price.fill("105");
   await page.getByLabel("Name *").fill(`${name} (renamed)`);
   await chooseOption(page, "Unit *", "Pack");
   await expectNoHorizontalScroll(page);
@@ -162,7 +162,7 @@ test("Manager creates a product (cost required), then can't change its price on 
   await page.getByRole("button", { name: "Save changes" }).click();
 
   await expect(page.getByTestId("product-title")).toHaveText(`${name} (renamed)`);
-  await expect(page.getByTestId("stat-price-value")).toHaveText("₵99.00");
+  await expect(page.getByTestId("stat-price-value")).toHaveText("₵105.00");
   await expect(page.getByTestId("stat-cost-value")).toHaveText("₵60.00");
 
   await archiveFromProductPage(page, `${name} (renamed)`);

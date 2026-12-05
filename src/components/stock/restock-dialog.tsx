@@ -39,7 +39,7 @@ export type RestockTarget = {
 
 /**
  * "Restock" button + dialog (Stock page rows, product page): how many arrived,
- * the selling price (pre-filled; only the Owner may change it, which goes to
+ * the selling price (pre-filled; Owner and Manager may change it, which goes to
  * price history and the audit log) and an optional note. The server re-checks
  * everything (server/stock/restock.ts).
  */
@@ -190,7 +190,7 @@ function RestockForm({ product, onClose }: { product: RestockTarget; onClose: ()
           <p id="restock-sellingPrice-hint" className="text-xs text-muted-foreground">
             {canChangePrice
               ? "Change it only if the price has changed."
-              : "Only the owner can change the price."}
+              : "You can't change the price."}
           </p>
         )}
         {fieldError("sellingPrice")}

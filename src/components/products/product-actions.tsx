@@ -174,6 +174,7 @@ function ChangePriceForm({
   onClose: () => void;
 }) {
   const format = useFormatters();
+  const canChangeCost = useCan("product.cost.change");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const form = useForm<PriceFormValues, unknown, z.output<typeof priceFormSchema>>({
@@ -200,6 +201,8 @@ function ChangePriceForm({
       return;
     }
     const raw = form.getValues();
+    // Without the cost permission the stored cost is sent back unchanged.
+    if (!canChangeCost) raw.costPrice = formatDecimal(product.costPrice);
     startTransition(async () => {
       const result = await changeProductPriceAction({ productId: product.id, ...raw });
       if (!result.ok) {
@@ -290,10 +293,16 @@ function ChangePriceForm({
             id="price-costPrice"
             inputMode="decimal"
             autoComplete="off"
+            readOnly={!canChangeCost}
+            aria-readonly={!canChangeCost || undefined}
+            className={cn(!canChangeCost && "bg-muted/60 text-muted-foreground")}
             aria-invalid={!!errors.costPrice}
             aria-describedby={errors.costPrice ? "price-costPrice-error" : undefined}
             {...form.register("costPrice")}
           />
+          {!canChangeCost && !errors.costPrice && (
+            <p className="text-xs text-muted-foreground">Only the owner can change the cost.</p>
+          )}
           {fieldError("costPrice")}
         </div>
       </div>

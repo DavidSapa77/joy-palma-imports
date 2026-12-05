@@ -42,7 +42,7 @@ The system will be used by roughly 4–10 people, each with their own login. Acc
 | Role | Who | Summary |
 |---|---|---|
 | **Owner (Admin)** | The business owner | Full access: users, prices, products, stock, sales, reports, settings, audit log |
-| **Manager** | Trusted shop lead | Manage products and stock, record and void sales, view all reports. Can set a product's initial selling price but not change it later. Cannot manage users, cannot change settings |
+| **Manager** | Trusted shop lead | Manage products and stock, record and void sales, view all reports. Sets and changes selling prices (not cost prices of existing products). Cannot manage users, cannot change settings |
 | **Sales Staff** | Shop attendants | Record sales and customer requests, view product list and stock levels. Cannot change prices, edit products, adjust stock, void sales, or see profit/cost figures |
 | **Viewer** (optional) | Accountant / partner | Read-only access to reports and records |
 
@@ -54,7 +54,7 @@ The system will be used by roughly 4–10 people, each with their own login. Acc
 | View products & stock levels | ✅ | ✅ | ✅ | ✅ |
 | Create / edit product details (name, category, SKU) | ✅ | ✅ | ❌ | ❌ |
 | **Set initial selling price** (when creating a product) | ✅ | ✅ | ❌ | ❌ |
-| **Change selling price** of an existing product | ✅ | ❌ | ❌ | ❌ |
+| **Change selling price** of an existing product | ✅ | ✅ | ❌ | ❌ |
 | View cost price | ✅ | ✅ | ❌ | ✅ |
 | Set cost price when creating a product | ✅ (required) | ✅ (required) | ❌ | ❌ |
 | Edit cost price of an existing product directly | ✅ | ❌ | ❌ | ❌ |
@@ -78,13 +78,13 @@ The system will be used by roughly 4–10 people, each with their own login. Acc
 
 **Principle:** sales staff can *record what happened* but cannot *change the rules* (prices, stock, history).
 
-**Selling price:** a Manager may set the selling price only once, when creating a product (permission `product.price.setInitial`). Changing the price afterwards is Owner-only (`product.price.change`) and is recorded in price history.
+**Selling price (client decision, Dec 2026):** the Owner and the Manager set prices — when creating a product (`product.price.setInitial`) and afterwards (`product.price.change`: Change price, the edit form, Restock). Anyone else only if the Owner grants `product.price.change` (§4.2). Every change is recorded in price history and the audit log.
 
 **Stock (client decision, Dec 2026):** stock is kept simple. The Owner and Manager use one **Stock** page (`stock.in`) that lists what needs restocking and a **Restock** button per product (§5.1 F3). The former Stock-In, Adjustments and Movements pages, and manual adjustments, were removed; their records stay in the database. Viewers see the stock movements tab on product pages read-only (`stock.view`). Sales Staff see stock levels on products only.
 
 **Implementation:** the matrix is encoded in `src/lib/permissions.ts` (one permission key per row) and pinned cell by cell in `tests/unit/permissions.test.tsx`. Where this matrix was ambiguous, the stricter reading was chosen:
 - *Cost price* (owner decision): Owner and Manager set the cost price when creating a product (`product.cost.setInitial`; the cost price is required on create for both Owner and Manager, so no product is ever created with a ₵0 cost by accident). Restocking never changes the cost price. Editing the cost price of an existing product directly stays Owner-only (`product.cost.change`).
-- *Price on Restock:* the Restock dialog shows the selling price; changing it there follows the matrix (`product.price.change`, Owner only) and is recorded in price history and the audit log. For a Manager the price is read-only.
+- *Price on Restock:* the Restock dialog shows the selling price; changing it there needs `product.price.change` (Owner, Manager) and is recorded in price history and the audit log; for anyone else the price is read-only.
 - *Categories:* Owner only (`category.manage`) — UI spec §3.1 places Categories under Admin, where the Manager sees only the Audit Log.
 - *Requests list:* Owner, Manager and Viewer can view it (`request.view`); Sales Staff log requests but don't browse the list. Changing request status (`request.manage`) is Owner/Manager.
 - *Sales history:* Sales Staff get `sale.viewOwnToday` only.
@@ -121,7 +121,7 @@ Every user still has a role (required when the user is created), and the matrix 
 
 **F3 — Stock and Restock (simplified, client decision Dec 2026)**
 - One **Stock** page (Owner, Manager) automatically lists products that are **out of stock** or **low** (at or below their low-stock threshold, else the default from Settings), out-of-stock first, with name, current quantity and price. The "Stock" menu item shows how many there are. When nothing is low: "All products are well stocked."
-- **Restock** (on each row and on the product page): quantity arriving (required, > 0), selling price pre-filled with the current price (change it only if the price has changed; Owner only; recorded in price history and the audit log), optional note. Saving adds the quantity; the product leaves the list when it is no longer low. Internally this is recorded as a stock-in at the current cost, with no supplier.
+- **Restock** (on each row and on the product page): quantity arriving (required, > 0), selling price pre-filled with the current price (change it only if the price has changed; Owner and Manager; recorded in price history and the audit log), optional note. Saving adds the quantity; the product leaves the list when it is no longer low. Internally this is recorded as a stock-in at the current cost, with no supplier.
 - An **All products** view lists every product with its quantity and a Restock button.
 - Removed: the Stock-In form and history (suppliers, several lines, cost updates, back-dating), the Adjustments page and the Movements ledger page. Existing records are kept.
 

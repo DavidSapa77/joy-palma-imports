@@ -185,10 +185,10 @@ A6/80mm-thermal-friendly layout: logo, business name, address, phone; receipt #,
 - Header: name, SKU, category, archive status, Edit button.
 - Stat cards: In stock, Price, Cost & margin (role-permitting), Units sold (30d), Days of stock left, Last sold.
 - Tabs: **Sales** (chart of units/month for 12 months + recent lines) · **Stock movements** (ledger with running balance) · **Price history** · **Requests**.
-- Actions (Owner/Manager): **Restock** button (dialog, §4.10), Edit, Archive/Restore. Owner: Change price (dialog shows old → new, note).
+- Actions (Owner/Manager): **Restock** button (dialog, §4.10), Edit, Archive/Restore. Change price (dialog shows old → new, note; the cost field only for the Owner).
 
 ### 4.9 Product form (create/edit)
-Fields: Name*, SKU (auto, editable), Category (select + "new"), Unit*, Selling price* (Owner and Manager can set it when **creating** a product; on **edit** it is editable by the Owner only and read-only for the Manager — later changes go through the Owner's Change price dialog), Cost price, **Starting quantity** (create only, whole number ≥ 0, blank = 0; Owner/Manager), Low-stock threshold, Description, Image upload.
+Fields: Name*, SKU (auto, editable), Category (select + "new"), Unit*, Selling price* (Owner and Manager can set it when **creating** a product; on **edit** Owner and Manager may change it too, also with the Change price dialog; the cost price of an existing product stays Owner-only), Cost price, **Starting quantity** (create only, whole number ≥ 0, blank = 0; Owner/Manager), Low-stock threshold, Description, Image upload.
 A product is registered with its quantity and price in one step: the starting quantity is recorded internally as the product's first stock-in (at its cost price), so the stock ledger stays complete. After saving, the product page opens. The quantity is never edited on this form afterwards.
 
 ### 4.10 Stock and Restock (client decision, Dec 2026)
@@ -196,7 +196,7 @@ The separate Stock-In, Adjustments and Movements pages were removed to keep stoc
 - **Stock page** (`/stock`, Owner and Manager, permission `stock.in`). The menu item shows a count badge: how many products need restocking.
   - **Needs restock** (default): every active product that is **out of stock** or **low** (quantity at or below its own low-stock threshold, else the default from Settings), out-of-stock first, then fewest units. Each row: name (links to the product), stock badge, quantity, current selling price, **Restock** button. Empty state: "All products are well stocked."
   - **All products**: every active product A–Z with quantity and a Restock button, searchable by name/SKU, 50 per page.
-- **Restock dialog** (Stock page rows and the product page): product name, current quantity (read-only), **Quantity arriving*** (whole number > 0), **Selling price** pre-filled with the current price — change it only if the price has changed (Owner only, as with Change price; read-only for the Manager); price changes go to price history and the audit log — and an optional note. Save adds the quantity (recorded internally as a stock-in at the current cost, no supplier), shows a toast ("Added 10 to Kettle — now 12 in stock"), and the product leaves the list once it is no longer low.
+- **Restock dialog** (Stock page rows and the product page): product name, current quantity (read-only), **Quantity arriving*** (whole number > 0), **Selling price** pre-filled with the current price — change it only if the price has changed (Owner and Manager, as with Change price; read-only for anyone else); price changes go to price history and the audit log — and an optional note. Save adds the quantity (recorded internally as a stock-in at the current cost, no supplier), shows a toast ("Added 10 to Kettle — now 12 in stock"), and the product leaves the list once it is no longer low.
 - Sales still write stock movements internally; a void returns the stock.
 
 ### 4.12 Requests (unmet demand)

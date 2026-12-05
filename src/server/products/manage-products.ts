@@ -21,7 +21,7 @@ import { receiveStock } from "@/server/services/stock-in";
  * - create: product.edit; selling price needs product.price.setInitial, cost
  *   price product.cost.setInitial; both are required.
  * - edit: product.edit; changing the selling price needs
- *   product.price.change and the cost price product.cost.change (Owner).
+ *   product.price.change (Owner, Manager) and the cost price product.cost.change (Owner).
  *   Price edits go through changePrices, so PriceHistory is written.
  * - change price: product.price.change (+ product.cost.change for the cost).
  * - archive / restore: product.archive.

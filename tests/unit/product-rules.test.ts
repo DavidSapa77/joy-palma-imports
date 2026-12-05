@@ -24,7 +24,7 @@ const RULES: Record<Role, { create: ProductPriceRules; edit: ProductPriceRules }
   OWNER:   { create: { sellingPrice: "required", costPrice: "required" },
              edit:   { sellingPrice: "required", costPrice: "required" } },
   MANAGER: { create: { sellingPrice: "required", costPrice: "required" },
-             edit:   { sellingPrice: "readOnly", costPrice: "readOnly" } },
+             edit:   { sellingPrice: "required", costPrice: "readOnly" } },
   SALES:   { create: { sellingPrice: "hidden",   costPrice: "hidden" },
              edit:   { sellingPrice: "readOnly", costPrice: "hidden" } },
   VIEWER:  { create: { sellingPrice: "hidden",   costPrice: "hidden" },

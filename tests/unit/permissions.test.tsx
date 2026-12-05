@@ -40,7 +40,7 @@ const MATRIX: Record<Permission, [boolean, boolean, boolean, boolean]> = {
   "product.edit":                    [Y,     Y,      N,     N],
   "product.archive":                 [Y,     Y,      N,     N],
   "product.price.setInitial":        [Y,     Y,      N,     N],
-  "product.price.change":            [Y,     N,      N,     N],
+  "product.price.change":            [Y,     Y,      N,     N],
   "product.cost.view":               [Y,     Y,      N,     Y],
   "product.cost.setInitial":         [Y,     Y,      N,     N],
   "product.cost.change":             [Y,     N,      N,     N],
@@ -94,8 +94,8 @@ describe("permission matrix (PRD §4.1)", () => {
 });
 
 describe("key business rules", () => {
-  it("only the Owner can change an existing selling price; Manager sets it only at creation", () => {
-    expect(ROLES.filter((r) => roleCan(r, "product.price.change"))).toEqual(["OWNER"]);
+  it("Owner and Manager set and change selling prices (client decision, Dec 2026)", () => {
+    expect(ROLES.filter((r) => roleCan(r, "product.price.change"))).toEqual(["OWNER", "MANAGER"]);
     expect(ROLES.filter((r) => roleCan(r, "product.price.setInitial"))).toEqual([
       "OWNER",
       "MANAGER",
@@ -213,7 +213,7 @@ describe("<Can> and useCan", () => {
 
   it("renders children only when the role has the permission", () => {
     expect(render("OWNER", "product.price.change")).toBe("yes");
-    expect(render("MANAGER", "product.price.change")).toBe("no");
+    expect(render("MANAGER", "product.cost.change")).toBe("no");
     expect(render("SALES", "sale.create")).toBe("yes");
     expect(render("VIEWER", "sale.create")).toBe("no");
   });

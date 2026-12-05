@@ -18,7 +18,7 @@ import { receiveStock } from "@/server/services/stock-in";
  *
  * Enforced here, whatever the browser sends:
  * - stock.in to restock (Owner, Manager);
- * - a different selling price needs product.price.change (Owner), like the
+ * - a different selling price needs product.price.change (Owner, Manager), like the
  *   Change price dialog — for everyone else the price must stay as it is;
  * - active products only.
  */

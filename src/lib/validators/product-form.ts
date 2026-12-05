@@ -144,7 +144,7 @@ export function withPriceRules(rules: ProductPriceRules) {
   });
 }
 
-/** Change price dialog (Owner only). Both prices are required; the note is optional. */
+/** Change price dialog (Owner, Manager; the cost only for the Owner). Both prices are required; the note is optional. */
 export const changePriceSchema = z.object({
   productId: z.string().trim().min(1).max(64),
   sellingPrice: moneyText("new selling price").pipe(

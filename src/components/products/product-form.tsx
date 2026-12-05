@@ -24,12 +24,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDecimal } from "@/lib/money";
-import {
-  isEditable,
-  productPriceRules,
-  type PriceFieldRule,
-  type ProductFormMode,
-} from "@/lib/product-rules";
+import { isEditable, productPriceRules, type ProductFormMode } from "@/lib/product-rules";
 import { UNIT_LABELS, UNITS } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import {
@@ -45,9 +40,10 @@ const NO_CATEGORY = "__none";
 type FieldName = keyof ProductFormValues;
 const FIELD_NAMES = new Set<string>(Object.keys(initialValues(null, "")));
 
-const PRICE_HINT: Partial<Record<PriceFieldRule, string>> = {
-  readOnly: "Only the owner can change prices, with Change price.",
-};
+const READ_ONLY_HINT = {
+  sellingPrice: "You can't change the selling price.",
+  costPrice: "Only the owner can change the cost price.",
+} as const;
 
 function initialValues(product: ProductDetail | null, suggestedSku: string): ProductFormValues {
   return {
@@ -170,7 +166,7 @@ export function ProductForm({
     if (rule === "hidden") return null;
     const editable = isEditable(rule);
     const hint =
-      PRICE_HINT[rule] ??
+      (rule === "readOnly" ? READ_ONLY_HINT[name] : undefined) ??
       (name === "costPrice" ? "What one unit costs you." : "Price per unit, e.g. 1250 or 1,250.50");
     return field(
       name,
