@@ -2,7 +2,7 @@
 
 import type { UnitOfMeasure } from "@prisma/client";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LoaderCircle, Lock, PackagePlus } from "lucide-react";
+import { LoaderCircle, PackagePlus } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -21,9 +21,10 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ReadOnlyValue } from "@/components/ui/read-only-value";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDecimal } from "@/lib/money";
-import { UNIT_LABELS } from "@/lib/units";
+import { formatQuantity } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import { restockSchema, type RestockData, type RestockValues } from "@/lib/validators/restock";
 import { restockAction } from "@/server/actions/stock";
@@ -70,7 +71,15 @@ export function RestockButton({
         <span className="sr-only"> {product.name}</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md" data-testid="restock-dialog">
+        <DialogContent
+          className="sm:max-w-md"
+          data-testid="restock-dialog"
+          onOpenAutoFocus={(event) => {
+            // Straight to "Quantity arriving" (the current quantity is plain text).
+            event.preventDefault();
+            document.getElementById("restock-quantity")?.focus();
+          }}
+        >
           {/* Remount on open so the fields start from the current values. */}
           {open && <RestockForm product={product} onClose={() => setOpen(false)} />}
         </DialogContent>
@@ -94,7 +103,6 @@ function RestockForm({ product, onClose }: { product: RestockTarget; onClose: ()
     },
   });
   const { errors } = form.formState;
-  const unit = UNIT_LABELS[product.unit].toLowerCase();
 
   const submit = form.handleSubmit((data) => {
     const raw = form.getValues();
@@ -138,16 +146,11 @@ function RestockForm({ product, onClose }: { product: RestockTarget; onClose: ()
 
       {error && <FormAlert>{error}</FormAlert>}
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="restock-current">Current quantity</Label>
-        <Input
-          id="restock-current"
-          readOnly
-          aria-readonly
-          value={`${product.quantityInStock.toLocaleString("en-GB")} × ${unit}`}
-          className="bg-muted/60 text-muted-foreground tabular-nums"
-        />
-      </div>
+      <ReadOnlyValue
+        label="Current quantity"
+        value={formatQuantity(product.quantityInStock, product.unit)}
+        testId="restock-current"
+      />
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="restock-quantity">Quantity arriving *</Label>
@@ -155,7 +158,6 @@ function RestockForm({ product, onClose }: { product: RestockTarget; onClose: ()
           id="restock-quantity"
           inputMode="numeric"
           autoComplete="off"
-          autoFocus
           aria-invalid={!!errors.quantity}
           aria-describedby={errors.quantity ? "restock-quantity-error" : undefined}
           {...form.register("quantity")}
@@ -163,38 +165,35 @@ function RestockForm({ product, onClose }: { product: RestockTarget; onClose: ()
         {fieldError("quantity")}
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="restock-sellingPrice">Selling price</Label>
-        <div className="relative">
+      {canChangePrice ? (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="restock-sellingPrice">Selling price</Label>
           <Input
             id="restock-sellingPrice"
             inputMode="decimal"
             autoComplete="off"
-            readOnly={!canChangePrice}
-            aria-readonly={!canChangePrice || undefined}
             aria-invalid={!!errors.sellingPrice}
             aria-describedby={
               errors.sellingPrice ? "restock-sellingPrice-error" : "restock-sellingPrice-hint"
             }
-            className={cn(!canChangePrice && "bg-muted/60 pr-8 text-muted-foreground")}
             {...form.register("sellingPrice")}
           />
-          {!canChangePrice && (
-            <Lock
-              className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
+          {!errors.sellingPrice && (
+            <p id="restock-sellingPrice-hint" className="text-xs text-muted-foreground">
+              Change it only if the price has changed.
+            </p>
           )}
+          {fieldError("sellingPrice")}
         </div>
-        {!errors.sellingPrice && (
-          <p id="restock-sellingPrice-hint" className="text-xs text-muted-foreground">
-            {canChangePrice
-              ? "Change it only if the price has changed."
-              : "You can't change the price."}
-          </p>
-        )}
-        {fieldError("sellingPrice")}
-      </div>
+      ) : (
+        <ReadOnlyValue
+          label="Selling price"
+          value={format.money(product.sellingPrice)}
+          hint="You can't change the price."
+          locked
+          testId="restock-price"
+        />
+      )}
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="restock-note">Note (optional)</Label>

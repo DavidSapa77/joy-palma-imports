@@ -161,7 +161,7 @@ Every user still has a role (required when the user is created), and the matrix 
 
 **F11 — Staff page (client decision, Dec 2026; Owner/Manager, `report.staff`)**
 - Lists every user (name, role, active/deactivated) with today's number of sales and sales total, refreshed automatically every 30 seconds while open and when the window gets focus.
-- Each person's page: their sales for Today (default), This week, This month, This month so far or a custom range — number of sales, items sold and money from sales (completed sales only; voided sales listed separately, not in the totals), and each sale (time, receipt number linking to the sale, items, total, payment method).
+- Each person's page: their sales for Today (default), This week, This month or a custom range — number of sales, items sold and money from sales (completed sales only; voided sales listed separately, not in the totals), and each sale (time, receipt number linking to the sale, items, total, payment method).
 - **Print report:** a one-page "Sales report — <name> — <period>" with the business name, totals and the sales table.
 - **Requests from <name> (n)** opens the Requests list filtered to that person (`/requests?by=<userId>`); "No requests" when there are none.
 - The Staff Activity report stays: it compares everyone over any period, counts voids performed and exports CSV; its names open the Staff page.

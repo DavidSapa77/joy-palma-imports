@@ -8,19 +8,17 @@ import { type DateRange, DEFAULT_TIME_ZONE, getPeriodRange } from "@/lib/dates";
  * - today       — today (the default)
  * - thisWeek    — Monday to Sunday of this week
  * - thisMonth   — the whole calendar month
- * - monthToDate — the 1st of this month up to the end of today
  * - custom      — ?from=…&to=… read by the shared date parser (lib/date-filter.ts);
  *                 an unusable range falls back to Today.
  */
 
-export const STAFF_PERIODS = ["today", "thisWeek", "thisMonth", "monthToDate", "custom"] as const;
+export const STAFF_PERIODS = ["today", "thisWeek", "thisMonth", "custom"] as const;
 export type StaffPeriodKey = (typeof STAFF_PERIODS)[number];
 
 export const STAFF_PERIOD_LABELS: Readonly<Record<StaffPeriodKey, string>> = {
   today: "Today",
   thisWeek: "This week",
   thisMonth: "This month",
-  monthToDate: "This month so far",
   custom: "Custom range",
 };
 
@@ -54,11 +52,6 @@ export function staffPeriodRange(
     case "thisWeek":
     case "thisMonth":
       return getPeriodRange(period.key, timeZone, { now });
-    case "monthToDate": {
-      const month = getPeriodRange("thisMonth", timeZone, { now });
-      const today = getPeriodRange("today", timeZone, { now });
-      return { start: month.start, end: today.end };
-    }
     case "custom":
       return getPeriodRange("custom", timeZone, { from: period.from, to: period.to });
   }

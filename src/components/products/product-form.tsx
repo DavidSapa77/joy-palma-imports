@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LoaderCircle, Lock, Package } from "lucide-react";
+import { LoaderCircle, Package } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
@@ -10,11 +10,13 @@ import { toast } from "sonner";
 
 import { useCan, useAccess } from "@/components/auth/can";
 import { FormAlert } from "@/components/auth/form-alert";
+import { useFormatters } from "@/components/settings/settings-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ReadOnlyValue } from "@/components/ui/read-only-value";
 import {
   Select,
   SelectContent,
@@ -26,7 +28,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatDecimal } from "@/lib/money";
 import { isEditable, productPriceRules, type ProductFormMode } from "@/lib/product-rules";
 import { UNIT_LABELS, UNITS } from "@/lib/units";
-import { cn } from "@/lib/utils";
 import {
   withPriceRules,
   type ProductFormData,
@@ -86,6 +87,7 @@ export function ProductForm({
   const access = useAccess();
   const canReceiveStock = useCan("stock.in");
   const rules = useMemo(() => productPriceRules(access, mode), [access, mode]);
+  const format = useFormatters();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
@@ -164,32 +166,32 @@ export function ProductForm({
   const priceInput = (name: "sellingPrice" | "costPrice", label: string) => {
     const rule = rules[name];
     if (rule === "hidden") return null;
-    const editable = isEditable(rule);
+    if (!isEditable(rule)) {
+      // Plain text, not a locked input box: no cursor, no focus, skipped by Tab.
+      const stored = product?.[name];
+      return (
+        <ReadOnlyValue
+          label={label}
+          value={stored === undefined ? "—" : format.money(stored)}
+          hint={rule === "readOnly" ? READ_ONLY_HINT[name] : undefined}
+          locked
+          testId={`product-${name}`}
+        />
+      );
+    }
     const hint =
-      (rule === "readOnly" ? READ_ONLY_HINT[name] : undefined) ??
-      (name === "costPrice" ? "What one unit costs you." : "Price per unit, e.g. 1250 or 1,250.50");
+      name === "costPrice" ? "What one unit costs you." : "Price per unit, e.g. 1250 or 1,250.50";
     return field(
       name,
       rule === "required" ? `${label} *` : label,
-      <div className="relative">
-        <Input
-          id={`product-${name}`}
-          inputMode="decimal"
-          autoComplete="off"
-          readOnly={!editable}
-          aria-readonly={!editable || undefined}
-          aria-invalid={!!errors[name]}
-          aria-describedby={describedBy(name, true)}
-          className={cn(!editable && "bg-muted/60 pr-8 text-muted-foreground")}
-          {...form.register(name)}
-        />
-        {!editable && (
-          <Lock
-            className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-        )}
-      </div>,
+      <Input
+        id={`product-${name}`}
+        inputMode="decimal"
+        autoComplete="off"
+        aria-invalid={!!errors[name]}
+        aria-describedby={describedBy(name, true)}
+        {...form.register(name)}
+      />,
       hint,
     );
   };

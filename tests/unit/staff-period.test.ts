@@ -21,7 +21,7 @@ describe("staff page periods", () => {
   });
 
   it("ranges are half-open business days", () => {
-    const range = (key: "today" | "thisWeek" | "thisMonth" | "monthToDate") =>
+    const range = (key: "today" | "thisWeek" | "thisMonth") =>
       staffPeriodRange({ key, from: "", to: "" }, TZ, NOW);
     expect([iso(range("today").start), iso(range("today").end)]).toEqual([
       "2026-12-05T00:00:00.000Z",
@@ -35,11 +35,6 @@ describe("staff page periods", () => {
     expect([iso(range("thisMonth").start), iso(range("thisMonth").end)]).toEqual([
       "2026-12-01T00:00:00.000Z",
       "2027-01-01T00:00:00.000Z",
-    ]);
-    // So far: 1 Dec up to the end of today.
-    expect([iso(range("monthToDate").start), iso(range("monthToDate").end)]).toEqual([
-      "2026-12-01T00:00:00.000Z",
-      "2026-12-06T00:00:00.000Z",
     ]);
   });
 
@@ -76,7 +71,9 @@ describe("staff page periods", () => {
   });
 
   it("labels and query strings", () => {
-    expect(staffPeriodLabel({ key: "monthToDate", from: "", to: "" })).toBe("This month so far");
+    expect(staffPeriodLabel({ key: "thisMonth", from: "", to: "" })).toBe("This month");
+    // "This month so far" was removed (same as This month).
+    expect(parseStaffPeriod({ period: "monthToDate" }, { today }).key).toBe("today");
     expect(staffPeriodLabel({ key: "custom", from: "2026-11-01", to: "2026-11-30" })).toBe(
       "2026-11-01 – 2026-11-30",
     );

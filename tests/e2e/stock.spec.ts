@@ -104,7 +104,10 @@ test("a product that runs low after sales is restocked from the Stock page", asy
   await row.getByRole("button", { name: `Restock ${name}` }).click();
   const dialog = page.getByRole("dialog", { name: "Restock" });
   await expect(dialog).toContainText(name);
-  await expect(dialog.getByLabel("Current quantity")).toHaveValue("2 × piece");
+  // Plain text, not a box: focus goes straight to "Quantity arriving".
+  await expect(dialog.getByTestId("restock-current-value")).toHaveText("2 pieces");
+  await expect(dialog.getByRole("textbox", { name: /Current quantity/ })).toHaveCount(0);
+  await expect(dialog.getByLabel("Quantity arriving *")).toBeFocused();
   await expect(dialog.getByLabel("Selling price")).toHaveValue("150.00");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByText(/Enter how many arrived/)).toBeVisible();

@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ReadOnlyValue } from "@/components/ui/read-only-value";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDecimal, parseMoneyInput } from "@/lib/money";
 import { formatMarginPercent, marginPercent } from "@/lib/product-rules";
@@ -287,24 +288,29 @@ function ChangePriceForm({
           />
           {fieldError("sellingPrice")}
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="price-costPrice">New cost price</Label>
-          <Input
-            id="price-costPrice"
-            inputMode="decimal"
-            autoComplete="off"
-            readOnly={!canChangeCost}
-            aria-readonly={!canChangeCost || undefined}
-            className={cn(!canChangeCost && "bg-muted/60 text-muted-foreground")}
-            aria-invalid={!!errors.costPrice}
-            aria-describedby={errors.costPrice ? "price-costPrice-error" : undefined}
-            {...form.register("costPrice")}
+        {canChangeCost ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="price-costPrice">New cost price</Label>
+            <Input
+              id="price-costPrice"
+              inputMode="decimal"
+              autoComplete="off"
+              aria-invalid={!!errors.costPrice}
+              aria-describedby={errors.costPrice ? "price-costPrice-error" : undefined}
+              {...form.register("costPrice")}
+            />
+            {fieldError("costPrice")}
+          </div>
+        ) : (
+          <ReadOnlyValue
+            label="Cost price"
+            value={format.money(product.costPrice)}
+            hint="Only the owner can change the cost."
+            locked
+            testId="price-cost"
+            className="sm:self-end"
           />
-          {!canChangeCost && !errors.costPrice && (
-            <p className="text-xs text-muted-foreground">Only the owner can change the cost.</p>
-          )}
-          {fieldError("costPrice")}
-        </div>
+        )}
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="price-note">Note (optional)</Label>

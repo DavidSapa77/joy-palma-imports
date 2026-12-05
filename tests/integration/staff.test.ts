@@ -133,10 +133,10 @@ describe("one person's report", () => {
     ))!;
     expect(report.totals).toEqual({ salesCount: 0, itemsSold: 0, salesTotal: 0 });
     expect(report.voided).toEqual([]);
-    // This month so far includes today.
+    // This month includes today.
     const month = (await getStaffMemberReport(
       users.SELLER,
-      range({ period: "monthToDate" }),
+      range({ period: "thisMonth" }),
       roleAccess("OWNER"),
     ))!;
     expect(month.totals.salesCount).toBe(2);

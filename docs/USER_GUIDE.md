@@ -447,7 +447,7 @@ Month by month: **revenue**, **cost of goods**, **discounts**, **gross profit** 
 Owner and managers: tap **Staff** in the menu.
 
 - You see everyone with **today's number of sales** and **today's total**. The page updates by itself every 30 seconds, so you can leave it open.
-- Tap a name to see that person's sales. Choose **Today**, **This week**, **This month**, **This month so far**, or pick dates and tap **Show custom range**.
+- Tap a name to see that person's sales. Choose **Today**, **This week**, **This month**, or pick dates and tap **Show custom range**.
 - The totals count only completed sales. **Voided sales** are listed underneath and are not counted.
 - Tap a receipt number to open the sale.
 - **Print report** prints a one-page "Sales report — name — period".

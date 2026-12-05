@@ -149,7 +149,9 @@ test("Manager creates a product (cost required), then changes its selling price 
   const price = page.getByLabel("Selling price *");
   await expect(price).toHaveValue("99.00");
   await expect(price).toBeEditable();
-  await expect(page.getByLabel("Cost price")).toHaveAttribute("readonly", "");
+  // The cost is plain text, not a locked box.
+  await expect(page.getByTestId("product-costPrice-value")).toHaveText("₵60.00");
+  await expect(page.getByRole("textbox", { name: /Cost price/ })).toHaveCount(0);
   await expect(page.getByText("Only the owner can change the cost price")).toBeVisible();
   await price.fill("105");
   await page.getByLabel("Name *").fill(`${name} (renamed)`);

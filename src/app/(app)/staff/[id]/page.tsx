@@ -29,7 +29,7 @@ import { getStaffMemberReport, type StaffSaleRow } from "@/server/queries/staff"
 
 export const metadata: Metadata = { title: "Staff · Joy Palma Imports" };
 
-const PRESETS: StaffPeriodKey[] = ["today", "thisWeek", "thisMonth", "monthToDate"];
+const PRESETS: StaffPeriodKey[] = ["today", "thisWeek", "thisMonth"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "2026-12-05" → "5 Dec 2026" (a calendar day, no time zone involved). */
 const formatDay = (iso: string) => {

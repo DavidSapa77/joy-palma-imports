@@ -141,7 +141,7 @@ test("Owner: stat cards, sales chart and lines, ledger, price history, requests,
   await page.getByRole("button", { name: `Restock ${toaster.name}` }).click();
   const restock = page.getByRole("dialog", { name: "Restock" });
   await expect(restock).toContainText(toaster.name);
-  await expect(restock.getByLabel("Current quantity")).toHaveValue("26 × piece");
+  await expect(restock.getByTestId("restock-current-value")).toHaveText("26 pieces");
   await expect(restock.getByLabel("Selling price")).toHaveValue("275.00");
   await expectNoHorizontalScroll(page);
   await restock.getByRole("button", { name: "Cancel" }).click();
