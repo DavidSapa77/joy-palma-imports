@@ -1,11 +1,24 @@
 name: CI
 
+# Docs-only changes don't need CI.
 on:
   push:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
 
 permissions:
   contents: read
+
+# Storage (GitHub Actions storage is shared by the whole account):
+# - one cache only: the pnpm store, keyed on pnpm-lock.yaml by setup-node and
+#   shared by both jobs (no per-run caches, no Next.js build cache);
+# - no artifacts. If one is ever added, upload it only on failure
+#   (`if: failure()`) with `retention-days: 3`.
 
 # Cancel superseded runs on the same branch / PR.
 concurrency:
