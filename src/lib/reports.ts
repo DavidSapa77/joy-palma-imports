@@ -1,10 +1,9 @@
-import type { RequestStatus } from "@prisma/client";
 
 import { dateRangeWhere, parseDateRange } from "@/lib/date-filter";
 import { getPeriodRange, toBusinessDate, type DateRange, type PeriodPreset } from "@/lib/dates";
 import { type Access, can, type Permission } from "@/lib/permissions";
 import { RESTOCK_ACTIONS, type RestockAction } from "@/lib/report-math";
-import { REQUEST_STATUSES } from "@/lib/request-rules";
+import { REQUEST_STATUS_FILTERS, type RequestStatusFilter } from "@/lib/request-rules";
 
 /**
  * Reports hub and report pages (UI spec §4.13): which reports exist, who may
@@ -166,7 +165,7 @@ export type ReportParams = {
   reset: boolean;
   category: string;
   sort: BestSellerSortParam;
-  status: RequestStatus | "ALL";
+  status: RequestStatusFilter | "ALL";
   action: RestockAction | "";
   /** Seasonality: a calendar year, or 0 for the last 12 months. */
   year: number;
@@ -223,7 +222,7 @@ export function parseReportParams(
     reset,
     category: /^[a-z0-9]{1,64}$/i.test(category) ? category : "",
     sort: oneOf(BEST_SELLER_SORT_PARAMS, input.sort, "quantity"),
-    status: oneOf([...REQUEST_STATUSES, "ALL"] as const, input.status, "OPEN"),
+    status: oneOf([...REQUEST_STATUS_FILTERS, "ALL"] as const, input.status, "OPEN"),
     action: oneOf([...RESTOCK_ACTIONS, ""] as const, input.action, ""),
     year,
     showAll: hasRowPreview(report) && text(input.show) === "all",

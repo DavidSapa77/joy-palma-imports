@@ -28,7 +28,11 @@ import {
   type ReportDefinition,
   type ReportParams,
 } from "@/lib/reports";
-import { groupStatusSummary, REQUEST_STATUS_LABELS, REQUEST_STATUSES } from "@/lib/request-rules";
+import {
+  groupStatusSummary,
+  REQUEST_STATUS_FILTER_LABELS,
+  REQUEST_STATUS_FILTERS,
+} from "@/lib/request-rules";
 import { requestListQuery } from "@/lib/validators/request";
 import { cn } from "@/lib/utils";
 import { SLOW_MOVER_MAX_UNITS } from "@/server/queries/reports";
@@ -600,7 +604,7 @@ function MostRequested({
   toDate,
   rows,
 }: ViewProps & { rows: DataOf<"most-requested">["rows"] }) {
-  const statuses = [...REQUEST_STATUSES, "ALL"] as const;
+  const statuses = [...REQUEST_STATUS_FILTERS, "ALL"] as const;
   const top = rows.slice(0, 10);
   const { shown } = previewRows(rows, params.showAll);
   const groupHref = (key: string) =>
@@ -616,7 +620,7 @@ function MostRequested({
         label="Status"
         options={statuses.map((s) => ({
           key: s,
-          label: s === "ALL" ? "Any status" : REQUEST_STATUS_LABELS[s],
+          label: s === "ALL" ? "Any status" : REQUEST_STATUS_FILTER_LABELS[s],
           href: `${path}${reportQuery(report, params, { status: s })}`,
           current: params.status === s,
         }))}

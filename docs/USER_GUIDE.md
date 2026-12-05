@@ -174,6 +174,17 @@ If the item **is in stock**, the app tells you, so you can sell it instead.
 
 Sales staff can see what they logged today under **My requests today**.
 
+**Replies.** When the owner or a manager answers, the reply appears in **Replies to your requests** at the top of your Dashboard (and on the New Sale screen). New replies are highlighted. The status tells you where it stands: **Pending** (not looked at yet), **Being reviewed**, **Coming soon** (often with an expected date), **Now in stock** (you can sell it now) or **Not available**.
+
+### Answering requests (owner and manager)
+
+- New requests appear in a yellow box at the top of your Dashboard ("New request from Kojo: Rice cooker ×2 — **View**"). The **Requests** menu item shows how many are Pending.
+- Tap **View** (or **Reply** next to any request on the Requests page). Choose a status, type a short message and, for **Coming soon**, an expected date if you know it. Tap **Send reply**. To answer everyone who asked for the same item, use **Reply to all … open**.
+- When the item arrives, choose **Now in stock**:
+  - If we already sell it, type the **Quantity arriving** (and a new price if it changed) and tap **Mark now in stock**. The stock goes up as with Restock.
+  - If it's new, tap **Register product**. The product form opens with the name filled in: add the price, cost and **Quantity arriving**, then tap **Register and mark in stock**.
+  - Whoever asked gets a message like "Air fryer is now in stock — 6 available at ₵850.00. You can start selling it."
+
 ![Log a customer request dialog](images/user-guide/request.png)
 
 *Logging an item the shop doesn't carry, with the quantity wanted and a note.*

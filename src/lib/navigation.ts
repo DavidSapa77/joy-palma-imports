@@ -32,6 +32,11 @@ export const SIDEBAR_COOKIE = "jpi-sidebar";
 export type NavLink = { key: string; label: string; href: string; icon: LucideIcon };
 /** Counts shown next to menu items, by key (e.g. products that need restocking on "Stock"). */
 export type NavBadges = Readonly<Partial<Record<string, number>>>;
+/** What a badge counts, for screen readers ("3 pending"). */
+export const NAV_BADGE_LABELS: Readonly<Record<string, string>> = {
+  stock: "need restocking",
+  requests: "pending",
+};
 export type NavItem = NavLink & { children?: readonly NavLink[] };
 
 export const NAV_ITEMS: readonly NavItem[] = [

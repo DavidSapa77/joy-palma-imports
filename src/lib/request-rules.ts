@@ -11,16 +11,85 @@ import type { RequestStatus } from "@prisma/client";
  */
 
 export const REQUEST_STATUSES = [
-  "OPEN",
-  "FULFILLED",
-  "DISMISSED",
+  "PENDING",
+  "REVIEWING",
+  "COMING_SOON",
+  "IN_STOCK",
+  "NOT_AVAILABLE",
 ] as const satisfies readonly RequestStatus[];
 
+/** Plain words (client decision, Dec 2026). */
 export const REQUEST_STATUS_LABELS: Readonly<Record<RequestStatus, string>> = {
-  OPEN: "Open",
-  FULFILLED: "Fulfilled",
-  DISMISSED: "Dismissed",
+  PENDING: "Pending",
+  REVIEWING: "Being reviewed",
+  COMING_SOON: "Coming soon",
+  IN_STOCK: "Now in stock",
+  NOT_AVAILABLE: "Not available",
 };
+
+export const REQUEST_STATUS_VARIANT = {
+  PENDING: "warning",
+  REVIEWING: "secondary",
+  COMING_SOON: "default",
+  IN_STOCK: "success",
+  NOT_AVAILABLE: "outline",
+} as const satisfies Record<RequestStatus, string>;
+
+/** Still wanted: not yet in stock and not turned down. */
+export const OPEN_REQUEST_STATUSES = [
+  "PENDING",
+  "REVIEWING",
+  "COMING_SOON",
+] as const satisfies readonly RequestStatus[];
+
+/** Status filters: one status, or "OPEN" for every still-open one. */
+export const REQUEST_STATUS_FILTERS = ["OPEN", ...REQUEST_STATUSES] as const;
+export type RequestStatusFilter = (typeof REQUEST_STATUS_FILTERS)[number];
+export const REQUEST_STATUS_FILTER_LABELS: Readonly<Record<RequestStatusFilter, string>> = {
+  OPEN: "Still open",
+  ...REQUEST_STATUS_LABELS,
+};
+
+/** The Prisma `status` condition for a filter. */
+export function requestStatusCondition(
+  filter: RequestStatusFilter,
+): RequestStatus | { in: RequestStatus[] } {
+  return filter === "OPEN" ? { in: [...OPEN_REQUEST_STATUSES] } : filter;
+}
+
+/** Statuses an Owner/Manager may reply with ("Now in stock" goes through stock). */
+export const REPLY_STATUSES = [
+  "REVIEWING",
+  "COMING_SOON",
+  "NOT_AVAILABLE",
+  "PENDING",
+] as const satisfies readonly RequestStatus[];
+
+export const MAX_REPLY_MESSAGE = 300;
+
+export const emptyStatusCounts = (): Record<RequestStatus, number> => ({
+  PENDING: 0,
+  REVIEWING: 0,
+  COMING_SOON: 0,
+  IN_STOCK: 0,
+  NOT_AVAILABLE: 0,
+});
+
+/** The automatic message to the requester once the item is in stock. */
+export function inStockMessage(product: string, available: number, price: string): string {
+  return `${product} is now in stock — ${available.toLocaleString("en-GB")} available at ${price}. You can start selling it.`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** An expected date (a calendar day stored at UTC midnight): "12 Dec 2026". */
+export function expectedDateText(date: Date): string {
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+}
+
+/** Unread for the requester: a reply newer than the last time they saw their replies. */
+export function hasUnreadReply(r: { lastReplyAt: Date | null; replyReadAt: Date | null }): boolean {
+  return r.lastReplyAt !== null && (r.replyReadAt === null || r.replyReadAt < r.lastReplyAt);
+}
 
 export const MAX_ITEM_NAME = 120;
 export const MAX_REQUEST_NOTE = 500;
@@ -45,6 +114,20 @@ export type RequestRowForGrouping = {
   status: RequestStatus;
   requestedAt: Date;
   loggedByName: string;
+  /** Null: no Owner/Manager has opened it yet. */
+  seenAt?: Date | null;
+  expectedDate?: Date | null;
+  /** Reply history, newest first (only loaded for the Requests page). */
+  replies?: RequestReplyView[];
+};
+
+export type RequestReplyView = {
+  status: RequestStatus;
+  message: string;
+  expectedDate: Date | null;
+  automatic: boolean;
+  createdAt: Date;
+  byName: string;
 };
 
 export type GroupProduct = {
@@ -52,6 +135,8 @@ export type GroupProduct = {
   name: string;
   quantityInStock: number;
   isArchived: boolean;
+  /** Pesewas; loaded for the Requests page ("Now in stock"). */
+  sellingPrice?: number;
 };
 
 export type RequestGroup = {
@@ -106,7 +191,7 @@ export function groupRequests(
         quantityWanted: 0,
         firstAt: row.requestedAt,
         lastAt: row.requestedAt,
-        statusCounts: { OPEN: 0, FULFILLED: 0, DISMISSED: 0 },
+        statusCounts: emptyStatusCounts(),
         requests: [],
       };
       groups.set(key, group);
@@ -148,7 +233,7 @@ function commonSpelling(requests: readonly RequestRowForGrouping[]): string {
   )[0]![0];
 }
 
-/** "2 open · 1 fulfilled", or the single status when they all agree. */
+/** "2 pending · 1 coming soon", or the single status when they all agree. */
 export function groupStatusSummary(counts: Record<RequestStatus, number>): string {
   const parts = REQUEST_STATUSES.filter((s) => counts[s] > 0).map(
     (s) => `${counts[s]} ${REQUEST_STATUS_LABELS[s].toLowerCase()}`,

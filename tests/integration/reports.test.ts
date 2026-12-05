@@ -251,7 +251,7 @@ beforeAll(async () => {
         requestedAt: string,
         item: { productId: string } | { itemName: string },
         quantityWanted: number | null,
-        status: "OPEN" | "FULFILLED" | "DISMISSED" = "OPEN",
+        status: "PENDING" | "COMING_SOON" | "IN_STOCK" | "NOT_AVAILABLE" = "PENDING",
       ) =>
         tx.customerRequest.create({
           data: {
@@ -267,13 +267,14 @@ beforeAll(async () => {
           },
         });
       await request("2023-01-10T10:00:00Z", { productId: ids.iron }, 2);
-      await request("2023-02-05T10:00:00Z", { productId: ids.iron }, 1);
+      // Coming soon still counts as open.
+      await request("2023-02-05T10:00:00Z", { productId: ids.iron }, 1, "COMING_SOON");
       await request("2023-02-20T10:00:00Z", { productId: ids.iron }, null);
       await request("2023-02-10T10:00:00Z", { itemName: `Rice cooker ${run}` }, 3);
       await request("2023-02-12T10:00:00Z", { itemName: `rice  COOKER ${run}` }, 1);
-      await request("2023-02-15T10:00:00Z", { itemName: `Rice cooker ${run}` }, null, "FULFILLED");
+      await request("2023-02-15T10:00:00Z", { itemName: `Rice cooker ${run}` }, null, "IN_STOCK");
       await request("2023-01-15T10:00:00Z", { itemName: `Air fryer ${run}` }, null);
-      await request("2023-02-25T10:00:00Z", { productId: ids.blender }, 1, "DISMISSED");
+      await request("2023-02-25T10:00:00Z", { productId: ids.blender }, 1, "NOT_AVAILABLE");
       // Outside every period below except the December ones.
       await request("2022-12-01T10:00:00Z", { itemName: `Air fryer ${run}` }, 4);
     },
@@ -683,7 +684,7 @@ describe("getMostRequested", () => {
       key: `product:${ids.iron}`,
       productId: ids.iron,
       lastRequestedAt: at("2023-02-20T10:00:00Z"),
-      statusCounts: { OPEN: 3, FULFILLED: 0, DISMISSED: 0 },
+      statusCounts: { PENDING: 2, REVIEWING: 0, COMING_SOON: 1, IN_STOCK: 0, NOT_AVAILABLE: 0 },
     });
   });
 
@@ -695,10 +696,16 @@ describe("getMostRequested", () => {
       [`product:${ids.blender}`, 1], // tie on 1: 25 Feb before 15 Jan
       [`text:air fryer ${run}`, 1],
     ]);
-    expect(all[1]!.statusCounts).toEqual({ OPEN: 2, FULFILLED: 1, DISMISSED: 0 });
+    expect(all[1]!.statusCounts).toEqual({
+      PENDING: 2,
+      REVIEWING: 0,
+      COMING_SOON: 0,
+      IN_STOCK: 1,
+      NOT_AVAILABLE: 0,
+    });
     const dismissed = await reports.getMostRequested(
       JAN_FEB,
-      { status: "DISMISSED" },
+      { status: "NOT_AVAILABLE" },
       ctx("OWNER"),
     );
     expect(dismissed.map((r) => r.key)).toEqual([`product:${ids.blender}`]);

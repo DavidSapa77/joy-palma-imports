@@ -203,7 +203,10 @@ The separate Stock-In, Adjustments and Movements pages were removed to keep stoc
 
 ### 4.12 Requests (unmet demand)
 - **Log request** (quick dialog, Sales can use): "What did the customer ask for?" — combobox that matches existing products *or* accepts free text; quantity (optional); note. One-tap save. Banner when chosen product is in stock: "This item is in stock (12) — record a sale instead?"
-- List: Item, times requested, last requested, qty wanted, linked product, status. Grouped by item name (case-insensitive). Owner/Manager can mark Fulfilled/Dismissed.
+- List: Item, times requested, last requested, qty wanted, linked product, status. Grouped by item name (case-insensitive). Status filter: Still open, or one status (Pending · Being reviewed · Coming soon · Now in stock · Not available). Each request shows its replies (status, time, who, message, expected date) and a **New** badge until an Owner/Manager opens it.
+- **Reply** (Owner/Manager; per request, or **Reply to all N open** per item): status radios, Message * (≤300), Expected date (Coming soon only). **Now in stock**: catalogue item → In stock now (plain text), Quantity arriving (blank = already on the shelf), Selling price (editable for Owner/Manager) → **Mark now in stock**; new item → **Register product** swaps the dialog to the product form (name pre-filled, "Quantity arriving *" ≥ 1) → **Register and mark in stock**. Both send the automatic "<Product> is now in stock — N available at ₵price. You can start selling it." message.
+- **Dashboard alert** (Owner/Manager): "N new requests" banner listing unseen ones — "New request from Kojo: Rice cooker ×2 — View" → `/requests?request=<id>` (that item's group, expanded, the request highlighted; opening marks it seen). **Requests** menu item: count of Pending requests.
+- **Replies to your requests** card (requester's dashboard; Sales Staff also under the New Sale cart): per request the latest status badge, message (+ expected date), who/when; unread ones highlighted with "New" until shown once.
 
 ### 4.13 Reports hub
 - Landing grid of report cards with icon, title, one-line description.

@@ -5,7 +5,7 @@ import { toBusinessDate } from "@/lib/dates";
 import { formatDecimal } from "@/lib/money";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { RESTOCK_ACTION_LABELS, type RestockAction } from "@/lib/report-math";
-import { REQUEST_STATUS_LABELS } from "@/lib/request-rules";
+import { REQUEST_STATUS_LABELS, REQUEST_STATUSES } from "@/lib/request-rules";
 
 /**
  * Report CSV exports (UI spec §4.13, "Export CSV"). Pure: the export route
@@ -236,9 +236,7 @@ export function reportCsv(report: CsvReport, access: CsvAccess, options: CsvOpti
           "Quantity wanted",
           "In catalogue",
           "In stock",
-          REQUEST_STATUS_LABELS.OPEN,
-          REQUEST_STATUS_LABELS.FULFILLED,
-          REQUEST_STATUS_LABELS.DISMISSED,
+          ...REQUEST_STATUSES.map((s) => REQUEST_STATUS_LABELS[s]),
           "Last requested",
         ],
         report.rows.map((r): CsvValue[] => [
@@ -247,9 +245,7 @@ export function reportCsv(report: CsvReport, access: CsvAccess, options: CsvOpti
           r.quantityWanted,
           r.inCatalogue,
           r.inStock ?? "",
-          r.statusCounts.OPEN,
-          r.statusCounts.FULFILLED,
-          r.statusCounts.DISMISSED,
+          ...REQUEST_STATUSES.map((s) => r.statusCounts[s]),
           day(r.lastRequestedAt, options.timeZone),
         ]),
       );

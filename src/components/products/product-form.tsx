@@ -34,6 +34,7 @@ import {
   type ProductFormValues,
 } from "@/lib/validators/product-form";
 import { createProductAction, updateProductAction } from "@/server/actions/products";
+import { registerFromRequestAction } from "@/server/actions/requests";
 import type { CategoryOption } from "@/server/queries/categories";
 import type { ProductDetail } from "@/server/queries/products";
 
@@ -46,9 +47,13 @@ const READ_ONLY_HINT = {
   costPrice: "Only the owner can change the cost price.",
 } as const;
 
-function initialValues(product: ProductDetail | null, suggestedSku: string): ProductFormValues {
+function initialValues(
+  product: ProductDetail | null,
+  suggestedSku: string,
+  initialName = "",
+): ProductFormValues {
   return {
-    name: product?.name ?? "",
+    name: product?.name ?? initialName,
     sku: product?.sku ?? suggestedSku,
     suggestedSku: product ? "" : suggestedSku,
     categoryId: product?.categoryId ?? "",
@@ -74,6 +79,8 @@ export function ProductForm({
   categories,
   suggestedSku,
   defaultLowStockThreshold,
+  initialName,
+  fromRequest,
 }: {
   mode: ProductFormMode;
   /** The product being edited (null when creating). */
@@ -82,6 +89,13 @@ export function ProductForm({
   categories: CategoryOption[];
   suggestedSku: string;
   defaultLowStockThreshold: number;
+  /** Pre-filled name (registering a requested item). */
+  initialName?: string;
+  /**
+   * Registering an item customers asked for (Requests page): saved with
+   * registerFromRequestAction, which also marks those requests "Now in stock".
+   */
+  fromRequest?: { requestIds: string[]; onDone: () => void; onCancel: () => void };
 }) {
   const router = useRouter();
   const access = useAccess();
@@ -96,7 +110,7 @@ export function ProductForm({
 
   const form = useForm<ProductFormValues, unknown, ProductFormData>({
     resolver: zodResolver(withPriceRules(rules)),
-    defaultValues: initialValues(product, suggestedSku),
+    defaultValues: initialValues(product, suggestedSku, initialName),
   });
   const { errors } = form.formState;
   const removeImage = form.watch("removeImage") === "on";
@@ -114,11 +128,14 @@ export function ProductForm({
     if (product) formData.set("productId", product.id);
     const file = fileRef.current?.files?.[0];
     if (file && !removeImage) formData.set("imageFile", file);
+    for (const id of fromRequest?.requestIds ?? []) formData.append("requestIds", id);
 
     startTransition(async () => {
       const result = product
         ? await updateProductAction(formData)
-        : await createProductAction(formData);
+        : fromRequest
+          ? await registerFromRequestAction(formData)
+          : await createProductAction(formData);
       if (!result.ok) {
         const fieldErrors = Object.entries(result.fieldErrors ?? {});
         setError(fieldErrors.length ? null : result.error);
@@ -130,6 +147,12 @@ export function ProductForm({
         return;
       }
       setError(null);
+      if (fromRequest) {
+        toast.success(`${"name" in result ? result.name : "Product"} added — marked now in stock`);
+        fromRequest.onDone();
+        router.refresh();
+        return;
+      }
       toast.success("sku" in result ? `${result.name} added` : "Product saved");
       router.push(`/products/${result.productId}`);
     });
@@ -317,7 +340,7 @@ export function ProductForm({
             canReceiveStock &&
             field(
               "startingQuantity",
-              "Starting quantity",
+              fromRequest ? "Quantity arriving *" : "Starting quantity",
               <Input
                 id="product-startingQuantity"
                 inputMode="numeric"
@@ -328,7 +351,9 @@ export function ProductForm({
                 aria-describedby={describedBy("startingQuantity", true)}
                 {...form.register("startingQuantity")}
               />,
-              "How many are in the shop now. Leave blank for 0.",
+              fromRequest
+                ? "How many arrived (at least 1)."
+                : "How many are in the shop now. Leave blank for 0.",
             )}
           {field(
             "lowStockThreshold",
@@ -394,12 +419,18 @@ export function ProductForm({
         </Section>
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button asChild variant="outline">
-            <Link href={product ? `/products/${product.id}` : "/products"}>Cancel</Link>
-          </Button>
+          {fromRequest ? (
+            <Button type="button" variant="outline" onClick={fromRequest.onCancel}>
+              Back
+            </Button>
+          ) : (
+            <Button asChild variant="outline">
+              <Link href={product ? `/products/${product.id}` : "/products"}>Cancel</Link>
+            </Button>
+          )}
           <Button type="submit" disabled={pending}>
             {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-            {product ? "Save changes" : "Add product"}
+            {product ? "Save changes" : fromRequest ? "Register and mark in stock" : "Add product"}
           </Button>
         </div>
       </form>

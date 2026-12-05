@@ -48,7 +48,7 @@ const { voidSaleAction } = await import("@/server/actions/sales");
 const userActions = await import("@/server/actions/users");
 const { saveSettingsAction } = await import("@/server/actions/settings");
 const { createCategoryAction } = await import("@/server/actions/categories");
-const { setRequestStatusAction } = await import("@/server/actions/requests");
+const { replyToRequestsAction } = await import("@/server/actions/requests");
 const reportExport = await import("@/app/(app)/reports/[report]/export/route");
 
 let prisma: PrismaClient;
@@ -176,9 +176,14 @@ const CALLS: {
     call: exportCsv,
   },
   {
-    name: "mark a request fulfilled",
+    name: "reply to a request",
     needs: ["request.manage"],
-    call: () => setRequestStatusAction({ requestIds: [ids.request], status: "FULFILLED" }),
+    call: () =>
+      replyToRequestsAction({
+        requestIds: [ids.request],
+        status: "NOT_AVAILABLE",
+        message: "Not made any more",
+      }),
   },
   {
     name: "add a user",
@@ -248,6 +253,7 @@ async function snapshot() {
       prisma.category.count(),
       prisma.user.count(),
       prisma.userPermissionOverride.count({ where: { userId: { in: [ids.ama, ids.kofi] } } }),
+      prisma.requestReply.count(),
     ]),
   ]);
   return { product, sale, request, kofi, setting, counts };
@@ -367,7 +373,7 @@ describe("after the Owner gives the matching permission", () => {
     expect(after.product.sellingPrice).toBe(6_000);
     expect(after.product.costPrice).toBe(3_100);
     expect(after.sale.status).toBe("VOIDED");
-    expect(after.request.status).toBe("FULFILLED");
+    expect(after.request.status).toBe("NOT_AVAILABLE");
     expect(await prisma.category.count({ where: { name: `Guard category ${run}` } })).toBe(1);
   });
 });

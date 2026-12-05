@@ -17,6 +17,8 @@ import {
   TrendCard,
 } from "@/components/dashboard/dashboard-cards";
 import { LogRequestButton } from "@/components/requests/log-request-dialog";
+import { MyReplies } from "@/components/requests/my-replies";
+import { NewRequestsAlert } from "@/components/requests/new-requests-alert";
 import { Button } from "@/components/ui/button";
 import {
   DASHBOARD_PERIOD_LABELS,
@@ -29,9 +31,13 @@ import {
 import { guardRoute } from "@/lib/route-guard.server";
 import { cn } from "@/lib/utils";
 import { dashboardAccess, type DashboardContext } from "@/server/queries/dashboard";
-import { listRequestProductOptions } from "@/server/queries/requests";
+import {
+  listMyReplies,
+  listRequestProductOptions,
+  listUnseenRequests,
+} from "@/server/queries/requests";
 import { getFormatters, getSettings } from "@/server/queries/settings";
-import { accessOf } from "@/lib/permissions";
+import { accessOf, can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Dashboard · Joy Palma Imports" };
 
@@ -61,12 +67,18 @@ export default async function DashboardPage({
     defaultLowStockThreshold: settings.defaultLowStockThreshold,
   };
   const hello = `${greeting(now, settings.timeZone)}, ${firstName(user.name)}`;
+  // Requests: new ones for Owner/Manager (alert), replies for whoever logged them.
+  const [unseen, replies] = await Promise.all([
+    can(user, "request.manage") ? listUnseenRequests(accessOf(user)) : null,
+    can(user, "request.create") ? listMyReplies(user.id) : [],
+  ]);
 
   if (!access.business) {
     const products = access.logRequest ? await listRequestProductOptions() : [];
     return (
       <div className="flex flex-col gap-4" data-testid="sales-dashboard">
         <h2 className="text-lg font-semibold">{hello}</h2>
+        <MyReplies rows={replies} />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           {access.newSale && (
             <Button asChild className="h-14 text-base sm:h-12 sm:px-6">
@@ -119,6 +131,9 @@ export default async function DashboardPage({
           ))}
         </nav>
       </div>
+
+      {unseen && <NewRequestsAlert rows={unseen.rows} total={unseen.total} />}
+      <MyReplies rows={replies} />
 
       <section
         aria-label="Key figures"

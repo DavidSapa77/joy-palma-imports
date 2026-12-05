@@ -60,10 +60,14 @@ enum AdjustmentReason {
   OTHER
 }
 
+/// Plain-word statuses (client decision, Dec 2026). Migrated from
+/// OPEN → PENDING, FULFILLED → IN_STOCK, DISMISSED → NOT_AVAILABLE.
 enum RequestStatus {
-  OPEN
-  FULFILLED
-  DISMISSED
+  PENDING
+  REVIEWING
+  COMING_SOON
+  IN_STOCK
+  NOT_AVAILABLE
 }
 
 enum PermissionEffect {
@@ -102,6 +106,7 @@ model User {
   adjustments     StockAdjustment[]
   movements       StockMovement[]
   requests        CustomerRequest[]
+  requestReplies  RequestReply[]
   priceChanges    PriceHistory[]
   auditLogs       AuditLog[]
 
@@ -273,20 +278,47 @@ model StockMovement {
 }
 
 model CustomerRequest {
-  id             String        @id @default(cuid())
+  id             String         @id @default(cuid())
   productId      String?
-  product        Product?      @relation(fields: [productId], references: [id])
+  product        Product?       @relation(fields: [productId], references: [id])
   itemName       String
   quantityWanted Int?
   note           String?
-  status         RequestStatus @default(OPEN)
-  requestedAt    DateTime      @default(now())
+  status         RequestStatus  @default(PENDING)
+  requestedAt    DateTime       @default(now())
   loggedById     String
-  loggedBy       User          @relation(fields: [loggedById], references: [id])
+  loggedBy       User           @relation(fields: [loggedById], references: [id])
+  /// First time an Owner/Manager opened it (null: new — on the dashboard alert).
+  seenAt         DateTime?
+  /// Latest "Coming soon" date, if one was given.
+  expectedDate   DateTime?      @db.Date
+  /// Latest reply, and when the person who logged it last saw the replies.
+  lastReplyAt    DateTime?
+  replyReadAt    DateTime?
+  replies        RequestReply[]
 
   @@index([itemName])
   @@index([productId])
   @@index([requestedAt])
+  @@index([seenAt])
+  @@index([loggedById, lastReplyAt])
+}
+
+/// A reply to a customer request: who, when, the status set and a short message.
+/// Never deleted (history). `automatic` marks the "now in stock" message.
+model RequestReply {
+  id           String          @id @default(cuid())
+  requestId    String
+  request      CustomerRequest @relation(fields: [requestId], references: [id])
+  status       RequestStatus
+  message      String
+  expectedDate DateTime?       @db.Date
+  automatic    Boolean         @default(false)
+  createdById  String
+  createdBy    User            @relation(fields: [createdById], references: [id])
+  createdAt    DateTime        @default(now())
+
+  @@index([requestId, createdAt])
 }
 
 model AuditLog {

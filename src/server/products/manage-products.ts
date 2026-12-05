@@ -158,12 +158,22 @@ function changedFields(before: ProductSnapshot, after: ProductSnapshot) {
  * same transaction as the product's first stock-in at its cost price, so the
  * stock ledger stays complete.
  */
-export async function createProductAs(
+export async function createProductAs<T = undefined>(
   db: PrismaClient,
   actor: ProductActor,
   data: ProductFormData,
   imageUrl: string | null = null,
-  { timeZone = DEFAULT_TIME_ZONE }: { timeZone?: string } = {},
+  {
+    timeZone = DEFAULT_TIME_ZONE,
+    then,
+  }: {
+    timeZone?: string;
+    /** More work in the same transaction (registering a requested item). */
+    then?: (
+      tx: TransactionClient,
+      product: ProductSnapshot & { quantityInStock: number },
+    ) => Promise<T>;
+  } = {},
 ) {
   assertCan(actor, "product.edit");
   const startingQuantity = data.startingQuantity ?? 0;
@@ -215,7 +225,9 @@ export async function createProductAs(
         after: startingQuantity > 0 ? { ...after, startingQuantity } : after,
         ipAddress: actor.ipAddress,
       });
-      return { ...after, quantityInStock: startingQuantity };
+      const product = { ...after, quantityInStock: startingQuantity };
+      const extra = then ? await then(tx, product) : (undefined as T);
+      return Object.assign(product, { extra });
     }),
   );
 }

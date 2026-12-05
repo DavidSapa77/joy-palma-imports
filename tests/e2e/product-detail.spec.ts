@@ -124,7 +124,7 @@ test("Owner: stat cards, sales chart and lines, ledger, price history, requests,
   await openTab(page, "Requests");
   const requests = entries(page, project, "request");
   await expect(requests).toHaveCount(1);
-  await expect(requests.first()).toContainText("Open");
+  await expect(requests.first()).toContainText("Pending");
   await expect(requests.first()).toContainText("Wants the red one");
   await expectNoHorizontalScroll(page);
 

@@ -32,7 +32,11 @@ import {
   type Season,
   type YearlyPeak,
 } from "@/lib/report-math";
-import type { RequestGroup } from "@/lib/request-rules";
+import {
+  requestStatusCondition,
+  type RequestGroup,
+  type RequestStatusFilter,
+} from "@/lib/request-rules";
 import { loadRequestGroups } from "@/server/queries/requests";
 
 /**
@@ -752,8 +756,8 @@ export type MostRequestedRow = {
 };
 
 export type MostRequestedOptions = {
-  /** Default "OPEN" (DATABASE_MODEL §7); "ALL" for every status. */
-  status?: RequestStatus | "ALL";
+  /** Default "OPEN" (still open: pending, being reviewed, coming soon); "ALL" for every status. */
+  status?: RequestStatusFilter | "ALL";
   /** Default 20. */
   limit?: number;
 };
@@ -780,7 +784,7 @@ export async function getMostRequested(
   const status = options.status ?? "OPEN";
   const groups = await loadRequestGroups({
     requestedAt: { gte: range.start, lt: range.end },
-    ...(status === "ALL" ? {} : { status }),
+    ...(status === "ALL" ? {} : { status: requestStatusCondition(status) }),
   });
   return groups.slice(0, clampLimit(options.limit, 20)).map(toMostRequested);
 }
@@ -954,7 +958,10 @@ export async function getRestockSuggestions(
       SELECT p.id, p.name, p.sku, p."quantityInStock" AS stock, p."isArchived", l.units
       FROM "Product" p LEFT JOIN l ON l."productId" = p.id
       WHERE p."isArchived" = FALSE OR l.units > 0`,
-    loadRequestGroups({ status: "OPEN", requestedAt: { gte: window.start, lt: window.end } }),
+    loadRequestGroups({
+      status: requestStatusCondition("OPEN"),
+      requestedAt: { gte: window.start, lt: window.end },
+    }),
     loadSeasons(now, ctx.timeZone, leadTimeDays),
   ]);
 

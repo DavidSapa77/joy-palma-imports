@@ -432,7 +432,7 @@ async function main() {
           "Laptop bag",
         ]),
       quantityWanted: random() < 0.6 ? 1 + Math.floor(random() * 5) : null,
-      status: random() < 0.7 ? "OPEN" : pick(["FULFILLED", "DISMISSED"] as const),
+      status: random() < 0.7 ? "PENDING" : pick(["IN_STOCK", "NOT_AVAILABLE"] as const),
       requestedAt: new Date(start + Math.floor(random() * DAYS * DAY_MS)),
       loggedById: pick(sellers).id,
     };

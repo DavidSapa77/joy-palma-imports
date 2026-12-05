@@ -409,9 +409,9 @@ async function seedDemoInventory(tx: Tx, people: People, categoryIds: Map<string
   ];
   const requestStatus = (when: Date) => {
     const old = now.getTime() - when.getTime() > 90 * DAY;
-    if (old && chance(0.35)) return "FULFILLED" as const;
-    if (chance(0.1)) return "DISMISSED" as const;
-    return "OPEN" as const;
+    if (old && chance(0.35)) return "IN_STOCK" as const;
+    if (chance(0.1)) return "NOT_AVAILABLE" as const;
+    return "PENDING" as const;
   };
   for (const [variants, count] of UNMET_REQUESTS) {
     for (let i = 0; i < count; i++) {
@@ -449,7 +449,7 @@ async function seedDemoInventory(tx: Tx, people: People, categoryIds: Map<string
           itemName: product.name,
           quantityWanted: chance(0.6) ? randInt(1, 3) : null,
           note: pick(notes),
-          status: "OPEN",
+          status: "PENDING",
           requestedAt: when,
           loggedById: pick(loggers),
         },

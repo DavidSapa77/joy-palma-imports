@@ -207,7 +207,7 @@ describe("getProductPage as the Owner", () => {
       }),
     ]);
     expect(data.requests).toEqual([
-      expect.objectContaining({ quantityWanted: 2, status: "OPEN", loggedByName: `SALES ${run}` }),
+      expect.objectContaining({ quantityWanted: 2, status: "PENDING", loggedByName: `SALES ${run}` }),
     ]);
   });
 

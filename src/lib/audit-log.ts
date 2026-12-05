@@ -173,6 +173,9 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   status: "Status",
   itemName: "Item",
   quantityWanted: "Quantity wanted",
+  message: "Message",
+  expectedDate: "Expected date",
+  replyId: "Reply",
   note: "Note",
   receiptNumber: "Receipt",
   soldAt: "Sold at",
@@ -552,9 +555,11 @@ function summarizeOther(
     }
     case "CustomerRequest:UPDATE": {
       const status = str(after, "status");
-      return `Marked the request for ${str(after, "itemName") ?? name} as ${
-        status ? enumLabel("status", status) : "updated"
-      }`;
+      const label = status ? enumLabel("status", status) : "updated";
+      const item = str(after, "itemName") ?? name;
+      return str(after, "message")
+        ? `Replied to the request for ${item}: ${label}`
+        : `Marked the request for ${item} as ${label}`;
     }
     case "Category:CREATE":
       return `Added category ${str(after, "name") ?? name}`;

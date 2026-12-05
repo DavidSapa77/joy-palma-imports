@@ -7,12 +7,18 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { EmptyAction, Pager } from "@/components/ui/responsive-list";
+import { cn } from "@/lib/utils";
 import type { Formatters } from "@/lib/formatters";
 import {
+  expectedDateText,
   groupStatusSummary,
-  REQUEST_STATUSES,
+  OPEN_REQUEST_STATUSES,
+  REQUEST_STATUS_FILTER_LABELS,
+  REQUEST_STATUS_FILTERS,
   REQUEST_STATUS_LABELS,
+  REQUEST_STATUS_VARIANT,
   type RequestGroup,
+  type RequestRowForGrouping,
 } from "@/lib/request-rules";
 import {
   hasRequestFilters,
@@ -21,20 +27,53 @@ import {
 } from "@/lib/validators/request";
 import type { RequestGroupsPage } from "@/server/queries/requests";
 
-import { RequestStatusButtons } from "./request-status-buttons";
+import { RequestReplyButton, type RegisterProductProps } from "./request-reply-dialog";
 
 /**
  * Requests list (UI spec §4.12): one card per item, most requested first —
  * times requested, total quantity wanted, first and last request, whether it
  * is in the catalogue (with current stock) and the status. "Show requests"
- * expands the individual requests. Owner/Manager get status buttons for the
- * whole group and for each request.
+ * expands the individual requests with their replies. Owner/Manager reply to
+ * each request, or to all open requests of an item at once.
  */
 
 const selectClass =
   "h-11 w-full rounded-md border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:h-8 sm:text-sm";
 
-const STATUS_VARIANT = { OPEN: "warning", FULFILLED: "success", DISMISSED: "secondary" } as const;
+const isOpen = (r: RequestRowForGrouping) =>
+  (OPEN_REQUEST_STATUSES as readonly string[]).includes(r.status);
+
+function Replies({ request, format }: { request: RequestRowForGrouping; format: Formatters }) {
+  if (!request.replies?.length) return null;
+  return (
+    <ol
+      className="mt-1 flex flex-col gap-1 border-l-2 pl-3"
+      aria-label="Replies"
+      data-testid="request-replies"
+    >
+      {request.replies.map((reply, i) => (
+        <li key={i} className="text-sm" data-testid="request-reply">
+          <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">
+              {REQUEST_STATUS_LABELS[reply.status]}
+            </span>
+            <span className="tabular-nums">{format.dateTime(reply.createdAt)}</span>
+            <span>· {reply.automatic ? "automatic message" : reply.byName}</span>
+          </p>
+          <p className="break-words">
+            {reply.message}
+            {reply.expectedDate && (
+              <span className="text-muted-foreground">
+                {" "}
+                · expected {expectedDateText(reply.expectedDate)}
+              </span>
+            )}
+          </p>
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 function Catalogue({ group }: { group: RequestGroup }) {
   if (!group.product) return <Badge variant="outline">Not in catalogue</Badge>;
@@ -75,6 +114,7 @@ export function RequestGroupsList({
   format,
   canManage,
   byName,
+  register = null,
 }: {
   params: RequestListParams;
   result: RequestGroupsPage;
@@ -82,6 +122,8 @@ export function RequestGroupsList({
   canManage: boolean;
   /** Name of the person in the ?by= filter, if any. */
   byName?: string | null;
+  /** "Register product" from a request (Owner/Manager with product.edit). */
+  register?: RegisterProductProps | null;
 }) {
   const filtered = hasRequestFilters(params);
   const empty = filtered ? "No requests match these filters." : "No customer requests yet.";
@@ -115,9 +157,9 @@ export function RequestGroupsList({
                 className={selectClass}
               >
                 <option value="">Any</option>
-                {REQUEST_STATUSES.map((s) => (
+                {REQUEST_STATUS_FILTERS.map((s) => (
                   <option key={s} value={s}>
-                    {REQUEST_STATUS_LABELS[s]}
+                    {REQUEST_STATUS_FILTER_LABELS[s]}
                   </option>
                 ))}
               </select>
@@ -161,6 +203,17 @@ export function RequestGroupsList({
             className="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-0"
           >
             Show all items
+          </Link>
+        </p>
+      )}
+      {params.request && (
+        <p className="text-sm" data-testid="request-one-filter">
+          Showing one request and others for the same item ·{" "}
+          <Link
+            href="/requests"
+            className="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-0"
+          >
+            Show all requests
           </Link>
         </p>
       )}
@@ -234,14 +287,22 @@ export function RequestGroupsList({
                     testId="group-status"
                   />
                 </dl>
-                {canManage && (
-                  <RequestStatusButtons
-                    requestIds={group.requests.map((r) => r.id)}
-                    statuses={group.requests.map((r) => r.status)}
-                    label={`all requests for ${group.itemName}`}
-                  />
+                {canManage && group.requests.filter(isOpen).length > 1 && (
+                  <div>
+                    <RequestReplyButton
+                      requestIds={group.requests.filter(isOpen).map((r) => r.id)}
+                      itemName={group.itemName}
+                      product={group.product}
+                      register={register}
+                      label={`Reply to all open requests for ${group.itemName}`}
+                      text={`Reply to all ${group.requests.filter(isOpen).length} open`}
+                    />
+                  </div>
                 )}
-                <details className="group/details rounded-md border">
+                <details
+                  className="group/details rounded-md border"
+                  open={Boolean(params.request) || undefined}
+                >
                   <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium sm:min-h-9 [&::-webkit-details-marker]:hidden">
                     Show {group.times} request{group.times === 1 ? "" : "s"}
                     <ChevronDown
@@ -253,15 +314,21 @@ export function RequestGroupsList({
                     {group.requests.map((r) => (
                       <li
                         key={r.id}
-                        className="flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+                        id={`request-${r.id}`}
+                        className={cn(
+                          "flex flex-col gap-2 px-3 py-2 sm:flex-row sm:items-start sm:justify-between",
+                          params.request === r.id && "bg-primary/5",
+                        )}
                         data-testid="request-row"
+                        data-current={params.request === r.id || undefined}
                       >
                         <div className="min-w-0">
                           <p className="flex flex-wrap items-center gap-2">
                             <span className="tabular-nums">{format.dateTime(r.requestedAt)}</span>
-                            <Badge variant={STATUS_VARIANT[r.status]}>
+                            <Badge variant={REQUEST_STATUS_VARIANT[r.status]}>
                               {REQUEST_STATUS_LABELS[r.status]}
                             </Badge>
+                            {canManage && !r.seenAt && <Badge variant="danger">New</Badge>}
                           </p>
                           <p className="text-muted-foreground">
                             {r.quantityWanted !== null
@@ -271,12 +338,15 @@ export function RequestGroupsList({
                             {r.itemName !== group.itemName && ` · asked for “${r.itemName}”`}
                           </p>
                           {r.note && <p className="break-words">{r.note}</p>}
+                          <Replies request={r} format={format} />
                         </div>
                         {canManage && (
-                          <RequestStatusButtons
+                          <RequestReplyButton
                             requestIds={[r.id]}
-                            statuses={[r.status]}
-                            label={`this request for ${group.itemName}`}
+                            itemName={group.itemName}
+                            product={group.product}
+                            register={register}
+                            label={`Reply to the request for ${group.itemName} from ${r.loggedByName}`}
                           />
                         )}
                       </li>

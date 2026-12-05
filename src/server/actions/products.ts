@@ -11,7 +11,7 @@ import {
   type ChangePriceInput,
   type ProductIdInput,
 } from "@/lib/validators/product-form";
-import { ActionError, runAction } from "@/server/action-runner";
+import { runAction } from "@/server/action-runner";
 import {
   changeProductPrices,
   createProductAs,
@@ -19,7 +19,7 @@ import {
   updateProductAs,
   type ImageChange,
 } from "@/server/products/manage-products";
-import { PRODUCT_IMAGE_MESSAGES, storeProductImage } from "@/server/products/product-images";
+import { textFields, uploadedImage, withEmptyDefaults } from "@/server/products/product-form-data";
 import { getSettings } from "@/server/queries/settings";
 
 /**
@@ -28,57 +28,6 @@ import { getSettings } from "@/server/queries/settings";
  * → revalidatePath. The role-dependent price rules are enforced in
  * manage-products.ts, whatever the browser sends.
  */
-
-const TEXT_FIELDS = [
-  "productId",
-  "name",
-  "sku",
-  "suggestedSku",
-  "categoryId",
-  "unit",
-  "sellingPrice",
-  "costPrice",
-  "lowStockThreshold",
-  "startingQuantity",
-  "description",
-  "removeImage",
-] as const;
-
-function textFields(formData: FormData): Record<string, string> {
-  return Object.fromEntries(
-    TEXT_FIELDS.flatMap((key) => {
-      const value = formData.get(key);
-      return typeof value === "string" ? [[key, value]] : [];
-    }),
-  );
-}
-
-function withEmptyDefaults(fields: Record<string, string>) {
-  return {
-    name: "",
-    sku: "",
-    suggestedSku: "",
-    categoryId: "",
-    unit: "",
-    sellingPrice: "",
-    costPrice: "",
-    lowStockThreshold: "",
-    startingQuantity: "",
-    description: "",
-    ...fields,
-  };
-}
-
-/** Stores the uploaded image, if any (only after the text fields were valid). */
-async function uploadedImage(formData: FormData): Promise<string | null> {
-  const file = formData.get("imageFile");
-  if (!(file instanceof File) || file.size === 0) return null;
-  const stored = await storeProductImage(file);
-  if (!stored.ok) {
-    throw new ActionError("BAD_IMAGE", PRODUCT_IMAGE_MESSAGES[stored.error], "imageFile");
-  }
-  return stored.url;
-}
 
 /** Everything: product changes also move the "Stock" menu badge (low / out of stock). */
 function revalidateProducts() {

@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import {
   activeLink,
   flattenNav,
+  NAV_BADGE_LABELS,
   type NavBadges,
   type NavItem,
   type NavLink,
@@ -15,7 +16,7 @@ import { cn } from "@/lib/utils";
 /**
  * The role-filtered nav tree, shared by the desktop sidebar and the mobile
  * drawer. Sections (Admin) show a small heading and their links. `badges`
- * adds a count to an item (the Stock item shows how many products need restocking).
+ * adds a count to an item (Stock: products that need restocking; Requests: pending requests).
  * `collapsed` shows icons only, with the label in a tooltip.
  */
 export function NavList({
@@ -104,7 +105,7 @@ function NavEntry({
           data-testid={`nav-badge-${link.key}`}
         >
           {badge > 99 ? "99+" : badge}
-          <span className="sr-only"> need restocking</span>
+          <span className="sr-only"> {NAV_BADGE_LABELS[link.key] ?? ""}</span>
         </span>
       )}
     </Link>

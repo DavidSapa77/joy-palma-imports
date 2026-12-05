@@ -86,7 +86,7 @@ The system will be used by roughly 4–10 people, each with their own login. Acc
 - *Cost price* (owner decision): Owner and Manager set the cost price when creating a product (`product.cost.setInitial`; the cost price is required on create for both Owner and Manager, so no product is ever created with a ₵0 cost by accident). Restocking never changes the cost price. Editing the cost price of an existing product directly stays Owner-only (`product.cost.change`).
 - *Price on Restock:* the Restock dialog shows the selling price; changing it there needs `product.price.change` (Owner, Manager) and is recorded in price history and the audit log; for anyone else the price is read-only.
 - *Categories:* Owner only (`category.manage`) — UI spec §3.1 places Categories under Admin, where the Manager sees only the Audit Log.
-- *Requests list:* Owner, Manager and Viewer can view it (`request.view`); Sales Staff log requests but don't browse the list. Changing request status (`request.manage`) is Owner/Manager.
+- *Requests list:* Owner, Manager and Viewer can view it (`request.view`); Sales Staff log requests but don't browse the list. Replying to requests and marking them in stock (`request.manage`) is Owner/Manager.
 - *Sales history:* Sales Staff get `sale.viewOwnToday` only.
 - *Staff Activity report* (owner decision, F8 "Owner/Manager"): needs `report.staff` (Owner, Manager); the route `/reports/staff-activity` is guarded by it. Viewers see every other report.
 - Users who still have to change their password are refused every action until they do.
@@ -138,6 +138,11 @@ Every user still has a role (required when the user is created), and the matrix 
 - Staff log when a customer asks for something the shop doesn't have: either an existing product that is out of stock, or a free-text item the shop does not carry.
 - Fields: date (auto), product or free-text item name, quantity wanted (optional), note.
 - Feeds the "Most requested" report so the owner knows what to import next.
+- Statuses in plain words (client decision, Dec 2026): **Pending** (new), **Being reviewed**, **Coming soon**, **Now in stock**, **Not available**. (Old data: Open → Pending, Fulfilled → Now in stock, Dismissed → Not available.) "Still open" = Pending, Being reviewed or Coming soon.
+- Owner/Manager see new requests in an alert at the top of their dashboard and a count of Pending requests on the Requests menu item; opening a request marks it seen.
+- Owner/Manager **reply**: a status and a short message (an optional expected date for Coming soon). Every reply is kept as history (who, when, status, message) and audited.
+- The person who logged a request sees **Replies to your requests** on their dashboard (Sales Staff also on New Sale), newest first, unread ones highlighted — only their own.
+- **Now in stock**: for a catalogue item, enter the quantity arriving (and price if changed), as with Restock; for a new item, **Register product** (the product form, pre-filled with the requested name, with the quantity arriving). The request is linked to the product and the requester gets an automatic message: "<Product> is now in stock — <N> available at ₵<price>. You can start selling it." Sales Staff still cannot register products.
 
 **F6 — Stock adjustments** — removed (client decision, Dec 2026). Past adjustments stay in the database and in product stock history; new corrections are not entered in the app.
 

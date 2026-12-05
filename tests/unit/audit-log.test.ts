@@ -324,7 +324,7 @@ const CASES: [string, AuditEntry, string][] = [
       "CustomerRequest",
       "CREATE",
       null,
-      { itemName: "Air fryer", productId: null, quantityWanted: 2, note: null, status: "OPEN" },
+      { itemName: "Air fryer", productId: null, quantityWanted: 2, note: null, status: "PENDING" },
       "r1",
     ),
     "Logged a request for Air fryer (2 wanted)",
@@ -334,11 +334,22 @@ const CASES: [string, AuditEntry, string][] = [
     entry(
       "CustomerRequest",
       "UPDATE",
-      { itemName: "Air fryer", status: "OPEN" },
-      { itemName: "Air fryer", status: "FULFILLED" },
+      { itemName: "Air fryer", status: "PENDING" },
+      { itemName: "Air fryer", status: "NOT_AVAILABLE" },
       "r1",
     ),
-    "Marked the request for Air fryer as Fulfilled",
+    "Marked the request for Air fryer as Not available",
+  ],
+  [
+    "request replied to",
+    entry(
+      "CustomerRequest",
+      "UPDATE",
+      { itemName: "Air fryer", status: "PENDING" },
+      { itemName: "Air fryer", status: "COMING_SOON", message: "Arriving 12 Dec" },
+      "r1",
+    ),
+    "Replied to the request for Air fryer: Coming soon",
   ],
   // --- Categories ---
   [

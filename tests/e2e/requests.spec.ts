@@ -21,7 +21,7 @@ import {
  * Customer requests (Task 7.1, UI spec §4.12) at 360px and 1280px: Sales
  * Staff log a free-text request and one for an out-of-stock product from New
  * Sale; an in-stock product offers "record a sale instead"; the Owner sees
- * them grouped on /requests and marks one fulfilled.
+ * them grouped on /requests and replies "Not available" to a whole group.
  */
 
 let prisma: PrismaClient;
@@ -67,7 +67,7 @@ async function openLogDialog(page: Page) {
 const itemBox = (page: Page) =>
   page.getByRole("combobox", { name: "What did the customer ask for?" });
 
-test("Sales Staff log requests; the Owner sees them grouped and marks one fulfilled", async ({
+test("Sales Staff log requests; the Owner sees them grouped and replies to a group", async ({
   page,
 }, testInfo) => {
   test.setTimeout(120_000);
@@ -151,7 +151,7 @@ test("Sales Staff log requests; the Owner sees them grouped and marks one fulfil
   await expect(fan.getByTestId("group-times")).toHaveText("2");
   await expect(fan.getByTestId("group-quantity")).toHaveText("2");
   await expect(fan).toContainText("Not in catalogue");
-  await expect(fan.getByTestId("group-status")).toHaveText("Open");
+  await expect(fan.getByTestId("group-status")).toHaveText("Pending");
 
   const dryerGroup = page.getByTestId("request-group").filter({ hasText: dryer.name });
   await expect(dryerGroup.getByTestId("group-times")).toHaveText("1");
@@ -165,14 +165,17 @@ test("Sales Staff log requests; the Owner sees them grouped and marks one fulfil
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SCREENSHOTS}/requests-${project}.png`, fullPage: true });
 
-  // Mark the whole group fulfilled.
+  // Reply to the whole group: Not available.
   await fan
-    .getByRole("button", { name: `Mark all requests for Solar fan ${tag} fulfilled` })
+    .getByRole("button", { name: `Reply to all open requests for Solar fan ${tag}` })
     .click();
-  await expect(fan.getByTestId("group-status")).toHaveText("Fulfilled", {
-    timeout: SERVER_ACTION_TIMEOUT,
-  });
-  await expect(fan.getByRole("button", { name: /^Reopen all requests/ })).toBeVisible();
+  const reply = page.getByRole("dialog", { name: "Reply" });
+  await reply.getByRole("radio", { name: "Not available" }).check();
+  await reply.getByLabel("Message *").fill("Our supplier has none");
+  await reply.getByRole("button", { name: "Send reply" }).click();
+  await expect(reply).toBeHidden({ timeout: SERVER_ACTION_TIMEOUT });
+  await expect(fan.getByTestId("group-status")).toHaveText("Not available");
+  await expect(fan.getByTestId("request-reply").first()).toContainText("Our supplier has none");
   expect(
     await prisma.auditLog.count({
       where: {

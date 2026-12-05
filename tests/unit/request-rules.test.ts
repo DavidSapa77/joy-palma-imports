@@ -4,13 +4,21 @@ import {
   cleanItemName,
   groupRequests,
   groupStatusSummary,
+  emptyStatusCounts,
+  expectedDateText,
+  hasUnreadReply,
+  inStockMessage,
   itemKey,
+  REQUEST_STATUS_LABELS,
+  requestStatusCondition,
   type GroupProduct,
   type RequestRowForGrouping,
 } from "@/lib/request-rules";
 import {
   logRequestSchema,
   parseRequestListParams,
+  replyRequestSchema,
+  requestInStockSchema,
   requestListQuery,
 } from "@/lib/validators/request";
 
@@ -28,7 +36,7 @@ function row(
     productId: null,
     quantityWanted: null,
     note: null,
-    status: "OPEN",
+    status: "PENDING",
     requestedAt: new Date(Date.UTC(2026, 10, n)),
     loggedByName: "Sam",
     ...overrides,
@@ -64,19 +72,21 @@ describe("groupRequests", () => {
   });
 
   it("counts statuses, first and last dates; requests newest first", () => {
-    const a = row("Fan", { status: "FULFILLED" });
-    const b = row("fan", { status: "OPEN" });
-    const c = row("FAN ", { status: "OPEN" });
+    const a = row("Fan", { status: "IN_STOCK" });
+    const b = row("fan", { status: "PENDING" });
+    const c = row("FAN ", { status: "COMING_SOON" });
     const [group] = groupRequests([a, c, b], none);
     expect(group).toMatchObject({
       times: 3,
       firstAt: a.requestedAt,
       lastAt: c.requestedAt,
-      statusCounts: { OPEN: 2, FULFILLED: 1, DISMISSED: 0 },
+      statusCounts: { PENDING: 1, REVIEWING: 0, COMING_SOON: 1, IN_STOCK: 1, NOT_AVAILABLE: 0 },
     });
     expect(group!.requests.map((r) => r.id)).toEqual([c.id, b.id, a.id]);
-    expect(groupStatusSummary(group!.statusCounts)).toBe("2 open · 1 fulfilled");
-    expect(groupStatusSummary({ OPEN: 0, FULFILLED: 2, DISMISSED: 0 })).toBe("Fulfilled");
+    expect(groupStatusSummary(group!.statusCounts)).toBe(
+      "1 pending · 1 coming soon · 1 now in stock",
+    );
+    expect(groupStatusSummary({ ...emptyStatusCounts(), IN_STOCK: 2 })).toBe("Now in stock");
   });
 
   it("groups by linked product, and typed names matching that product join it", () => {
@@ -135,21 +145,38 @@ describe("request list params", () => {
   it("reads filters and drops bad ones (dates via the shared parser)", () => {
     expect(
       parseRequestListParams(
-        { from: "2026-11-01", status: "FULFILLED", catalogue: "out", page: "2" },
+        { from: "2026-11-01", status: "IN_STOCK", catalogue: "out", page: "2" },
         today,
       ),
     ).toEqual({
       from: "2026-11-01",
       to: "",
-      status: "FULFILLED",
+      status: "IN_STOCK",
       catalogue: "out",
       page: 2,
       item: "",
       by: "",
+      request: "",
     });
     expect(
       parseRequestListParams({ from: "2026-02-30", status: "LOST", catalogue: "maybe" }, today),
-    ).toEqual({ from: "", to: "", status: "", catalogue: "", page: 1, item: "", by: "" });
+    ).toEqual({
+      from: "",
+      to: "",
+      status: "",
+      catalogue: "",
+      page: 1,
+      item: "",
+      by: "",
+      request: "",
+    });
+    // Old status names in saved links are ignored; OPEN means "Still open".
+    expect(parseRequestListParams({ status: "FULFILLED" }, today).status).toBe("");
+    expect(parseRequestListParams({ status: "OPEN" }, today).status).toBe("OPEN");
+    // One request (dashboard alert).
+    expect(parseRequestListParams({ request: "ckreq_1" }, today).request).toBe("ckreq_1");
+    expect(parseRequestListParams({ request: "../x" }, today).request).toBe("");
+    expect(requestListQuery({ request: "ckreq_1" })).toBe("?request=ckreq_1");
     // Requests logged by one person (from the Staff page); anything odd is ignored.
     expect(parseRequestListParams({ by: "cku1abc_2-x" }, today).by).toBe("cku1abc_2-x");
     expect(parseRequestListParams({ by: "a b" }, today).by).toBe("");
@@ -168,5 +195,91 @@ describe("request list params", () => {
     expect(requestListQuery({ status: "OPEN", catalogue: "in", page: 1 })).toBe(
       "?status=OPEN&catalogue=in",
     );
+  });
+});
+
+describe("statuses and replies (client decision, Dec 2026)", () => {
+  it("use plain words", () => {
+    expect(REQUEST_STATUS_LABELS).toEqual({
+      PENDING: "Pending",
+      REVIEWING: "Being reviewed",
+      COMING_SOON: "Coming soon",
+      IN_STOCK: "Now in stock",
+      NOT_AVAILABLE: "Not available",
+    });
+  });
+
+  it('"Still open" is pending, being reviewed and coming soon', () => {
+    expect(requestStatusCondition("OPEN")).toEqual({
+      in: ["PENDING", "REVIEWING", "COMING_SOON"],
+    });
+    expect(requestStatusCondition("NOT_AVAILABLE")).toBe("NOT_AVAILABLE");
+  });
+
+  it("a reply needs a status and a short message; the date only counts for Coming soon", () => {
+    const ok = replyRequestSchema.parse({
+      requestIds: ["r1", "r1", "r2"],
+      status: "COMING_SOON",
+      message: "  Arriving 12 Dec ",
+      expectedDate: "2026-12-12",
+    });
+    expect(ok).toEqual({
+      requestIds: ["r1", "r2"],
+      status: "COMING_SOON",
+      message: "Arriving 12 Dec",
+      expectedDate: "2026-12-12",
+    });
+    expect(
+      replyRequestSchema.parse({
+        requestIds: ["r1"],
+        status: "NOT_AVAILABLE",
+        message: "Sorry",
+        expectedDate: "2026-12-12",
+      }).expectedDate,
+    ).toBeNull();
+    const bad = replyRequestSchema.safeParse({
+      requestIds: ["r1"],
+      status: "IN_STOCK",
+      message: " ",
+      expectedDate: "2026-02-30",
+    });
+    expect(bad.success).toBe(false);
+    expect(bad.error?.issues.map((i) => i.path[0]).sort()).toEqual([
+      "expectedDate",
+      "message",
+      "status",
+    ]);
+  });
+
+  it("Now in stock takes a quantity arriving (blank = already on the shelf) and the price", () => {
+    expect(
+      requestInStockSchema.parse({
+        requestIds: ["r1"],
+        productId: "p1",
+        quantity: "",
+        sellingPrice: "1,250",
+      }),
+    ).toMatchObject({ quantity: 0, sellingPrice: 125_000 });
+    expect(
+      requestInStockSchema.safeParse({
+        requestIds: ["r1"],
+        productId: "p1",
+        quantity: "-2",
+        sellingPrice: "10",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("the automatic message, unread replies and expected dates", () => {
+    expect(inStockMessage("Air fryer", 6, "₵850.00")).toBe(
+      "Air fryer is now in stock — 6 available at ₵850.00. You can start selling it.",
+    );
+    const at = new Date("2026-12-05T10:00:00Z");
+    expect(hasUnreadReply({ lastReplyAt: null, replyReadAt: null })).toBe(false);
+    expect(hasUnreadReply({ lastReplyAt: at, replyReadAt: null })).toBe(true);
+    expect(hasUnreadReply({ lastReplyAt: at, replyReadAt: new Date(at.getTime() - 1) })).toBe(true);
+    expect(hasUnreadReply({ lastReplyAt: at, replyReadAt: at })).toBe(false);
+    expect(expectedDateText(new Date("2026-12-12T00:00:00Z"))).toBe("12 Dec 2026");
+    expect(Object.values(emptyStatusCounts())).toEqual([0, 0, 0, 0, 0]);
   });
 });

@@ -168,14 +168,14 @@ beforeAll(async () => {
       await sell(users.owner, "2021-05-06T10:00:00Z", [["idle", 1]]);
 
       const request = (
-        data: { productId?: string; itemName: string; status?: "OPEN" | "DISMISSED" },
+        data: { productId?: string; itemName: string; status?: "PENDING" | "NOT_AVAILABLE" },
         requestedAt: string,
       ) =>
         tx.customerRequest.create({
           data: {
             productId: data.productId ?? null,
             itemName: data.itemName,
-            status: data.status ?? "OPEN",
+            status: data.status ?? "PENDING",
             requestedAt: at(requestedAt),
             loggedById: users.salesA,
           },
@@ -184,7 +184,7 @@ beforeAll(async () => {
       await request({ productId: ids.out, itemName: `DB ${run} out` }, "2021-06-12T10:00:00Z");
       await request({ itemName: `Hair dryer ${run}` }, "2021-06-11T10:00:00Z");
       await request({ productId: ids.lamp, itemName: `DB ${run} lamp` }, "2021-06-13T10:00:00Z"); // in stock
-      await request({ itemName: `Fan ${run}`, status: "DISMISSED" }, "2021-06-13T10:00:00Z");
+      await request({ itemName: `Fan ${run}`, status: "NOT_AVAILABLE" }, "2021-06-13T10:00:00Z");
       await request({ itemName: `Radio ${run}` }, "2021-04-01T10:00:00Z"); // older than 30 days
     },
     { timeout: 30_000 },

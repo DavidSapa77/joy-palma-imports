@@ -95,13 +95,13 @@ describe("parseReportParams", () => {
     expect(
       parseReportParams(
         best,
-        { sort: "profit", category: "cmx123abc", status: "DISMISSED", action: "SEASONAL" },
+        { sort: "profit", category: "cmx123abc", status: "NOT_AVAILABLE", action: "SEASONAL" },
         today,
       ),
     ).toMatchObject({
       sort: "profit",
       category: "cmx123abc",
-      status: "DISMISSED",
+      status: "NOT_AVAILABLE",
       action: "SEASONAL",
     });
     expect(parseReportParams(requested, { status: "ALL" }, today).status).toBe("ALL");

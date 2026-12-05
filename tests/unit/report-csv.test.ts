@@ -112,7 +112,13 @@ describe("reportCsv", () => {
             inCatalogue: false,
             inStock: null,
             lastRequestedAt: new Date("2023-02-10T10:00:00Z"),
-            statusCounts: { OPEN: 2, FULFILLED: 0, DISMISSED: 0 },
+            statusCounts: {
+              PENDING: 2,
+              REVIEWING: 0,
+              COMING_SOON: 0,
+              IN_STOCK: 0,
+              NOT_AVAILABLE: 0,
+            },
           },
         ],
       },
@@ -120,7 +126,7 @@ describe("reportCsv", () => {
       OPTIONS,
     );
     expect(lines(csv)[1]).toBe(
-      '"\'=HYPERLINK(""http://evil"",""click"")",2,0,No,,2,0,0,2023-02-10',
+      '"\'=HYPERLINK(""http://evil"",""click"")",2,0,No,,2,0,0,0,0,2023-02-10',
     );
   });
 

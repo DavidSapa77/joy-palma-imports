@@ -14,6 +14,9 @@ import {
 } from "@/server/queries/requests";
 import { getFormatters, getSettings } from "@/server/queries/settings";
 import { prisma } from "@/lib/db";
+import { listCategoryOptions } from "@/server/queries/categories";
+import { suggestNextSku } from "@/server/queries/products";
+import { markRequestSeenAs } from "@/server/requests/manage-requests";
 
 export const metadata: Metadata = { title: "Requests · Joy Palma Imports" };
 
@@ -21,7 +24,9 @@ export const metadata: Metadata = { title: "Requests · Joy Palma Imports" };
  * Customer requests (UI spec §4.12). Everyone here can log a request
  * (request.create) or view the list (request.view). The grouped list is for
  * Owner, Manager and Viewer; Sales Staff log requests and see their own from
- * today. Status changes: request.manage (Owner, Manager).
+ * today. Replies, "Now in stock" and registering a requested item:
+ * request.manage (Owner, Manager). ?request=<id> (from the dashboard alert)
+ * opens one request and marks it seen.
  */
 export default async function RequestsPage({
   searchParams,
@@ -35,6 +40,12 @@ export default async function RequestsPage({
   const canLog = can(user, "request.create");
   const canView = can(user, "request.view");
   const params = parseRequestListParams(await searchParams, { today });
+  const canManage = can(user, "request.manage");
+  // Opened from the dashboard alert: an Owner/Manager has now seen it.
+  if (params.request && canManage) {
+    await markRequestSeenAs(prisma, { ...accessOf(user), id: user.id }, params.request);
+  }
+  const canRegister = canManage && can(user, "product.edit");
   // ?by=<userId>: whose requests (only shown to people who may browse the list).
   const byName =
     params.by && canView
@@ -42,7 +53,7 @@ export default async function RequestsPage({
           ?.name ?? null)
       : null;
 
-  const [products, result, mine] = await Promise.all([
+  const [products, result, mine, categories, suggestedSku] = await Promise.all([
     canLog ? listRequestProductOptions() : Promise.resolve([]),
     canView
       ? listRequestGroups(params, { ...accessOf(user), timeZone: settings.timeZone, today })
@@ -50,6 +61,8 @@ export default async function RequestsPage({
     canLog && !canView
       ? listMyRequestsToday(user.id, { timeZone: settings.timeZone, now })
       : Promise.resolve(null),
+    canRegister ? listCategoryOptions() : Promise.resolve([]),
+    canRegister ? suggestNextSku() : Promise.resolve(""),
   ]);
 
   return (
@@ -69,8 +82,17 @@ export default async function RequestsPage({
           params={{ ...params, page: result.page }}
           result={result}
           format={format}
-          canManage={can(user, "request.manage")}
+          canManage={canManage}
           byName={byName}
+          register={
+            canRegister
+              ? {
+                  categories: categories.filter((c) => c.isActive),
+                  suggestedSku,
+                  defaultLowStockThreshold: settings.defaultLowStockThreshold,
+                }
+              : null
+          }
         />
       )}
       {mine && <MyRequestsToday rows={mine} format={format} />}

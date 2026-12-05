@@ -1,4 +1,3 @@
-import type { RequestStatus } from "@prisma/client";
 import type { ReactNode } from "react";
 import Link from "next/link";
 
@@ -9,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import type { Formatters } from "@/lib/formatters";
 import { formatMarginPercent, marginPercent } from "@/lib/product-rules";
 import { MOVEMENT_LABELS } from "@/lib/stock-adjustment-rules";
+import { REQUEST_STATUS_LABELS, REQUEST_STATUS_VARIANT } from "@/lib/request-rules";
 import { cn } from "@/lib/utils";
 import type {
   MovementsPage,
@@ -293,15 +293,6 @@ export function PriceHistoryList({
 // ---------------------------------------------------------------------------
 // Requests tab
 
-const REQUEST_STATUS: Record<
-  RequestStatus,
-  { label: string; variant: "warning" | "success" | "secondary" }
-> = {
-  OPEN: { label: "Open", variant: "warning" },
-  FULFILLED: { label: "Fulfilled", variant: "success" },
-  DISMISSED: { label: "Dismissed", variant: "secondary" },
-};
-
 export function RequestsList({ rows, format }: { rows: RequestRow[]; format: Formatters }) {
   const columns: Column<RequestRow>[] = [
     { id: "date", header: "Date", cell: (r) => format.dateTime(r.requestedAt), primary: true },
@@ -310,7 +301,7 @@ export function RequestsList({ rows, format }: { rows: RequestRow[]; format: For
       header: "Status",
       primary: true,
       cell: (r) => (
-        <Badge variant={REQUEST_STATUS[r.status].variant}>{REQUEST_STATUS[r.status].label}</Badge>
+        <Badge variant={REQUEST_STATUS_VARIANT[r.status]}>{REQUEST_STATUS_LABELS[r.status]}</Badge>
       ),
     },
     {
