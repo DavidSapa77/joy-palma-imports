@@ -18,8 +18,6 @@ const TEXT_FIELDS = [
   "address",
   "phone",
   "email",
-  "currencyCode",
-  "currencySymbol",
   "timeZone",
   "defaultLowStockThreshold",
   "importLeadTimeDays",
@@ -31,7 +29,8 @@ const TEXT_FIELDS = [
  * file. Order: session + requirePermission("settings.manage") → Zod → store
  * the uploaded logo (only once everything else is valid) → transaction with
  * audit row → revalidateTag(settings) + revalidatePath, so every page and
- * the cached getSettings() pick up the change.
+ * the cached getSettings() pick up the change. The currency is not a setting
+ * (always Ghana cedi): currency fields sent with the form are ignored.
  */
 export async function saveSettingsAction(
   formData: FormData,

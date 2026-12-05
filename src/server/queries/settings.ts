@@ -24,8 +24,6 @@ const SELECT = {
   address: true,
   phone: true,
   email: true,
-  currencyCode: true,
-  currencySymbol: true,
   timeZone: true,
   defaultLowStockThreshold: true,
   importLeadTimeDays: true,
@@ -54,7 +52,7 @@ export const getSettings = cache(async (): Promise<AppSettings> => {
   }
 });
 
-/** Money and date formatters for the business currency symbol and time zone. */
+/** Money (always ₵) and date formatters for the business time zone. */
 export async function getFormatters(): Promise<Formatters> {
   return makeFormatters(await getSettings());
 }

@@ -32,41 +32,64 @@ test("Owner changes the business name and sees it in the shell", async ({ page }
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
   const nameField = page.getByLabel("Business name");
   const original = await nameField.inputValue();
+  const originalPhone = await page.getByLabel("Phone").inputValue();
+
+  // Currency: fixed plain text, not a field — nothing to type in or focus.
+  await expect(page.getByTestId("settings-currency-value")).toHaveText("Ghana cedi (GHS, ₵)");
+  await expect(page.getByRole("textbox", { name: /currency/i })).toHaveCount(0);
+  await expect(page.locator('input[name^="currency"]')).toHaveCount(0);
   try {
     // Live receipt preview follows the form.
     const preview = page.getByTestId("receipt-preview");
     await nameField.fill(newName);
     await expect(preview.getByTestId("receipt-business-name")).toHaveText(newName);
-    await page.getByLabel("Currency symbol").fill("GH₵");
-    await expect(preview.getByTestId("receipt-total")).toHaveText("GH₵950.00");
+    await expect(preview.getByTestId("receipt-total")).toHaveText("₵950.00");
     await page.getByLabel("Footer text").fill("Thank you — come again!");
     await expect(preview).toContainText("Thank you — come again!");
     await expectNoHorizontalScroll(page);
     await page.screenshot({ path: `${SCREENSHOTS}/settings-${project}.png`, fullPage: true });
 
     // Validation keeps what was typed.
-    await page.getByLabel("Currency code").fill("C1S");
+    await page.getByLabel("Phone").fill("call me");
     await page.getByRole("button", { name: "Save settings" }).click();
     // Checked on the server: wait for the save to answer.
-    await expect(page.getByText("Use a 3-letter currency code, e.g. GHS")).toBeVisible({
+    await expect(page.getByText("Enter a phone number like +233 24 123 4567")).toBeVisible({
       timeout: SERVER_ACTION_TIMEOUT,
     });
     await expect(nameField).toHaveValue(newName);
+    await page.getByLabel("Phone").fill(originalPhone);
 
-    await page.getByLabel("Currency code").fill("GHS");
+    // A tampered form that sends another currency: saved without it.
+    const settingsForm = page.locator("form", {
+      has: page.getByRole("button", { name: "Save settings" }),
+    });
+    await settingsForm.evaluate((form) => {
+      for (const [name, value] of Object.entries({ currencyCode: "USD", currencySymbol: "$" })) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = value;
+        form.append(input);
+      }
+    });
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByText("Settings saved")).toBeVisible({ timeout: SERVER_ACTION_TIMEOUT });
     await expectShellBusinessName(page, project, newName);
 
-    // Still there after a reload and on another page (cache was invalidated).
+    // Still there after a reload and on another page (cache was invalidated); money still in ₵.
     await page.goto("/dashboard");
     await expectShellBusinessName(page, project, newName);
+    await page.goto("/admin/settings");
+    await expect(page.getByTestId("settings-currency-value")).toHaveText("Ghana cedi (GHS, ₵)");
+    await expect(page.getByTestId("receipt-total")).toHaveText("₵950.00");
+    await page.goto("/products");
+    await expect(page.locator("main")).toContainText("₵");
+    await expect(page.locator("main")).not.toContainText("$");
   } finally {
     // Put things back for the other tests, even if a step above failed.
     await page.goto("/admin/settings");
     await page.getByLabel("Business name").fill(original);
-    await page.getByLabel("Currency code").fill("GHS");
-    await page.getByLabel("Currency symbol").fill("₵");
+    await page.getByLabel("Phone").fill(originalPhone);
     await page.getByLabel("Footer text").fill("");
     await page.getByRole("button", { name: "Save settings" }).click();
     await expect(page.getByText(/Settings saved|No changes to save/)).toBeVisible({

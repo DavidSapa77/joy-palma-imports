@@ -69,7 +69,7 @@ The system will be used by roughly 4–10 people, each with their own login. Acc
 | Export reports (CSV / PDF) | ✅ | ✅ | ❌ | ✅ |
 | View Staff Activity report and the Staff page | ✅ | ✅ | ❌ | ❌ |
 | Manage users & roles | ✅ | ❌ | ❌ | ❌ |
-| Business settings (currency, name, low-stock threshold) | ✅ | ❌ | ❌ | ❌ |
+| Business settings (name, time zone, low-stock threshold) | ✅ | ❌ | ❌ | ❌ |
 | View audit log | ✅ | ✅ | ❌ | ❌ |
 
 **Principle:** sales staff can *record what happened* but cannot *change the rules* (prices, stock, history).
@@ -175,7 +175,7 @@ Every user still has a role (required when the user is created), and the matrix 
 
 **F10 — Settings**
 - Business name, logo, address, phone (shown on receipts).
-- Currency (default **GHS ₵**; display-only setting, the system is single-currency).
+- Currency: always **Ghana cedi (GHS, ₵)** (client decision, Dec 2026). Not a setting: nobody can change it, not even the Owner; Settings shows it as plain text, the server ignores any currency sent, and money is always shown with ₵.
 - Default low-stock threshold.
 - Import lead time in days (default 90): how far ahead restock suggestions look for seasonal peaks.
 - Time zone (default Africa/Accra).

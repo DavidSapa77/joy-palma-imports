@@ -46,10 +46,7 @@ export async function GET(
     { withAdvice: false },
   );
 
-  const csv = reportCsv(data, {
-    currencyCode: settings.currencyCode,
-    timeZone: settings.timeZone,
-  });
+  const csv = reportCsv(data, { timeZone: settings.timeZone });
   const filename = reportCsvFilename(report.slug, range, settings.timeZone, now);
   return new Response(csv, {
     headers: {

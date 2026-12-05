@@ -26,8 +26,8 @@ export function useSettings(): AppSettings {
   return useContext(SettingsContext);
 }
 
-/** Money and date formatters for the business currency symbol and time zone. */
+/** Money (always ₵) and date formatters for the business time zone. */
 export function useFormatters(): Formatters {
-  const { currencySymbol, timeZone } = useSettings();
-  return useMemo(() => makeFormatters({ currencySymbol, timeZone }), [currencySymbol, timeZone]);
+  const { timeZone } = useSettings();
+  return useMemo(() => makeFormatters({ timeZone }), [timeZone]);
 }

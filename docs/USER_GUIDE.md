@@ -348,7 +348,7 @@ New sales use the new price **straight away**. **Past sales keep the price they 
 Go to **Admin** → **Settings**.
 
 - **Business profile:** **Business name**, **Logo** (PNG, JPEG or WebP, up to 1 MB), address, phone and email. These appear in the app and on every receipt.
-- **Regional:** currency and **Time zone** (Africa/Accra). Leave these as they are unless you are sure.
+- **Regional:** the currency is always **Ghana cedi (GHS, ₵)** and can't be changed. **Time zone** (Africa/Accra): leave it as it is unless you are sure.
 - **Inventory:**
   - **Default low-stock threshold:** when a product counts as "running low".
   - **Import lead time (days):** how long a shipment takes to arrive. Restock Suggestions look this far ahead for busy seasons. The default is 90 days. If your goods usually take 2 months, set 60.
@@ -358,7 +358,7 @@ Tap **Save settings** at the bottom. You will see "Settings saved".
 
 ![Settings page](images/user-guide/settings.png)
 
-*Business settings, with a preview of the receipt.*
+*Business settings: the currency is fixed (Ghana cedi), with a preview of the receipt.*
 
 ---
 
@@ -377,7 +377,7 @@ The Dashboard opens when you sign in.
 
 ![Dashboard](images/user-guide/dashboard.png)
 
-*The owner's Dashboard for today.*
+*The owner's Dashboard for today (top part): the four boxes and the Sales over time chart.*
 
 ### Reports
 

@@ -13,8 +13,6 @@ const valid: SettingsInput = {
   address: "Spintex Road, Accra",
   phone: "+233 24 123 4567",
   email: "Shop@JoyPalma.example",
-  currencyCode: "ghs",
-  currencySymbol: "₵",
   timeZone: "Africa/Accra",
   defaultLowStockThreshold: "5",
   importLeadTimeDays: "90",
@@ -36,8 +34,6 @@ describe("settings validation", () => {
       address: "Spintex Road, Accra",
       phone: "+233 24 123 4567",
       email: "shop@joypalma.example",
-      currencyCode: "GHS",
-      currencySymbol: "₵",
       timeZone: "Africa/Accra",
       defaultLowStockThreshold: 5,
       importLeadTimeDays: 90,
@@ -59,10 +55,6 @@ describe("settings validation", () => {
   it.each<[Partial<SettingsInput>, string]>([
     [{ businessName: "  " }, "businessName"],
     [{ businessName: "x".repeat(101) }, "businessName"],
-    [{ currencyCode: "CEDI" }, "currencyCode"],
-    [{ currencyCode: "G1S" }, "currencyCode"],
-    [{ currencySymbol: "" }, "currencySymbol"],
-    [{ currencySymbol: "GH₵₵₵₵" }, "currencySymbol"],
     [{ timeZone: "Mars/Olympus_Mons" }, "timeZone"],
     [{ defaultLowStockThreshold: "-1" }, "defaultLowStockThreshold"],
     [{ defaultLowStockThreshold: "2.5" }, "defaultLowStockThreshold"],
@@ -97,6 +89,14 @@ describe("settings validation", () => {
     for (const logoUrl of bad) expect(Object.keys(errorsFor({ logoUrl }))).toEqual(["logoUrl"]);
   });
 
+  it("has no currency: any currency sent is dropped, never saved", () => {
+    expect(Object.keys(settingsSchema.shape)).not.toContain("currencyCode");
+    expect(Object.keys(settingsSchema.shape)).not.toContain("currencySymbol");
+    const parsed = settingsSchema.parse({ ...valid, currencyCode: "USD", currencySymbol: "$" });
+    expect(parsed).not.toHaveProperty("currencyCode");
+    expect(parsed).not.toHaveProperty("currencySymbol");
+  });
+
   it("knows real time zones", () => {
     expect(isValidTimeZone("Africa/Accra")).toBe(true);
     expect(isValidTimeZone("America/New_York")).toBe(true);
@@ -105,12 +105,15 @@ describe("settings validation", () => {
 });
 
 describe("formatters bound to settings", () => {
-  it("use the currency symbol and time zone", () => {
+  it("use the time zone; money is always in cedis (₵)", () => {
     const at = new Date("2026-11-22T23:30:00Z");
-    const accra = makeFormatters({ currencySymbol: "₵", timeZone: "Africa/Accra" });
-    const ny = makeFormatters({ currencySymbol: "GH₵", timeZone: "America/New_York" });
+    const accra = makeFormatters({ timeZone: "Africa/Accra" });
+    const ny = makeFormatters({ timeZone: "America/New_York" });
     expect(accra.money(125_000)).toBe("₵1,250.00");
-    expect(ny.money(125_000)).toBe("GH₵1,250.00");
+    expect(ny.money(125_000)).toBe("₵1,250.00");
+    // Even an old settings object that still carries another currency.
+    const old = { timeZone: "Africa/Accra", currencySymbol: "$" } as { timeZone: string };
+    expect(makeFormatters(old).money(500)).toBe("₵5.00");
     expect(accra.dateTime(at)).toBe("22 Nov 2026, 23:30");
     expect(ny.dateTime(at)).toBe("22 Nov 2026, 18:30");
     expect(ny.date(new Date("2026-11-23T02:00:00Z"))).toBe("22 Nov 2026");

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { formatMoney, fromPesewas, MAX_PESEWAS, parseMoneyInput, toPesewas } from "@/lib/money";
+import {
+  BUSINESS_CURRENCY,
+  formatMoney,
+  fromPesewas,
+  MAX_PESEWAS,
+  parseMoneyInput,
+  toPesewas,
+} from "@/lib/money";
 
 describe("toPesewas", () => {
   it.each([
@@ -89,9 +96,13 @@ describe("formatMoney", () => {
     expect(formatMoney(pesewas)).toBe(expected);
   });
 
-  it("uses the symbol from settings", () => {
-    expect(formatMoney(125_000, { symbol: "GH₵" })).toBe("GH₵1,250.00");
-    expect(formatMoney(125_000, { symbol: "" })).toBe("1,250.00");
+  it("always uses the Ghana cedi symbol (not a setting)", () => {
+    expect(BUSINESS_CURRENCY).toEqual({ code: "GHS", symbol: "₵", name: "Ghana cedi" });
+    expect(formatMoney(125_000)).toBe("₵1,250.00");
+    // A stray options argument from old code can't change it.
+    expect((formatMoney as (p: number, o?: unknown) => string)(125_000, { symbol: "$" })).toBe(
+      "₵1,250.00",
+    );
   });
 
   it("rejects non-integers", () => {

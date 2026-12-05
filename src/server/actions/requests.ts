@@ -74,11 +74,8 @@ export async function requestsInStockAction(input: RequestInStockValues) {
     input,
     revalidate,
     body: async (actor, data) => {
-      const { timeZone, currencySymbol } = await getSettings();
-      const result = await requestsInStockAs(prisma, actor, data, {
-        timeZone,
-        symbol: currencySymbol,
-      });
+      const { timeZone } = await getSettings();
+      const result = await requestsInStockAs(prisma, actor, data, { timeZone });
       return { productId: result.product.id, message: result.message };
     },
   });
@@ -108,13 +105,10 @@ export async function registerFromRequestAction(formData: FormData) {
         );
       }
       const imageUrl = await uploadedImage(formData);
-      const { timeZone, currencySymbol } = await getSettings();
+      const { timeZone } = await getSettings();
       const product = await createProductAs(prisma, actor, data, imageUrl, {
         timeZone,
-        then: (tx, created) =>
-          markInStockInTransaction(tx, actor, requestIds.data, created, {
-            symbol: currencySymbol,
-          }),
+        then: (tx, created) => markInStockInTransaction(tx, actor, requestIds.data, created),
       });
       return { productId: product.id, name: product.name, message: product.extra };
     },

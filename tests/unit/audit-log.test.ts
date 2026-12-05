@@ -23,7 +23,7 @@ import { roleAccess } from "@/lib/permissions";
  * before/after shapes the app writes (src/server/**: logAudit callers).
  */
 
-const base = makeFormatters({ currencySymbol: "₵", timeZone: "Africa/Accra" });
+const base = makeFormatters({ timeZone: "Africa/Accra" });
 const NAMES: Record<string, string> = {
   p1: "Rice Cooker",
   p2: "Blender",

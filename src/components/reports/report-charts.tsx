@@ -11,7 +11,8 @@ import {
   YAxis,
 } from "recharts";
 
-import { useFormatters, useSettings } from "@/components/settings/settings-provider";
+import { useFormatters } from "@/components/settings/settings-provider";
+import { BUSINESS_CURRENCY } from "@/lib/money";
 import { trendKeyLabel } from "@/lib/dashboard";
 
 /**
@@ -64,7 +65,7 @@ export function HorizontalBarChart({
   summary: string;
 }) {
   const format = useFormatters();
-  const symbol = useSettings().currencySymbol;
+  const symbol = BUSINESS_CURRENCY.symbol;
   const exact = (v: number) => (kind === "money" ? format.money(v) : v.toLocaleString("en-GB"));
   const short = (v: number) =>
     kind === "money" ? compactMoney(v, symbol) : v.toLocaleString("en-GB");
@@ -157,7 +158,7 @@ export type MonthlyDatum = { month: string; revenue: number };
 /** Monthly Summary: money from sales per month (after discounts). */
 export function MonthlyChart({ data }: { data: MonthlyDatum[] }) {
   const format = useFormatters();
-  const symbol = useSettings().currencySymbol;
+  const symbol = BUSINESS_CURRENCY.symbol;
   const total = data.reduce((sum, d) => sum + d.revenue, 0);
   const summary = `Money from sales per month, after discounts: ${format.money(total)} in total.`;
 

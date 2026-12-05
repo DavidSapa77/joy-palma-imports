@@ -46,7 +46,7 @@ describe("permission catalogue", () => {
 });
 
 describe("audit summaries for permission changes", () => {
-  const base = makeFormatters({ currencySymbol: "₵", timeZone: "Africa/Accra" });
+  const base = makeFormatters({ timeZone: "Africa/Accra" });
   const fmt: AuditFormat = {
     money: base.money,
     dateTime: base.dateTime,

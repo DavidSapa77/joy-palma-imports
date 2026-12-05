@@ -232,8 +232,8 @@ Index: `(entityType, entityId)`, `(createdAt)`, `(userId, createdAt)` (Task 10.2
 | businessName | String | default "Joy Palma Imports Limited" |
 | logoUrl | String? | |
 | address / phone / email | String? | for receipts |
-| currencyCode | String | default `GHS` |
-| currencySymbol | String | default `₵` |
+| currencyCode | String | always `GHS` (CHECK `setting_currency_ghs`; not editable, the app ignores it) |
+| currencySymbol | String | always `₵` (same CHECK) |
 | timeZone | String | default `Africa/Accra` |
 | defaultLowStockThreshold | Int | default 5 |
 | importLeadTimeDays | Int | default 90; 7–365 (CHECK). Days a shipment takes to arrive: restock suggestions look this far ahead for seasonal peaks (§7.1). Added in Phase 8 |

@@ -2,7 +2,7 @@ import type { PaymentMethod, RequestStatus, Role } from "@prisma/client";
 
 import { toCsv, type CsvValue } from "@/lib/csv";
 import { toBusinessDate } from "@/lib/dates";
-import { formatDecimal } from "@/lib/money";
+import { BUSINESS_CURRENCY, formatDecimal } from "@/lib/money";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { RESTOCK_ACTION_LABELS, type RestockAction } from "@/lib/report-math";
 import { REQUEST_STATUS_LABELS, REQUEST_STATUSES } from "@/lib/request-rules";
@@ -16,7 +16,8 @@ import { PAYMENT_METHOD_LABELS } from "@/lib/sale-rules";
  * safe).
  */
 
-export type CsvOptions = { currencyCode: string; timeZone: string };
+/** Money columns are always in Ghana cedi (GHS). */
+export type CsvOptions = { timeZone: string };
 
 const money = (pesewas: number | undefined) =>
   pesewas === undefined ? "" : formatDecimal(pesewas);
@@ -133,7 +134,7 @@ export type CsvReport =
   | { slug: "staff-activity"; rows: readonly Staff[] };
 
 export function reportCsv(report: CsvReport, options: CsvOptions): string {
-  const cur = options.currencyCode;
+  const cur = BUSINESS_CURRENCY.code;
   switch (report.slug) {
     case "daily": {
       // The whole closing sheet in one table: a "Section" column says which part each row is.

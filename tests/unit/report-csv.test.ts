@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { reportCsv } from "@/lib/report-csv";
 
-const OPTIONS = { currencyCode: "GHS", timeZone: "Africa/Accra" };
+const OPTIONS = { timeZone: "Africa/Accra" };
 const lines = (csv: string) => csv.replace("﻿", "").trimEnd().split("\r\n");
 
 const bestRow = {

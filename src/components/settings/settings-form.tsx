@@ -10,7 +10,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ReadOnlyValue } from "@/components/ui/read-only-value";
 import { Textarea } from "@/components/ui/textarea";
+import { BUSINESS_CURRENCY } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { AppSettings } from "@/lib/validators/settings";
 import { saveSettingsAction } from "@/server/actions/settings";
@@ -23,8 +25,6 @@ type Values = {
   address: string;
   phone: string;
   email: string;
-  currencyCode: string;
-  currencySymbol: string;
   timeZone: string;
   defaultLowStockThreshold: string;
   importLeadTimeDays: string;
@@ -37,8 +37,6 @@ const toValues = (s: AppSettings): Values => ({
   address: s.address ?? "",
   phone: s.phone ?? "",
   email: s.email ?? "",
-  currencyCode: s.currencyCode,
-  currencySymbol: s.currencySymbol,
   timeZone: s.timeZone,
   defaultLowStockThreshold: String(s.defaultLowStockThreshold),
   importLeadTimeDays: String(s.importLeadTimeDays),
@@ -218,24 +216,14 @@ export function SettingsForm({
           </div>
         </Section>
 
-        <Section
-          title="Regional"
-          description="The system uses one currency; this sets how it's shown."
-        >
-          <div className="grid gap-4 sm:grid-cols-2">
-            {field(
-              "currencyCode",
-              "Currency code",
-              input("currencyCode", { maxLength: 3, className: "uppercase" }),
-              "3 letters, e.g. GHS",
-            )}
-            {field(
-              "currencySymbol",
-              "Currency symbol",
-              input("currencySymbol", { maxLength: 5 }),
-              "e.g. ₵",
-            )}
-          </div>
+        <Section title="Regional">
+          {/* Fixed (client decision, Dec 2026): plain text, not a setting. */}
+          <ReadOnlyValue
+            label="Currency"
+            value={`${BUSINESS_CURRENCY.name} (${BUSINESS_CURRENCY.code}, ${BUSINESS_CURRENCY.symbol})`}
+            hint="The business always uses Ghana cedi."
+            testId="settings-currency"
+          />
           {field(
             "timeZone",
             "Time zone",
@@ -320,7 +308,6 @@ export function SettingsForm({
           logoSrc={logoSrc}
           address={values.address}
           phone={values.phone}
-          currencySymbol={values.currencySymbol}
           timeZone={values.timeZone}
           footer={values.receiptFooter}
           now={now}

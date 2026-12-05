@@ -33,7 +33,6 @@ vi.mock("next/cache", () => ({
 
 const { listProducts, listAllProducts } = await import("@/server/queries/products");
 const { GET: exportCsv } = await import("@/app/(app)/products/export/route");
-const { loadSettings } = await import("@/server/queries/settings");
 const { DEFAULT_PRODUCT_LIST_PARAMS } = await import("@/lib/validators/products");
 const { stockStatus } = await import("@/lib/stock-status");
 const { createProduct } = await import("@/server/services/products");
@@ -268,7 +267,7 @@ describe("GET /products/export", () => {
 
   it("exports every matching product (not one page), without cost", async () => {
     actAs("VIEWER");
-    const { currencyCode } = await loadSettings();
+    const currencyCode = "GHS"; // always Ghana cedi
     const response = await exportCsv(request(`?q=${run}&sort=price&dir=desc`));
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("text/csv; charset=utf-8");

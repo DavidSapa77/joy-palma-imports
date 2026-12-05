@@ -100,8 +100,6 @@ function settingsForm() {
     address: "",
     phone: "",
     email: "",
-    currencyCode: "GHS",
-    currencySymbol: "₵",
     timeZone: TZ,
     defaultLowStockThreshold: "5",
     importLeadTimeDays: "90",

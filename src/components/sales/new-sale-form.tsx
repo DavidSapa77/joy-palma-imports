@@ -40,7 +40,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { parseMoneyInput } from "@/lib/money";
+import { BUSINESS_CURRENCY, parseMoneyInput } from "@/lib/money";
 import {
   businessDateTimeLocal,
   checkDiscount,
@@ -105,7 +105,7 @@ export function NewSaleForm({
   const router = useRouter();
   const access = useAccess();
   const format = useFormatters();
-  const { timeZone, currencySymbol } = useSettings();
+  const { timeZone } = useSettings();
   const canDiscount = useCan("sale.discount");
   const canBackdate = useCan("sale.backdate");
   const now = useNow(serverNow);
@@ -601,7 +601,7 @@ export function NewSaleForm({
                               : "text-muted-foreground hover:bg-muted",
                           )}
                         >
-                          {mode === "amount" ? currencySymbol : "%"}
+                          {mode === "amount" ? BUSINESS_CURRENCY.symbol : "%"}
                         </button>
                       ))}
                     </div>

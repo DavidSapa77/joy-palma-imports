@@ -346,6 +346,7 @@ model Setting {
   address                  String?
   phone                    String?
   email                    String?
+  /// Always GHS / ₵ (client decision, Dec 2026; CHECK setting_currency_ghs). Not a setting.
   currencyCode             String   @default("GHS")
   currencySymbol           String   @default("₵")
   timeZone                 String   @default("Africa/Accra")

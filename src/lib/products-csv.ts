@@ -1,7 +1,7 @@
 import type { UnitOfMeasure } from "@prisma/client";
 
 import { toCsv, type CsvValue } from "@/lib/csv";
-import { formatDecimal } from "@/lib/money";
+import { BUSINESS_CURRENCY, formatDecimal } from "@/lib/money";
 import { STOCK_STATUS_LABELS, type StockStatus } from "@/lib/stock-status";
 import { UNIT_LABELS } from "@/lib/units";
 
@@ -20,20 +20,17 @@ export type ProductCsvRow = {
 };
 
 /**
- * Products list as CSV. Money is a plain decimal in the business currency
- * ("1250.00"), named in the header. Selling price only: the business
+ * Products list as CSV. Money is a plain decimal in Ghana cedi ("1250.00"),
+ * named in the header. Selling price only: the business
  * doesn't record what it paid (client decision, Dec 2026).
  */
-export function productsCsv(
-  rows: readonly ProductCsvRow[],
-  { currencyCode }: { currencyCode: string },
-): string {
+export function productsCsv(rows: readonly ProductCsvRow[]): string {
   const header = [
     "SKU",
     "Name",
     "Category",
     "Unit",
-    `Selling price (${currencyCode})`,
+    `Selling price (${BUSINESS_CURRENCY.code})`,
     "In stock",
     "Low-stock threshold",
     "Stock status",

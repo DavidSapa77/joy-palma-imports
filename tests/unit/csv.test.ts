@@ -80,7 +80,7 @@ const rows: ProductCsvRow[] = [
 
 describe("productsCsv", () => {
   it("writes every column, with money as plain decimals in the business currency; no cost", () => {
-    const csv = productsCsv(rows, { currencyCode: "GHS" });
+    const csv = productsCsv(rows);
     expect(csv.split("\r\n")).toEqual([
       "﻿SKU,Name,Category,Unit,Selling price (GHS),In stock,Low-stock threshold,Stock status,Sold (30 days),Archived",
       'JPI-00001,"Non-stick frying pan set, 3 pcs",Kitchenware,Set,350.00,12,5,In stock,7,No',
@@ -91,7 +91,7 @@ describe("productsCsv", () => {
   });
 
   it("has just the header for an empty list", () => {
-    expect(productsCsv([], { currencyCode: "GHS" }).split("\r\n")).toHaveLength(2);
+    expect(productsCsv([]).split("\r\n")).toHaveLength(2);
   });
 
   it("names the file after the business date", () => {

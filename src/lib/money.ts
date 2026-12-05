@@ -9,7 +9,12 @@
 /** Largest value a PostgreSQL `integer` column can hold (₵21,474,836.47). */
 export const MAX_PESEWAS = 2_147_483_647;
 
-export const DEFAULT_CURRENCY_SYMBOL = "₵";
+/**
+ * The business always works in Ghana cedi (client decision, Dec 2026): fixed
+ * here, not a setting, so no one — not even the Owner — can change it, and
+ * money is shown with ₵ whatever an old database row says.
+ */
+export const BUSINESS_CURRENCY = { code: "GHS", symbol: "₵", name: "Ghana cedi" } as const;
 
 // Optional sign, optional ₵/GHS prefix, then either plain digits or
 // correctly grouped thousands ("1,250,000"), then optional decimals.
@@ -84,17 +89,12 @@ function groupThousands(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
-export type FormatMoneyOptions = {
-  /** Currency symbol from Settings. Default "₵". */
-  symbol?: string;
-};
-
-/** Formats pesewas for display: 125000 → "₵1,250.00", -550 → "-₵5.50". */
-export function formatMoney(pesewas: number, options: FormatMoneyOptions = {}): string {
+/** Formats pesewas for display, always in cedis: 125000 → "₵1,250.00", -550 → "-₵5.50". */
+export function formatMoney(pesewas: number): string {
   if (!Number.isSafeInteger(pesewas)) {
     throw new RangeError(`Pesewas must be an integer: ${pesewas}`);
   }
-  const symbol = options.symbol ?? DEFAULT_CURRENCY_SYMBOL;
+  const symbol = BUSINESS_CURRENCY.symbol;
   const abs = Math.abs(pesewas);
   const cedis = groupThousands(String(Math.floor(abs / 100)));
   const fraction = String(abs % 100).padStart(2, "0");

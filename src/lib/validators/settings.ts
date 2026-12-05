@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { DEFAULT_TIME_ZONE } from "@/lib/dates";
-import { DEFAULT_CURRENCY_SYMBOL } from "@/lib/money";
 
 /** Business settings (PRD F10, UI spec §4.15): shape, defaults and validation. */
 
@@ -12,8 +11,7 @@ export type AppSettings = {
   address: string | null;
   phone: string | null;
   email: string | null;
-  currencyCode: string;
-  currencySymbol: string;
+  /** No currency here: it is always Ghana cedi (BUSINESS_CURRENCY in lib/money.ts). */
   timeZone: string;
   defaultLowStockThreshold: number;
   /** Days an import takes to arrive: how far restock suggestions look ahead for a seasonal peak. */
@@ -28,8 +26,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   address: null,
   phone: null,
   email: null,
-  currencyCode: "GHS",
-  currencySymbol: DEFAULT_CURRENCY_SYMBOL,
   timeZone: DEFAULT_TIME_ZONE,
   defaultLowStockThreshold: 5,
   importLeadTimeDays: 90,
@@ -104,16 +100,6 @@ export const settingsSchema = z.object({
     .refine((v) => v === "" || z.email().safeParse(v).success, "Enter a valid email address")
     .refine((v) => v.length <= 254, "Use at most 254 characters")
     .transform((v) => (v === "" ? null : v)),
-  currencyCode: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{3}$/, "Use a 3-letter currency code, e.g. GHS"),
-  currencySymbol: z
-    .string()
-    .trim()
-    .min(1, "Enter the currency symbol")
-    .max(5, "Use at most 5 characters"),
   timeZone: z.string().refine(isValidTimeZone, "Choose a time zone from the list"),
   defaultLowStockThreshold: z.coerce
     .number({ message: "Enter a whole number" })

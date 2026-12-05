@@ -123,7 +123,7 @@ export async function requestsInStockAs(
   db: PrismaClient,
   actor: RequestActor,
   data: RequestInStockData,
-  { now = new Date(), timeZone, symbol }: { now?: Date; timeZone?: string; symbol?: string } = {},
+  { now = new Date(), timeZone }: { now?: Date; timeZone?: string } = {},
 ) {
   assertCan(actor, "request.manage");
   assertCan(actor, "stock.in");
@@ -144,7 +144,6 @@ export async function requestsInStockAs(
     }
     const message = await markInStockInTransaction(tx, actor, data.requestIds, restocked.product, {
       now,
-      symbol,
     });
     return { product: restocked.product, message, priceChanged: restocked.priceChanged };
   });
@@ -158,14 +157,14 @@ export async function markInStockInTransaction(
   actor: RequestActor,
   requestIds: readonly string[],
   product: InStockProduct,
-  { now = new Date(), symbol }: { now?: Date; symbol?: string } = {},
+  { now = new Date() }: { now?: Date } = {},
 ) {
   assertCan(actor, "request.manage");
   const requests = await loadForReply(tx, requestIds);
   const message = inStockMessage(
     product.name,
     product.quantityInStock,
-    formatMoney(product.sellingPrice, { symbol }),
+    formatMoney(product.sellingPrice),
   );
   for (const r of requests) {
     await addReply(tx, actor, r, {

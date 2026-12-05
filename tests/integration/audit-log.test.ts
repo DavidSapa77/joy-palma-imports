@@ -44,7 +44,7 @@ const users = {} as Record<Role, string>;
 // A zone where it's midday now, so "today" can't change during the run.
 const TZ = TEST_TIME_ZONE;
 pinTestTimeZone(testUrl);
-const format = makeFormatters({ currencySymbol: "₵", timeZone: TZ });
+const format = makeFormatters({ timeZone: TZ });
 const today = () => businessToday(new Date(), TZ);
 
 const list = (role: Role, raw: Record<string, string> = {}) =>

@@ -481,7 +481,7 @@ describe("reset password", () => {
 
 describe("users list (Task 10.2)", () => {
   it("is only for user.manage, even if called without the page guard", async () => {
-    const format = makeFormatters({ currencySymbol: "₵", timeZone: "Africa/Accra" });
+    const format = makeFormatters({ timeZone: "Africa/Accra" });
     for (const role of ["MANAGER", "SALES", "VIEWER"] as const) {
       await expect(listUsers(roleAccess(role), format)).rejects.toMatchObject({
         code: "FORBIDDEN",

@@ -32,7 +32,7 @@ export async function GET(request: Request): Promise<Response> {
   const { year, month, day } = toBusinessDate(new Date(), settings.timeZone);
   const isoDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-  return new Response(productsCsv(rows, { currencyCode: settings.currencyCode }), {
+  return new Response(productsCsv(rows), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${productsCsvFilename(isoDate)}"`,

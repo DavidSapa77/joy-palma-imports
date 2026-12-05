@@ -13,7 +13,6 @@ export function ReceiptPreview({
   logoSrc,
   address,
   phone,
-  currencySymbol,
   timeZone,
   footer,
   now,
@@ -22,17 +21,16 @@ export function ReceiptPreview({
   logoSrc: string | null;
   address: string;
   phone: string;
-  currencySymbol: string;
   timeZone: string;
   footer: string;
   now: Date;
 }) {
   // An invalid time zone while typing shouldn't crash the preview.
-  let format = makeFormatters({ currencySymbol: currencySymbol || "₵", timeZone });
+  let format = makeFormatters({ timeZone });
   try {
     format.dateTime(now);
   } catch {
-    format = makeFormatters({ currencySymbol: currencySymbol || "₵", timeZone: "UTC" });
+    format = makeFormatters({ timeZone: "UTC" });
   }
   const total = SAMPLE_LINES.reduce((sum, l) => sum + l.qty * l.unitPrice, 0);
 

@@ -252,8 +252,6 @@ const form = (overrides: Record<string, string | File> = {}) => {
     address: "Spintex Road, Accra",
     phone: "+233 24 123 4567",
     email: "shop@joypalma.example",
-    currencyCode: "GHS",
-    currencySymbol: "₵",
     timeZone: "Africa/Accra",
     defaultLowStockThreshold: "5",
     importLeadTimeDays: "90",
@@ -277,16 +275,10 @@ describe("settings", () => {
   it("rejects invalid values with field errors and saves nothing", async () => {
     await actAs("OWNER");
     const before = await prisma.setting.findUnique({ where: { id: 1 } });
-    const result = await saveSettingsAction(
-      form({ businessName: "", currencyCode: "CEDIS", timeZone: "Nowhere/Land" }),
-    );
+    const result = await saveSettingsAction(form({ businessName: "", timeZone: "Nowhere/Land" }));
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(Object.keys(result.fieldErrors ?? {}).sort()).toEqual([
-      "businessName",
-      "currencyCode",
-      "timeZone",
-    ]);
+    expect(Object.keys(result.fieldErrors ?? {}).sort()).toEqual(["businessName", "timeZone"]);
     expect(await prisma.setting.findUnique({ where: { id: 1 } })).toEqual(before);
   });
 
@@ -302,33 +294,74 @@ describe("settings", () => {
 
     vi.mocked(revalidateTag).mockClear();
     const result = await saveSettingsAction(
-      form({ businessName: "Joy Palma Ghana", currencySymbol: "GH₵", phone: "+233 20 000 0000" }),
+      form({ businessName: "Joy Palma Ghana", phone: "+233 20 000 0000" }),
     );
-    expect(result).toMatchObject({ ok: true, changed: ["businessName", "currencySymbol"] });
+    expect(result).toMatchObject({ ok: true, changed: ["businessName"] });
     expect(revalidateTag).toHaveBeenCalledWith(SETTINGS_TAG);
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
 
     // Next read is fresh, and the formatters follow.
     const fresh = await getSettings();
-    expect(fresh).toMatchObject({ businessName: "Joy Palma Ghana", currencySymbol: "GH₵" });
-    expect((await getFormatters()).money(125_000)).toBe("GH₵1,250.00");
+    expect(fresh).toMatchObject({ businessName: "Joy Palma Ghana" });
+    expect((await getFormatters()).money(125_000)).toBe("₵1,250.00");
 
     const audit = (await audits("Setting", "1")).at(-1);
     expect(audit).toMatchObject({
       action: "UPDATE",
       userId: owner.id,
-      before: { businessName: "Joy Palma Imports Limited", currencySymbol: "₵" },
-      after: { businessName: "Joy Palma Ghana", currencySymbol: "GH₵" },
+      before: { businessName: "Joy Palma Imports Limited" },
+      after: { businessName: "Joy Palma Ghana" },
     });
-    expect(Object.keys(audit!.after as object).sort()).toEqual(["businessName", "currencySymbol"]);
+    expect(Object.keys(audit!.after as object)).toEqual(["businessName"]);
 
     // Saving the same values again changes nothing and writes no audit row.
     const count = (await audits("Setting", "1")).length;
     const again = await saveSettingsAction(
-      form({ businessName: "Joy Palma Ghana", currencySymbol: "GH₵", phone: "+233 20 000 0000" }),
+      form({ businessName: "Joy Palma Ghana", phone: "+233 20 000 0000" }),
     );
     expect(again).toMatchObject({ ok: true, changed: [] });
     expect(await audits("Setting", "1")).toHaveLength(count);
+  });
+
+  it("the currency is always Ghana cedi: a different currency sent is ignored, the database refuses one", async () => {
+    await actAs("OWNER");
+    expect((await saveSettingsAction(form())).ok).toBe(true); // known baseline
+    const count = (await audits("Setting", "1")).length;
+
+    // Even the Owner can't change it: the fields are ignored, nothing is written.
+    const result = await saveSettingsAction(
+      form({ currencyCode: "USD", currencySymbol: "$", timeZone: "Africa/Accra" }),
+    );
+    expect(result).toMatchObject({ ok: true, changed: [] });
+    expect(await audits("Setting", "1")).toHaveLength(count);
+    expect(
+      await prisma.setting.findUniqueOrThrow({
+        where: { id: 1 },
+        select: { currencyCode: true, currencySymbol: true },
+      }),
+    ).toEqual({ currencyCode: "GHS", currencySymbol: "₵" });
+
+    // Together with a real change, only the real change is saved.
+    const withName = await saveSettingsAction(
+      form({ businessName: "Joy Palma Cedi", currencyCode: "EUR", currencySymbol: "€" }),
+    );
+    expect(withName).toMatchObject({ ok: true, changed: ["businessName"] });
+    const audit = (await audits("Setting", "1")).at(-1);
+    expect(JSON.stringify(audit!.after)).not.toMatch(/currency|EUR|€/);
+    expect((await saveSettingsAction(form())).ok).toBe(true); // back to the baseline
+
+    // Settings never carry a currency; money always formats with ₵.
+    mocks.cache.clear();
+    expect(await getSettings()).not.toHaveProperty("currencySymbol");
+    expect((await getFormatters()).money(125_000)).toBe("₵1,250.00");
+
+    // The database itself refuses any other currency (CHECK setting_currency_ghs).
+    await expect(
+      prisma.setting.update({ where: { id: 1 }, data: { currencySymbol: "$" } }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.setting.update({ where: { id: 1 }, data: { currencyCode: "USD" } }),
+    ).rejects.toThrow();
   });
 
   it("saves the import lead time (7–365 days), and the database refuses anything else", async () => {

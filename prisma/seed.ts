@@ -6,7 +6,7 @@
  * last 12 months, voids, adjustments, price changes and customer requests.
  *
  * Demo stock and sales go through the same services the app uses
- * (src/server/services), so stock movements, counters and price/cost snapshots
+ * (src/server/services), so stock movements, counters and price snapshots
  * are exactly what real usage would produce.
  *
  * Safe to run repeatedly: settings/users/categories are upserted, and the demo
@@ -388,7 +388,7 @@ async function seedDemoInventory(tx: Tx, people: People, categoryIds: Map<string
           newSellingPrice: toPesewas(cedis),
           changedById: people.ownerId,
           changedAt: when,
-          note: "Higher cost on the new shipment",
+          note: "New supplier price",
         });
         prices.set(product, toPesewas(cedis));
       },
@@ -468,11 +468,6 @@ async function seedDemoInventory(tx: Tx, people: People, categoryIds: Map<string
           .map(({ p, quantity }) => ({
             productId: productIds.get(p)!,
             quantity,
-            // September shipment: imported costs up ~8% (rounded to 50 pesewas).
-            unitCost:
-              event.index === 2 && (p.category === "Food Items" || p.category === "Electronics")
-                ? Math.round((toPesewas(p.cost) * 108) / 5000) * 50
-                : toPesewas(p.cost),
           }));
         await receiveStock(tx, {
           items,
@@ -563,7 +558,7 @@ async function verifyStockLedger() {
   );
 }
 
-async function printSummary(symbol: string) {
+async function printSummary() {
   const [products, users, categories, stockIns, completed, voided, requests] = await Promise.all([
     prisma.product.count(),
     prisma.user.count(),
@@ -572,7 +567,7 @@ async function printSummary(symbol: string) {
     prisma.sale.aggregate({
       where: { status: "COMPLETED" },
       _count: true,
-      _sum: { total: true, totalCost: true, discount: true },
+      _sum: { total: true, discount: true },
       _min: { soldAt: true },
       _max: { soldAt: true },
     }),
@@ -580,8 +575,7 @@ async function printSummary(symbol: string) {
     prisma.customerRequest.count(),
   ]);
   const revenue = completed._sum.total ?? 0;
-  const cost = completed._sum.totalCost ?? 0;
-  const money = (p: number) => formatMoney(p, { symbol });
+  const money = (p: number) => formatMoney(p);
   console.log("\nDatabase totals");
   console.log(`  Users             ${users}`);
   console.log(`  Categories        ${categories}`);
@@ -592,7 +586,6 @@ async function printSummary(symbol: string) {
   console.log(
     `  Revenue           ${money(revenue)}  (after ${money(completed._sum.discount ?? 0)} discounts)`,
   );
-  console.log(`  Gross profit      ${money(revenue - cost)}`);
   console.log(`  Customer requests ${requests}`);
   if (completed._min.soldAt && completed._max.soldAt) {
     console.log(
@@ -604,7 +597,7 @@ async function printSummary(symbol: string) {
 // ---------------------------------------------------------------------------
 
 async function main() {
-  const settings = await upsertSettings(prisma);
+  await upsertSettings(prisma);
   console.log("✓ Settings ready");
   const owner = await upsertOwner(prisma, process.env);
 
@@ -635,7 +628,7 @@ async function main() {
   }
 
   await verifyStockLedger();
-  await printSummary(settings.currencySymbol);
+  await printSummary();
 }
 
 main()

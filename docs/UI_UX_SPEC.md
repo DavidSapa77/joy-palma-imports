@@ -247,7 +247,7 @@ Table: Name, Email, Role badge, Status, Last login. Actions: Add user (name, ema
 Each row's label is the 44 px touch target for its switch; at 360 px rows stack the Until field under the label. An Owner's page says "Owners always have every permission" instead. Changes reach the person within a minute without signing out.
 
 ### 4.15 Admin — Settings
-Sections: Business profile (name, logo, address, phone, email), Regional (currency code & symbol, time zone), Inventory (default low-stock threshold, import lead time in days — how far restock suggestions look ahead for seasonal peaks, default 90), Receipt (footer text, preview).
+Sections: Business profile (name, logo, address, phone, email), Regional (currency as plain read-only text "Currency: Ghana cedi (GHS, ₵)" — not a field; time zone), Inventory (default low-stock threshold, import lead time in days — how far restock suggestions look ahead for seasonal peaks, default 90), Receipt (footer text, preview).
 
 ### 4.16 Admin — Audit Log
 Filterable list: When, Who, Action, Entity, summary ("Changed price of Product A from ₵40.00 to ₵45.00"). Expand for before/after JSON diff.
@@ -281,7 +281,7 @@ Web app manifest: name "Joy Palma Imports", short name "Joy Palma", start URL `/
 ## 8. Microcopy guidelines
 - Plain, friendly, short. "Sale recorded" not "Transaction successfully persisted".
 - Use the business's words: "Restock", "Customer asked for", "Best sellers".
-- Money always with currency symbol.
+- Money always with the cedi symbol ₵ (the currency is fixed, not a setting).
 
 ## 9. Related documents
 - [PRD](./PRD.md) · [Database Model](./DATABASE_MODEL.md) · [Build Plan](./PLAN.md)
