@@ -83,6 +83,8 @@ export type RequestListParams = {
   page: number;
   /** One item's group only ("product:<id>" / "text:<name>"), e.g. from the Most Requested report. */
   item: string;
+  /** Only requests logged by this user (id), e.g. from the Staff page. */
+  by: string;
 };
 
 const firstValue = (value: unknown) => (Array.isArray(value) ? value[0] : value);
@@ -99,6 +101,15 @@ const paramsSchema = z.object({
         .regex(/^(product|text):\S/),
     )
     .catch(""),
+  by: z
+    .preprocess(
+      firstValue,
+      z
+        .string()
+        .max(64)
+        .regex(/^[A-Za-z0-9_-]+$/),
+    )
+    .catch(""),
 });
 
 export function parseRequestListParams(
@@ -111,7 +122,7 @@ export function parseRequestListParams(
 
 export function requestListQuery(params: Partial<RequestListParams>): string {
   const query = new URLSearchParams();
-  for (const key of ["from", "to", "status", "catalogue", "item"] as const) {
+  for (const key of ["from", "to", "status", "catalogue", "item", "by"] as const) {
     const value = params[key];
     if (value) query.set(key, value);
   }
@@ -121,5 +132,7 @@ export function requestListQuery(params: Partial<RequestListParams>): string {
 }
 
 export function hasRequestFilters(params: RequestListParams): boolean {
-  return Boolean(params.from || params.to || params.status || params.catalogue || params.item);
+  return Boolean(
+    params.from || params.to || params.status || params.catalogue || params.item || params.by,
+  );
 }

@@ -11,6 +11,7 @@ import {
   ShoppingCart,
   Tags,
   Users,
+  UsersRound,
   Warehouse,
   type LucideIcon,
 } from "lucide-react";
@@ -41,6 +42,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "stock", label: "Stock", href: "/stock", icon: Warehouse },
   { key: "requests", label: "Requests", href: "/requests", icon: MessageSquareText },
   { key: "reports", label: "Reports", href: "/reports", icon: ChartColumn },
+  { key: "staff", label: "Staff", href: "/staff", icon: UsersRound },
   {
     key: "admin",
     label: "Admin",

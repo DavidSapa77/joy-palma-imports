@@ -145,10 +145,16 @@ describe("request list params", () => {
       catalogue: "out",
       page: 2,
       item: "",
+      by: "",
     });
     expect(
       parseRequestListParams({ from: "2026-02-30", status: "LOST", catalogue: "maybe" }, today),
-    ).toEqual({ from: "", to: "", status: "", catalogue: "", page: 1, item: "" });
+    ).toEqual({ from: "", to: "", status: "", catalogue: "", page: 1, item: "", by: "" });
+    // Requests logged by one person (from the Staff page); anything odd is ignored.
+    expect(parseRequestListParams({ by: "cku1abc_2-x" }, today).by).toBe("cku1abc_2-x");
+    expect(parseRequestListParams({ by: "a b" }, today).by).toBe("");
+    expect(parseRequestListParams({ by: "x".repeat(65) }, today).by).toBe("");
+    expect(requestListQuery({ by: "u1", status: "OPEN" })).toBe("?status=OPEN&by=u1");
     // One item's group (from the Most Requested report); anything else is ignored.
     expect(parseRequestListParams({ item: "text:rice cooker" }, today).item).toBe(
       "text:rice cooker",

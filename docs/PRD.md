@@ -71,7 +71,7 @@ The system will be used by roughly 4–10 people, each with their own login. Acc
 | View revenue reports | ✅ | ✅ | ❌ | ✅ |
 | View profit / cost reports | ✅ | ✅ | ❌ | ✅ |
 | Export reports (CSV / PDF) | ✅ | ✅ | ❌ | ✅ |
-| View Staff Activity report | ✅ | ✅ | ❌ | ❌ |
+| View Staff Activity report and the Staff page | ✅ | ✅ | ❌ | ❌ |
 | Manage users & roles | ✅ | ❌ | ❌ | ❌ |
 | Business settings (currency, name, low-stock threshold) | ✅ | ❌ | ❌ | ❌ |
 | View audit log | ✅ | ✅ | ❌ | ❌ |
@@ -157,7 +157,14 @@ Every user still has a role (required when the user is created), and the matrix 
 - **Seasonality:** month-by-month sales per product over the year, so seasonal patterns are visible.
 - **Most requested:** customer requests ranked by count.
 - **Restock suggestions:** products ranked by a simple score combining sales velocity, stock remaining (days of stock left) and request count.
-- **Staff activity:** sales recorded per staff member (Owner/Manager).
+- **Staff activity:** sales recorded per staff member (Owner/Manager). Names link to the Staff page (F11).
+
+**F11 — Staff page (client decision, Dec 2026; Owner/Manager, `report.staff`)**
+- Lists every user (name, role, active/deactivated) with today's number of sales and sales total, refreshed automatically every 30 seconds while open and when the window gets focus.
+- Each person's page: their sales for Today (default), This week, This month, This month so far or a custom range — number of sales, items sold and money from sales (completed sales only; voided sales listed separately, not in the totals), and each sale (time, receipt number linking to the sale, items, total, payment method).
+- **Print report:** a one-page "Sales report — <name> — <period>" with the business name, totals and the sales table.
+- **Requests from <name> (n)** opens the Requests list filtered to that person (`/requests?by=<userId>`); "No requests" when there are none.
+- The Staff Activity report stays: it compares everyone over any period, counts voids performed and exports CSV; its names open the Staff page.
 - Export any report as CSV; print/PDF view.
 
 **F9 — Audit log**

@@ -74,11 +74,14 @@ export function RequestGroupsList({
   result,
   format,
   canManage,
+  byName,
 }: {
   params: RequestListParams;
   result: RequestGroupsPage;
   format: Formatters;
   canManage: boolean;
+  /** Name of the person in the ?by= filter, if any. */
+  byName?: string | null;
 }) {
   const filtered = hasRequestFilters(params);
   const empty = filtered ? "No requests match these filters." : "No customer requests yet.";
@@ -94,6 +97,7 @@ export function RequestGroupsList({
             className="grid gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[10rem_10rem_1fr_1fr_auto]"
           >
             {params.item && <input type="hidden" name="item" value={params.item} />}
+            {params.by && <input type="hidden" name="by" value={params.by} />}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="filter-from">From</Label>
               <Input id="filter-from" name="from" type="date" defaultValue={params.from} />
@@ -157,6 +161,17 @@ export function RequestGroupsList({
             className="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-0"
           >
             Show all items
+          </Link>
+        </p>
+      )}
+      {params.by && (
+        <p className="text-sm" data-testid="request-by-filter">
+          Requests logged by <span className="font-medium">{byName ?? "this person"}</span> ·{" "}
+          <Link
+            href={`/requests${requestListQuery({ ...params, by: "", page: 1 })}`}
+            className="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-0"
+          >
+            Show everyone&apos;s
           </Link>
         </p>
       )}

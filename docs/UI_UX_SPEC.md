@@ -71,6 +71,7 @@ Login
     │   ├── Most Requested
     │   ├── Restock Suggestions
     │   └── Staff Activity
+    ├── Staff               (Owner/Manager: today's sales per person → person's report)
     └── Admin (Owner)
         ├── Users
         ├── Categories
@@ -88,6 +89,7 @@ Login
 | Stock (badge: products to restock) | ✅ | ✅ | — | — |
 | Requests | ✅ | ✅ | ✅ log | view |
 | Reports | ✅ | ✅ | — | ✅ |
+| Staff | ✅ | ✅ | — | — |
 | Admin | ✅ | Audit Log only | — | — |
 
 **Mobile bottom nav (Sales role):** Home · Products · **+ Sale** (raised centre button) · Requests · Menu.
@@ -222,6 +224,10 @@ The separate Stock-In, Adjustments and Movements pages were removed to keep stoc
 Each chart has an accessible table alternative and tooltips with exact values.
 
 **Profit labelling:** discounts are applied to the whole sale, not to lines. Any per-product or per-category profit (Best Sellers, Categories, product detail margin) is computed from line totals and must be labelled **"before discounts"**. Sale-level figures (Monthly Summary, dashboard Gross profit KPI) use the sale total and must be labelled **"after discounts"**. Show the label in the column header and in chart tooltips.
+
+### 4.13a Staff (client decision, Dec 2026)
+- `/staff` (`report.staff`): every user — name (links to their page), role, status badge, **Sales today**, **Total today** (completed sales). Table from 640px, cards on phones. Refreshes itself every 30 s while visible and on window focus; shows "last updated" time. Link to the Staff Activity report for comparing periods.
+- `/staff/<userId>`: title "Sales report — <name> — <period>". Period links Today (default) · This week · This month · This month so far, plus a From/To custom range (shared date parser; a bad range falls back to Today). Three totals (Number of sales, Items sold, Money from sales — completed only), the sales list (Time, Receipt no. → sale, Items, Total, Payment), then "Voided sales (not in the totals)" with the void reason. Buttons: **Print report** (window.print; the print view hides the shell, period picker and buttons and adds the business name and print time) and **Requests from <name> (n)** → `/requests?by=<userId>` (the list shows "Requests logged by <name> · Show everyone's"), or a disabled **No requests**.
 
 ### 4.14 Admin — Users
 Table: Name, Email, Role badge, Status, Last login. Actions: Add user (name, email, role, temporary password generated & shown once), Edit role, **Permissions**, Reset password, Deactivate/Reactivate. Owner cannot deactivate themselves or remove the last Owner. A badge marks users with **Custom permissions** ("· temporary" when one ends at a set time; the tooltip says when).

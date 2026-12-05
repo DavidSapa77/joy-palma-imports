@@ -440,7 +440,18 @@ Month by month: **revenue**, **cost of goods**, **discounts**, **gross profit** 
 #### Other reports
 
 - **Categories:** units, revenue and profit for each category.
-- **Staff Activity:** sales, revenue and voids recorded by each staff member. Owner and managers only.
+- **Staff Activity:** sales, revenue and voids recorded by each staff member, for any period. Owner and managers only. Tap a name to open that person on the **Staff** page.
+
+### The Staff page: who sold what
+
+Owner and managers: tap **Staff** in the menu.
+
+- You see everyone with **today's number of sales** and **today's total**. The page updates by itself every 30 seconds, so you can leave it open.
+- Tap a name to see that person's sales. Choose **Today**, **This week**, **This month**, **This month so far**, or pick dates and tap **Show custom range**.
+- The totals count only completed sales. **Voided sales** are listed underneath and are not counted.
+- Tap a receipt number to open the sale.
+- **Print report** prints a one-page "Sales report — name — period".
+- **Requests from …** shows the customer requests this person logged. If there are none, it says **No requests**.
 
 ### A simple routine
 

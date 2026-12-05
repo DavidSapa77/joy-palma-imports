@@ -168,6 +168,7 @@ test("main pages hydrate without errors (Owner)", async ({ page }) => {
     "/products/new",
     "/stock",
     "/stock?view=all",
+    "/staff",
     "/admin/settings",
     "/admin/users",
     "/admin/audit",

@@ -58,6 +58,7 @@ export function requestListWhere(
   if (params.status) and.push({ status: params.status });
   if (params.catalogue === "in") and.push({ productId: { not: null } });
   if (params.catalogue === "out") and.push({ productId: null });
+  if (params.by) and.push({ loggedById: params.by });
   return { AND: and };
 }
 

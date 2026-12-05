@@ -13,6 +13,7 @@ import {
   listRequestProductOptions,
 } from "@/server/queries/requests";
 import { getFormatters, getSettings } from "@/server/queries/settings";
+import { prisma } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Requests · Joy Palma Imports" };
 
@@ -34,6 +35,12 @@ export default async function RequestsPage({
   const canLog = can(user, "request.create");
   const canView = can(user, "request.view");
   const params = parseRequestListParams(await searchParams, { today });
+  // ?by=<userId>: whose requests (only shown to people who may browse the list).
+  const byName =
+    params.by && canView
+      ? ((await prisma.user.findUnique({ where: { id: params.by }, select: { name: true } }))
+          ?.name ?? null)
+      : null;
 
   const [products, result, mine] = await Promise.all([
     canLog ? listRequestProductOptions() : Promise.resolve([]),
@@ -63,6 +70,7 @@ export default async function RequestsPage({
           result={result}
           format={format}
           canManage={can(user, "request.manage")}
+          byName={byName}
         />
       )}
       {mine && <MyRequestsToday rows={mine} format={format} />}

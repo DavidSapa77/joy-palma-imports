@@ -837,7 +837,12 @@ function Staff({ format, rows }: ViewProps & { rows: DataOf<"staff-activity">["r
             {rows.map((r) => (
               <tr key={r.userId} className="border-b last:border-0">
                 <td className={td}>
-                  {r.name}
+                  <Link
+                    href={`/staff/${r.userId}`}
+                    className="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-0 print:text-foreground"
+                  >
+                    {r.name}
+                  </Link>
                   {!r.isActive && (
                     <span className="text-xs text-muted-foreground"> · deactivated</span>
                   )}

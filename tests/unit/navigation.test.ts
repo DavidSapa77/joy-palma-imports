@@ -37,6 +37,8 @@ const PAGE_ACCESS: Record<string, [boolean, boolean, boolean, boolean]> = {
   "/reports":                         [Y,     Y,      N,     Y],
   "/reports/best-sellers":            [Y,     Y,      N,     Y],
   "/reports/staff-activity":          [Y,     Y,      N,     N],
+  "/staff":                           [Y,     Y,      N,     N],
+  "/staff/u1":                        [Y,     Y,      N,     N],
   "/admin":                           [Y,     Y,      N,     N],
   "/admin/users":                     [Y,     N,      N,     N],
   "/admin/categories":                [Y,     N,      N,     N],
@@ -97,6 +99,7 @@ describe("navigation by role (UI spec §3.1)", () => {
       "Stock",
       "Requests",
       "Reports",
+      "Staff",
       "Users",
       "Categories",
       "Settings",
@@ -113,6 +116,7 @@ describe("navigation by role (UI spec §3.1)", () => {
       "Stock",
       "Requests",
       "Reports",
+      "Staff",
       "Audit Log",
     ]);
   });
