@@ -33,7 +33,6 @@ async function makeProduct(name: string) {
       sku: `AUD-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
       name,
       sellingPrice: 35000,
-      costPrice: 25000,
       createdById: owner.id,
     },
   });

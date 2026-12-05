@@ -47,12 +47,10 @@ async function stockedProduct(name: string, price: number, stock: number) {
     const p = await createProduct(tx, {
       name,
       sellingPrice: price,
-      costPrice: Math.round(price / 2),
       createdById: owner,
     });
     await receiveStock(tx, {
-      items: [{ productId: p.id, quantity: stock, unitCost: p.costPrice }],
-      updateCostPrice: false,
+      items: [{ productId: p.id, quantity: stock }],
       receivedById: owner,
     });
     created.push(p.id);
@@ -118,8 +116,7 @@ test("Sales Staff sells and prints the receipt; Manager voids it and the stock c
   await expect.poll(() => printCount(page)).toBe(1);
   await page.getByRole("button", { name: "Print", exact: true }).click();
   await expect.poll(() => printCount(page)).toBe(2);
-  // Sales Staff: no cost/profit and no Void.
-  await expect(page.getByTestId("sale-profit")).toHaveCount(0);
+  // Sales Staff: no Void.
   await expect(page.getByRole("button", { name: "Void sale" })).toHaveCount(0);
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SCREENSHOTS}/sale-receipt-${project}.png`, fullPage: true });
@@ -159,8 +156,9 @@ test("Sales Staff sells and prints the receipt; Manager voids it and the stock c
   await expect(page.getByRole("heading", { name: "Sales history" })).toBeVisible();
   await page.getByRole("link", { name: receiptNumber }).filter({ visible: true }).click();
   await expect(page).toHaveURL(new RegExp(`${saleUrl}$`));
-  await expect(page.getByTestId("sale-profit")).toBeVisible();
-  await expect(page.getByTestId("sale-gross-profit")).toHaveText("₵35.00");
+  // No cost or profit, for anyone.
+  await expect(page.getByTestId("sale-profit")).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText(/cost|profit|margin/i);
 
   await page.getByRole("button", { name: "Void sale" }).click();
   const confirm = page.getByRole("alertdialog", { name: `Void sale ${receiptNumber}?` });
@@ -229,7 +227,7 @@ test("Sales Staff can't open other staff members' or older sales; Viewers can't 
   await expect(page.getByTestId("receipt-number")).toHaveText(
     `Receipt ${ownersSale.receiptNumber}`,
   );
-  await expect(page.getByTestId("sale-profit")).toBeVisible(); // Viewer has product.cost.view
+  await expect(page.getByTestId("sale-profit")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Void sale" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Print", exact: true })).toBeVisible();
 });

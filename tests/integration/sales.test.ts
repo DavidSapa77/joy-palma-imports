@@ -10,7 +10,7 @@ import { roleAccess } from "@/lib/permissions";
 
 /**
  * createSale (Task 6.1, DATABASE_MODEL §6.1) against the test database:
- * totals, price/cost from the database (never the browser), discount and
+ * totals, price from the database (never the browser), no cost, discount and
  * back-dating by role, per-line stock errors, merged lines, the audit row,
  * and two concurrent sales of the last unit.
  */
@@ -69,14 +69,13 @@ function actAs(role: Role) {
 
 let counter = 0;
 /** A product with `stock` units received through a real STOCK_IN movement. */
-async function product({ price = 4_500, cost = 3_000, stock = 10, archived = false } = {}) {
+async function product({ price = 4_500, stock = 10, archived = false } = {}) {
   counter += 1;
   const p = await prisma.product.create({
     data: {
       name: `SL ${run} item ${counter}`,
       sku: `SL-${run}-${counter}`,
       sellingPrice: price,
-      costPrice: cost,
       quantityInStock: stock,
       isArchived: archived,
       createdById: users.OWNER,
@@ -140,9 +139,9 @@ beforeEach(() => {
 });
 
 describe("createSale totals", () => {
-  it("snapshots price and cost, reduces stock, writes movements and an audit row", async () => {
-    const a = await product({ price: 4_500, cost: 3_000, stock: 10 });
-    const b = await product({ price: 125_050, cost: 90_000, stock: 4 });
+  it("snapshots the price (cost stays 0), reduces stock, writes movements and an audit row", async () => {
+    const a = await product({ price: 4_500, stock: 10 });
+    const b = await product({ price: 125_050, stock: 4 });
     const { sale, backdated } = await createSaleAs(
       prisma,
       actor("SALES"),
@@ -161,7 +160,7 @@ describe("createSale totals", () => {
       subtotal: 3 * 4_500 + 2 * 125_050,
       discount: 0,
       total: 3 * 4_500 + 2 * 125_050,
-      totalCost: 3 * 3_000 + 2 * 90_000,
+      totalCost: 0,
       paymentMethod: "MOBILE_MONEY",
       customerName: "Ama",
       customerPhone: "024 123 4567",
@@ -172,8 +171,8 @@ describe("createSale totals", () => {
     expect(
       sale.items.map((i) => [i.productId, i.quantity, i.unitPrice, i.unitCost, i.lineTotal]),
     ).toEqual([
-      [a.id, 3, 4_500, 3_000, 13_500],
-      [b.id, 2, 125_050, 90_000, 250_100],
+      [a.id, 3, 4_500, 0, 13_500],
+      [b.id, 2, 125_050, 0, 250_100],
     ]);
     expect(await stockOf(a.id)).toBe(7);
     expect(await stockOf(b.id)).toBe(2);
@@ -221,10 +220,10 @@ describe("createSale totals", () => {
   });
 
   it("ignores a price, cost or total sent by the browser", async () => {
-    const p = await product({ price: 4_500, cost: 3_000, stock: 5 });
+    const p = await product({ price: 4_500, stock: 5 });
     actAs("SALES");
     const result = await createSaleAction({
-      lines: [{ productId: p.id, quantity: 2, unitPrice: 1, unitCost: 0 }],
+      lines: [{ productId: p.id, quantity: 2, unitPrice: 1 }],
       paymentMethod: "CASH",
       total: 2,
       subtotal: 2,
@@ -235,8 +234,8 @@ describe("createSale totals", () => {
       where: { id: result.saleId },
       include: { items: true },
     });
-    expect(sale).toMatchObject({ subtotal: 9_000, total: 9_000, totalCost: 6_000 });
-    expect(sale.items[0]).toMatchObject({ unitPrice: 4_500, unitCost: 3_000 });
+    expect(sale).toMatchObject({ subtotal: 9_000, total: 9_000, totalCost: 0 });
+    expect(sale.items[0]).toMatchObject({ unitPrice: 4_500 });
     // The action never sends cost back to the browser.
     expect(result).not.toHaveProperty("totalCost");
   });

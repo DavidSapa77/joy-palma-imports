@@ -19,8 +19,6 @@ import type {
 const ctx = (phrase: string): InsightContext => ({
   phrase,
   money: (p) => formatMoney(p),
-  profit: true,
-  cost: true,
 });
 
 const best = (productId: string, name: string, units: number, revenue: number): BestSellerRow => ({

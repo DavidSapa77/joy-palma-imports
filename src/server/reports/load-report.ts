@@ -14,13 +14,11 @@ import {
   getSeasonality,
   getSlowMovers,
   getStaffActivity,
-  reportAccess,
   type BestSellerRow,
   type DailyReport,
   type CategoryPerformanceRow,
   type MonthlySummary,
   type MostRequestedRow,
-  type ReportAccess,
   type ReportContext,
   type RestockSuggestion,
   type Seasonality,
@@ -30,8 +28,8 @@ import {
 
 /**
  * One report's data for its page and its CSV export, so both always show the
- * same rows. The queries check the role (and strip profit/cost); this only
- * maps the URL choices onto them.
+ * same rows. The queries check the role; this only maps the URL choices onto
+ * them.
  */
 
 export type ReportData =
@@ -49,7 +47,6 @@ export type LoadedReport = {
   data: ReportData;
   /** The period covered, or null for Restock Suggestions (always the last 60 days). */
   range: DateRange | null;
-  access: ReportAccess;
   /** What the suggestions read (not loaded for the CSV export). */
   advice: ReportAdvice | null;
 };
@@ -101,28 +98,24 @@ async function loadData(
   params: ReportParams,
   ctx: LoadReportContext,
 ): Promise<Omit<LoadedReport, "advice">> {
-  const access = reportAccess(ctx);
   const range = reportRange(params, ctx.timeZone, { now: ctx.now, today: ctx.today });
   const category = params.category || undefined;
 
   switch (report.slug) {
     case "daily":
       return {
-        access,
         range,
         data: { slug: report.slug, daily: await getDailyReport(range, ctx) },
       };
     case "best-sellers":
       return {
-        access,
         range,
         data: {
           slug: report.slug,
           rows: await getBestSellers(
             range,
             {
-              // Sorting by profit without profit access is refused; fall back to units.
-              sortBy: params.sort === "profit" && !access.profit ? "quantity" : params.sort,
+              sortBy: params.sort,
               categoryId: category,
               limit: REPORT_ROW_LIMIT,
             },
@@ -132,7 +125,6 @@ async function loadData(
       };
     case "slow-movers":
       return {
-        access,
         range,
         data: {
           slug: report.slug,
@@ -141,13 +133,11 @@ async function loadData(
       };
     case "monthly-summary":
       return {
-        access,
         range,
         data: { slug: report.slug, summary: await getMonthlySummary(range, ctx) },
       };
     case "seasonality":
       return {
-        access,
         range,
         data: {
           slug: report.slug,
@@ -156,13 +146,11 @@ async function loadData(
       };
     case "categories":
       return {
-        access,
         range,
         data: { slug: report.slug, rows: await getCategoryPerformance(range, ctx) },
       };
     case "most-requested":
       return {
-        access,
         range,
         data: {
           slug: report.slug,
@@ -176,7 +164,6 @@ async function loadData(
     case "restock-suggestions": {
       const rows = await getRestockSuggestions(ctx, { leadTimeDays: ctx.leadTimeDays });
       return {
-        access,
         range: null,
         data: {
           slug: report.slug,
@@ -186,7 +173,6 @@ async function loadData(
     }
     case "staff-activity":
       return {
-        access,
         range,
         data: { slug: report.slug, rows: await getStaffActivity(range, ctx) },
       };

@@ -156,7 +156,6 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   categoryId: "Category",
   unit: "Unit",
   sellingPrice: "Selling price",
-  costPrice: "Cost price",
   lowStockThreshold: "Low-stock threshold",
   imageUrl: "Image",
   isArchived: "Archived",
@@ -183,7 +182,6 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   subtotal: "Subtotal",
   discount: "Discount",
   total: "Total",
-  totalCost: "Total cost",
   paymentMethod: "Payment",
   customerName: "Customer",
   customerPhone: "Customer phone",
@@ -194,7 +192,6 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   reference: "Reference",
   receivedAt: "Received at",
   supplier: "Supplier",
-  updateCostPrice: "Update cost price",
   productName: "Product",
   quantityChange: "Change",
   mode: "How",
@@ -220,20 +217,30 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
 
 const MONEY_FIELDS = new Set([
   "sellingPrice",
-  "costPrice",
   "subtotal",
   "discount",
   "total",
-  "totalCost",
   "unitPrice",
-  "unitCost",
   "lineTotal",
+]);
+/**
+ * Cost fields in older entries: the business no longer records what it paid
+ * (client decision, Dec 2026), so they are never shown.
+ */
+const COST_FIELDS = new Set([
+  "costPrice",
+  "totalCost",
+  "unitCost",
   "lineCost",
+  "updateCostPrice",
+  "oldCostPrice",
+  "newCostPrice",
 ]);
 const DATE_FIELDS = new Set(["soldAt", "receivedAt", "voidedAt", "until"]);
 
 /** Ids are links, not facts: hidden from the diff (except the category, shown by name). */
-const isHiddenField = (key: string) => key === "id" || (key.endsWith("Id") && key !== "categoryId");
+const isHiddenField = (key: string) =>
+  key === "id" || (key.endsWith("Id") && key !== "categoryId") || COST_FIELDS.has(key);
 
 export function fieldLabel(key: string): string {
   const known = FIELD_LABELS[key];
@@ -272,7 +279,7 @@ function formatLines(lines: Json[], fmt: AuditFormat): string {
       const name =
         str(line, "productName") ?? (productId && fmt.name(productId)) ?? "Unknown product";
       const quantity = num(line, "quantity") ?? 0;
-      const price = num(line, "unitPrice") ?? num(line, "unitCost");
+      const price = num(line, "unitPrice");
       return `${quantity} × ${name}${price === undefined ? "" : ` @ ${fmt.money(price)}`}`;
     })
     .join("; ");
@@ -359,9 +366,9 @@ function changedKeys(before: Json, after: Json, ignore: readonly string[] = []):
   );
 }
 
-/** "Changed selling price of X from ₵350.00 to ₵380.00 and cost price from … to …". */
+/** "Changed selling price of X from ₵350.00 to ₵380.00". */
 function priceChanges(name: string, before: Json, after: Json, fmt: AuditFormat): string {
-  const parts = (["sellingPrice", "costPrice"] as const).flatMap((k) => {
+  const parts = (["sellingPrice"] as const).flatMap((k) => {
     const from = num(before, k);
     const to = num(after, k);
     return from === undefined || to === undefined || from === to
@@ -397,16 +404,8 @@ function summarizeProduct(
       if (after.rebuiltFromLedger === true) {
         return `Corrected the stock of ${name} from the ledger: ${num(before, "quantityInStock") ?? "?"} → ${num(after, "quantityInStock") ?? "?"}`;
       }
-      const stockIn = str(after, "stockInReference");
-      if (
-        stockIn &&
-        num(before, "costPrice") !== undefined &&
-        num(after, "costPrice") !== undefined
-      ) {
-        return `Stock-in ${stockIn} changed the cost price of ${name} from ${fmt.money(num(before, "costPrice")!)} to ${fmt.money(num(after, "costPrice")!)}`;
-      }
       const keys = changedKeys(before, after, ["note"]);
-      if (keys.length > 0 && keys.every((k) => k === "sellingPrice" || k === "costPrice")) {
+      if (keys.length > 0 && keys.every((k) => k === "sellingPrice")) {
         return priceChanges(name, before, after, fmt);
       }
       if (keys.length === 1 && keys[0] === "name") {
@@ -531,13 +530,10 @@ function summarizeOther(
       const lines = list(after, "lines");
       const units = lines.reduce((sum, l) => sum + (num(l, "quantity") ?? 0), 0);
       const supplier = str(after, "supplier");
-      const cost = num(after, "totalCost");
       if (after?.restock === true) {
         return `Restocked ${str(after, "productName") ?? "a product"} — ${units.toLocaleString("en-GB")} unit${units === 1 ? "" : "s"} (${str(after, "reference") ?? ""})`;
       }
-      return `Received stock-in ${str(after, "reference") ?? ""}${supplier ? ` from ${supplier}` : ""} — ${units.toLocaleString("en-GB")} unit${units === 1 ? "" : "s"}${
-        cost === undefined ? "" : `, ${fmt.money(cost)}`
-      }`;
+      return `Received stock-in ${str(after, "reference") ?? ""}${supplier ? ` from ${supplier}` : ""} — ${units.toLocaleString("en-GB")} unit${units === 1 ? "" : "s"}`;
     }
     case "StockAdjustment:CREATE": {
       const change = num(after, "quantityChange");

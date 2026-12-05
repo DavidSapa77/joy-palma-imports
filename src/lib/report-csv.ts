@@ -10,14 +10,12 @@ import { PAYMENT_METHOD_LABELS } from "@/lib/sale-rules";
 
 /**
  * Report CSV exports (UI spec §4.13, "Export CSV"). Pure: the export route
- * passes the same rows the page shows. Profit, COGS and margin columns exist
- * only with profit access, stock value at cost only with cost access — the
- * rows of other roles don't carry those values at all (server/queries/
- * reports.ts strips them). Money is a plain decimal in the business
- * currency; every cell goes through lib/csv.ts (formula-injection safe).
+ * passes the same rows the page shows. Selling prices only — no cost,
+ * profit or margin (client decision, Dec 2026). Money is a plain decimal in
+ * the business currency; every cell goes through lib/csv.ts (formula-injection
+ * safe).
  */
 
-export type CsvAccess = { profit: boolean; cost: boolean };
 export type CsvOptions = { currencyCode: string; timeZone: string };
 
 const money = (pesewas: number | undefined) =>
@@ -38,8 +36,6 @@ type BestSeller = {
   units: number;
   revenue: number;
   sharePct: number | null;
-  profit?: number;
-  marginPct?: number | null;
 };
 type SlowMover = {
   name: string;
@@ -49,16 +45,12 @@ type SlowMover = {
   unitsSold: number;
   lastSoldAt: Date | null;
   daysSince: number;
-  stockValueAtCost?: number;
 };
 type Month = {
   salesCount: number;
   units: number;
   revenue: number;
   discounts: number;
-  cogs?: number;
-  grossProfit?: number;
-  marginPct?: number | null;
 };
 type Category = {
   name: string;
@@ -66,8 +58,6 @@ type Category = {
   units: number;
   revenue: number;
   sharePct: number | null;
-  profit?: number;
-  marginPct?: number | null;
 };
 type Requested = {
   itemName: string;
@@ -142,9 +132,8 @@ export type CsvReport =
   | { slug: "restock-suggestions"; rows: readonly Restock[] }
   | { slug: "staff-activity"; rows: readonly Staff[] };
 
-export function reportCsv(report: CsvReport, access: CsvAccess, options: CsvOptions): string {
+export function reportCsv(report: CsvReport, options: CsvOptions): string {
   const cur = options.currencyCode;
-  const profit = access.profit;
   switch (report.slug) {
     case "daily": {
       // The whole closing sheet in one table: a "Section" column says which part each row is.
@@ -205,7 +194,6 @@ export function reportCsv(report: CsvReport, access: CsvAccess, options: CsvOpti
           "Category",
           "Units sold",
           `Revenue (${cur}, before discounts)`,
-          ...(profit ? [`Profit (${cur}, before discounts)`, "Margin %"] : []),
           "Share of revenue %",
         ],
         report.rows.map((r): CsvValue[] => [
@@ -215,7 +203,6 @@ export function reportCsv(report: CsvReport, access: CsvAccess, options: CsvOpti
           r.categoryName ?? "",
           r.units,
           money(r.revenue),
-          ...(profit ? [money(r.profit), pct(r.marginPct)] : []),
           pct(r.sharePct),
         ]),
       );
@@ -229,7 +216,6 @@ export function reportCsv(report: CsvReport, access: CsvAccess, options: CsvOpti
           "Units sold (period)",
           "Last sold",
           "Days since",
-          ...(access.cost ? [`Stock value at cost (${cur})`] : []),
         ],
         report.rows.map((r): CsvValue[] => [
           r.name,
@@ -239,7 +225,6 @@ export function reportCsv(report: CsvReport, access: CsvAccess, options: CsvOpti
           r.unitsSold,
           day(r.lastSoldAt, options.timeZone),
           r.daysSince,
-          ...(access.cost ? [money(r.stockValueAtCost)] : []),
         ]),
       );
     case "monthly-summary": {
@@ -249,19 +234,9 @@ export function reportCsv(report: CsvReport, access: CsvAccess, options: CsvOpti
         m.units,
         money(m.revenue),
         money(m.discounts),
-        ...(profit ? [money(m.cogs), money(m.grossProfit), pct(m.marginPct)] : []),
       ];
       return toCsv(
-        [
-          "Month",
-          "Sales",
-          "Units",
-          `Revenue (${cur}, after discounts)`,
-          `Discounts (${cur})`,
-          ...(profit
-            ? [`COGS (${cur})`, `Gross profit (${cur}, after discounts)`, "Margin %"]
-            : []),
-        ],
+        ["Month", "Sales", "Units", `Revenue (${cur}, after discounts)`, `Discounts (${cur})`],
         [...report.summary.months.map((m) => row(m.month, m)), row("Total", report.summary.totals)],
       );
     }
@@ -282,7 +257,6 @@ export function reportCsv(report: CsvReport, access: CsvAccess, options: CsvOpti
           "Products sold",
           "Units",
           `Revenue (${cur}, before discounts)`,
-          ...(profit ? [`Profit (${cur}, before discounts)`, "Margin %"] : []),
           "Share of revenue %",
         ],
         report.rows.map((r): CsvValue[] => [
@@ -290,7 +264,6 @@ export function reportCsv(report: CsvReport, access: CsvAccess, options: CsvOpti
           r.productsSold,
           r.units,
           money(r.revenue),
-          ...(profit ? [money(r.profit), pct(r.marginPct)] : []),
           pct(r.sharePct),
         ]),
       );

@@ -10,7 +10,6 @@ export const DASHBOARD_PERIODS = [
   "today",
   "thisWeek",
   "thisMonth",
-  "lastMonth",
   "thisYear",
 ] as const satisfies readonly PeriodPreset[];
 export type DashboardPeriod = (typeof DASHBOARD_PERIODS)[number];
@@ -19,7 +18,6 @@ export const DASHBOARD_PERIOD_LABELS: Readonly<Record<DashboardPeriod, string>> 
   today: "Today",
   thisWeek: "This week",
   thisMonth: "This month",
-  lastMonth: "Last month",
   thisYear: "This year",
 };
 
@@ -28,11 +26,11 @@ export const PREVIOUS_PERIOD_LABELS: Readonly<Record<DashboardPeriod, string>> =
   today: "vs yesterday",
   thisWeek: "vs last week",
   thisMonth: "vs last month",
-  lastMonth: "vs the month before",
   thisYear: "vs last year",
 };
 
-export const DEFAULT_DASHBOARD_PERIOD: DashboardPeriod = "thisMonth";
+/** Client decision (Dec 2026): the dashboard opens on today. */
+export const DEFAULT_DASHBOARD_PERIOD: DashboardPeriod = "today";
 
 export const TREND_VIEWS = ["30d", "12m"] as const;
 export type TrendView = (typeof TREND_VIEWS)[number];

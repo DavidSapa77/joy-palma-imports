@@ -68,7 +68,6 @@ function rawForm(overrides: FormText = {}) {
     categoryId: "",
     unit: "PIECE",
     sellingPrice: "",
-    costPrice: "",
     lowStockThreshold: "",
     description: "",
     ...overrides,
@@ -100,11 +99,7 @@ function actAs(role: Role) {
 }
 
 const ownerProduct = (overrides: FormText = {}) =>
-  createProductAs(
-    prisma,
-    actor("OWNER"),
-    form({ sellingPrice: "450", costPrice: "300", ...overrides }),
-  );
+  createProductAs(prisma, actor("OWNER"), form({ sellingPrice: "450", ...overrides }));
 
 beforeAll(async () => {
   prisma = new PrismaClient({ datasourceUrl: testUrl });
@@ -139,69 +134,65 @@ beforeEach(() => {
 });
 
 describe("create: price rules per role", () => {
-  it("Owner: selling price and cost price required, zero stock, audited", async () => {
-    await expect(
-      createProductAs(prisma, actor("OWNER"), form({ costPrice: "800" })),
-    ).rejects.toMatchObject({ code: "PRICE_REQUIRED", field: "sellingPrice" });
-    // No ₵0 cost by accident: a blank cost is refused for the Owner too.
-    await expect(
-      createProductAs(prisma, actor("OWNER"), form({ sellingPrice: "1,250.50" })),
-    ).rejects.toMatchObject({ code: "PRICE_REQUIRED", field: "costPrice" });
+  it("Owner: only the selling price is required, zero stock, audited, no cost", async () => {
+    await expect(createProductAs(prisma, actor("OWNER"), form({}))).rejects.toMatchObject({
+      code: "PRICE_REQUIRED",
+      field: "sellingPrice",
+    });
     const product = await createProductAs(
       prisma,
       actor("OWNER"),
-      form({
-        sellingPrice: "1,250.50",
-        costPrice: "800",
-        categoryId: activeCategory,
-        lowStockThreshold: "3",
+      productFormSchema.parse({
+        ...rawForm({
+          sellingPrice: "1,250.50",
+          categoryId: activeCategory,
+          lowStockThreshold: "3",
+        }),
+        costPrice: "800", // an old form field is ignored
       }),
     );
     expect(product).toMatchObject({
       sellingPrice: 125050,
-      costPrice: 80000,
       categoryId: activeCategory,
       lowStockThreshold: 3,
       isArchived: false,
     });
     const stored = await prisma.product.findUniqueOrThrow({ where: { id: product.id } });
     expect(stored.quantityInStock).toBe(0);
+    expect(stored.costPrice).toBe(0); // the unused column is written as 0
     expect(stored.createdById).toBe(users.OWNER);
     const audit = await prisma.auditLog.findFirstOrThrow({
       where: { entityType: "Product", entityId: product.id },
     });
     expect(audit).toMatchObject({ action: "CREATE", userId: users.OWNER });
     expect(audit.after).toMatchObject({ sku: product.sku, sellingPrice: 125050 });
+    expect(JSON.stringify(audit.after)).not.toMatch(/cost/i);
   });
 
-  it("Manager: both selling price and cost price are required", async () => {
-    await expect(
-      createProductAs(prisma, actor("MANAGER"), form({ sellingPrice: "450" })),
-    ).rejects.toMatchObject({ code: "PRICE_REQUIRED", field: "costPrice" });
-    await expect(
-      createProductAs(prisma, actor("MANAGER"), form({ costPrice: "300" })),
-    ).rejects.toMatchObject({ code: "PRICE_REQUIRED", field: "sellingPrice" });
-    const product = await createProductAs(
-      prisma,
-      actor("MANAGER"),
-      form({ sellingPrice: "450", costPrice: "300" }),
-    );
-    expect(product).toMatchObject({ sellingPrice: 45000, costPrice: 30000 });
+  it("Manager: the selling price is all that's needed", async () => {
+    await expect(createProductAs(prisma, actor("MANAGER"), form({}))).rejects.toMatchObject({
+      code: "PRICE_REQUIRED",
+      field: "sellingPrice",
+    });
+    const product = await createProductAs(prisma, actor("MANAGER"), form({ sellingPrice: "450" }));
+    expect(product).toMatchObject({ sellingPrice: 45000 });
+    const stored = await prisma.product.findUniqueOrThrow({ where: { id: product.id } });
+    expect(stored.costPrice).toBe(0);
   });
 
   it.each(["SALES", "VIEWER"] as const)("%s can't create products", async (role) => {
     await expect(
-      createProductAs(prisma, actor(role), form({ sellingPrice: "1", costPrice: "1" })),
+      createProductAs(prisma, actor(role), form({ sellingPrice: "1" })),
     ).rejects.toBeInstanceOf(ForbiddenError);
     actAs(role);
     const result = await actions.createProductAction(
-      formData({ name: `MP ${run} sneaky`, unit: "PIECE", sellingPrice: "1", costPrice: "1" }),
+      formData({ name: `MP ${run} sneaky`, unit: "PIECE", sellingPrice: "1" }),
     );
     expect(result).toMatchObject({ ok: false, error: "You don't have permission to do that" });
     expect(await prisma.product.count({ where: { name: `MP ${run} sneaky` } })).toBe(0);
   });
 
-  it("a starting quantity is registered with the product: stock-in at cost, ledger, audit", async () => {
+  it("a starting quantity is registered with the product: stock-in without cost, ledger, audit", async () => {
     const product = await ownerProduct({ startingQuantity: "12" });
     expect(product.quantityInStock).toBe(12);
     const stored = await prisma.product.findUniqueOrThrow({ where: { id: product.id } });
@@ -212,8 +203,8 @@ describe("create: price rules per role", () => {
       where: { id: movements[0]!.referenceId },
       include: { items: true },
     });
-    expect(stockIn).toMatchObject({ supplier: null, note: "Starting quantity", totalCost: 360000 });
-    expect(stockIn.items).toMatchObject([{ quantity: 12, unitCost: 30000 }]);
+    expect(stockIn).toMatchObject({ supplier: null, note: "Starting quantity", totalCost: 0 });
+    expect(stockIn.items).toMatchObject([{ quantity: 12, unitCost: 0, lineCost: 0 }]);
     const audit = await prisma.auditLog.findFirstOrThrow({
       where: { entityType: "Product", entityId: product.id },
     });
@@ -228,7 +219,7 @@ describe("create: price rules per role", () => {
     const product = await createProductAs(
       prisma,
       actor("MANAGER"),
-      form({ sellingPrice: "10", costPrice: "5", startingQuantity: "3" }),
+      form({ sellingPrice: "10", startingQuantity: "3" }),
     );
     expect(product.quantityInStock).toBe(3);
     for (const bad of ["-1", "1.5", "abc"]) {
@@ -242,7 +233,6 @@ describe("create: price rules per role", () => {
         name: `MP ${run} staff stock`,
         unit: "PIECE",
         sellingPrice: "1",
-        costPrice: "1",
         startingQuantity: "5",
       }),
     );
@@ -317,7 +307,7 @@ describe("SKU", () => {
 });
 
 describe("edit: price rules per role", () => {
-  it("Manager may change details but not the cost price", async () => {
+  it("Manager may change details", async () => {
     const product = await ownerProduct({ sku: `mp-${run}-edit` });
     const details = {
       name: `MP ${run} renamed`,
@@ -328,22 +318,12 @@ describe("edit: price rules per role", () => {
       description: "Twelve per carton",
     };
 
-    await expect(
-      updateProductAs(prisma, actor("MANAGER"), product.id, form({ ...details, costPrice: "250" })),
-    ).rejects.toBeInstanceOf(ForbiddenError);
-    // Nothing was written by the refused saves.
-    expect(await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).toMatchObject({
-      name: product.name,
-      sellingPrice: 45000,
-      costPrice: 30000,
-    });
-
-    // Unchanged (read-only) prices sent back are fine; so are blank ones.
+    // The unchanged price sent back is not a price change.
     const { changed } = await updateProductAs(
       prisma,
       actor("MANAGER"),
       product.id,
-      form({ ...details, sellingPrice: "450.00", costPrice: "300" }),
+      form({ ...details, sellingPrice: "450.00" }),
     );
     expect(changed.sort()).toEqual(
       ["categoryId", "description", "lowStockThreshold", "name", "sku", "unit"].sort(),
@@ -356,7 +336,6 @@ describe("edit: price rules per role", () => {
       lowStockThreshold: 12,
       description: "Twelve per carton",
       sellingPrice: 45000,
-      costPrice: 30000,
     });
     expect(await prisma.priceHistory.count({ where: { productId: product.id } })).toBe(0);
     const audit = await prisma.auditLog.findFirstOrThrow({
@@ -372,7 +351,7 @@ describe("edit: price rules per role", () => {
       prisma,
       actor("MANAGER"),
       product.id,
-      form({ name: product.name, sku: product.sku, sellingPrice: "480", costPrice: "300" }),
+      form({ name: product.name, sku: product.sku, sellingPrice: "480" }),
     );
     expect(changed).toContain("sellingPrice");
     expect(
@@ -384,22 +363,24 @@ describe("edit: price rules per role", () => {
     });
   });
 
-  it("the server refuses a Manager's cost change sent straight to the action", async () => {
+  it("a cost price sent straight to the action is ignored", async () => {
     const product = await ownerProduct();
-    actAs("MANAGER");
+    actAs("OWNER");
     const result = await actions.updateProductAction(
       formData({
         productId: product.id,
         name: product.name,
         sku: product.sku,
         unit: "PIECE",
-        costPrice: "1",
+        sellingPrice: "450",
+        costPrice: "310",
       }),
     );
-    expect(result).toMatchObject({ ok: false, error: "You don't have permission to do that" });
+    expect(result).toMatchObject({ ok: true });
     expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).costPrice).toBe(
-      30000,
+      0,
     );
+    expect(await prisma.priceHistory.count({ where: { productId: product.id } })).toBe(0);
   });
 
   it("Owner price edits on the form are written to PriceHistory", async () => {
@@ -408,15 +389,15 @@ describe("edit: price rules per role", () => {
       prisma,
       actor("OWNER"),
       product.id,
-      form({ name: product.name, sku: product.sku, sellingPrice: "475", costPrice: "310" }),
+      form({ name: product.name, sku: product.sku, sellingPrice: "475" }),
     );
     const history = await prisma.priceHistory.findMany({ where: { productId: product.id } });
     expect(history).toEqual([
       expect.objectContaining({
         oldSellingPrice: 45000,
         newSellingPrice: 47500,
-        oldCostPrice: 30000,
-        newCostPrice: 31000,
+        oldCostPrice: 0,
+        newCostPrice: 0,
         changedById: users.OWNER,
       }),
     ]);
@@ -461,26 +442,24 @@ describe("change price (Owner)", () => {
     const history = await changeProductPrices(prisma, actor("OWNER"), {
       productId: product.id,
       sellingPrice: 49900,
-      costPrice: 32000,
-      note: "New shipment cost more",
+      note: "New supplier price",
     });
     expect(history).toMatchObject({
       oldSellingPrice: 45000,
       newSellingPrice: 49900,
-      oldCostPrice: 30000,
-      newCostPrice: 32000,
-      note: "New shipment cost more",
+      oldCostPrice: 0,
+      newCostPrice: 0,
+      note: "New supplier price",
       changedById: users.OWNER,
     });
     expect(await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).toMatchObject({
       sellingPrice: 49900,
-      costPrice: 32000,
     });
     const audit = await prisma.auditLog.findFirstOrThrow({
       where: { entityId: product.id, action: "UPDATE" },
     });
-    expect(audit.before).toEqual({ sellingPrice: 45000, costPrice: 30000 });
-    expect(audit.after).toMatchObject({ sellingPrice: 49900, costPrice: 32000 });
+    expect(audit.before).toEqual({ sellingPrice: 45000 });
+    expect(audit.after).toMatchObject({ sellingPrice: 49900 });
   });
 
   it("rejects a save with no change and writes nothing", async () => {
@@ -489,27 +468,24 @@ describe("change price (Owner)", () => {
       changeProductPrices(prisma, actor("OWNER"), {
         productId: product.id,
         sellingPrice: 45000,
-        costPrice: 30000,
         note: null,
       }),
     ).rejects.toMatchObject({ code: "NO_CHANGE" });
     expect(await prisma.priceHistory.count({ where: { productId: product.id } })).toBe(0);
   });
 
-  it("Manager changes the selling price with Change price, but not the cost", async () => {
+  it("Manager changes the selling price with Change price", async () => {
     const product = await ownerProduct();
     await expect(
       changeProductPrices(prisma, actor("MANAGER"), {
         productId: product.id,
         sellingPrice: 45000,
-        costPrice: 1,
         note: null,
       }),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    ).rejects.toMatchObject({ code: "NO_CHANGE" });
     const history = await changeProductPrices(prisma, actor("MANAGER"), {
       productId: product.id,
       sellingPrice: 47500,
-      costPrice: 30000,
       note: "Market price",
     });
     expect(history).toMatchObject({ oldSellingPrice: 45000, newSellingPrice: 47500 });
@@ -526,7 +502,6 @@ describe("change price (Owner)", () => {
       changeProductPrices(prisma, actor(role), {
         productId: product.id,
         sellingPrice: 1,
-        costPrice: 30000,
         note: null,
       }),
     ).rejects.toBeInstanceOf(ForbiddenError);
@@ -535,7 +510,6 @@ describe("change price (Owner)", () => {
       await actions.changeProductPriceAction({
         productId: product.id,
         sellingPrice: "1",
-        costPrice: "300",
       }),
     ).toMatchObject({ ok: false });
     expect(await prisma.priceHistory.count({ where: { productId: product.id } })).toBe(0);
@@ -547,12 +521,11 @@ describe("change price (Owner)", () => {
     const result = await actions.changeProductPriceAction({
       productId: product.id,
       sellingPrice: "12.345",
-      costPrice: "",
     });
     expect(result).toMatchObject({ ok: false });
     if (!result.ok) {
       expect(result.fieldErrors?.sellingPrice).toMatch(/amount like/);
-      expect(result.fieldErrors?.costPrice).toBe("Enter the new cost price");
+      expect(Object.keys(result.fieldErrors ?? {})).toEqual(["sellingPrice"]);
     }
   });
 });
@@ -562,8 +535,7 @@ describe("archive / restore", () => {
     const product = await ownerProduct();
     await prisma.$transaction((tx) =>
       receiveStock(tx, {
-        items: [{ productId: product.id, quantity: 5, unitCost: 30000 }],
-        updateCostPrice: false,
+        items: [{ productId: product.id, quantity: 5 }],
         receivedById: users.OWNER,
       }),
     );
@@ -617,7 +589,6 @@ describe("image upload", () => {
           name: `MP ${run} with image`,
           unit: "PIECE",
           sellingPrice: "10",
-          costPrice: "5",
         },
         new File([png], "photo.png", { type: "image/png" }),
       ),

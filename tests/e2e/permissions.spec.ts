@@ -49,13 +49,11 @@ async function salesUserWithSale(project: string) {
       name: `E2E Cover kettle ${tag}`,
       sku: `COV-${tag}`,
       sellingPrice: 8_000,
-      costPrice: 5_000,
       createdById: owner.id,
     });
     created.push(product.id);
     await receiveStock(tx, {
-      items: [{ productId: product.id, quantity: 3, unitCost: 5_000 }],
-      updateCostPrice: false,
+      items: [{ productId: product.id, quantity: 3 }],
       receivedById: owner.id,
     });
     return recordSale(tx, {

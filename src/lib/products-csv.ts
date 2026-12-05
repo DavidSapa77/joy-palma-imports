@@ -12,7 +12,6 @@ export type ProductCsvRow = {
   categoryName: string | null;
   unit: UnitOfMeasure;
   sellingPrice: number;
-  costPrice?: number;
   quantityInStock: number;
   lowStockThreshold: number;
   stockStatus: StockStatus;
@@ -22,13 +21,12 @@ export type ProductCsvRow = {
 
 /**
  * Products list as CSV. Money is a plain decimal in the business currency
- * ("1250.00"), named in the header. The cost column exists only when
- * `showCost` is true — the caller passes the role's product.cost.view, and
- * rows for other roles don't carry a cost at all.
+ * ("1250.00"), named in the header. Selling price only: the business
+ * doesn't record what it paid (client decision, Dec 2026).
  */
 export function productsCsv(
   rows: readonly ProductCsvRow[],
-  { showCost, currencyCode }: { showCost: boolean; currencyCode: string },
+  { currencyCode }: { currencyCode: string },
 ): string {
   const header = [
     "SKU",
@@ -36,7 +34,6 @@ export function productsCsv(
     "Category",
     "Unit",
     `Selling price (${currencyCode})`,
-    ...(showCost ? [`Cost price (${currencyCode})`] : []),
     "In stock",
     "Low-stock threshold",
     "Stock status",
@@ -49,7 +46,6 @@ export function productsCsv(
     row.categoryName ?? "",
     UNIT_LABELS[row.unit],
     formatDecimal(row.sellingPrice),
-    ...(showCost ? [row.costPrice === undefined ? "" : formatDecimal(row.costPrice)] : []),
     row.quantityInStock,
     row.lowStockThreshold,
     STOCK_STATUS_LABELS[row.stockStatus],

@@ -4,7 +4,7 @@ import type { PaymentMethod, Prisma, SaleStatus, UnitOfMeasure } from "@prisma/c
 
 import { prisma } from "@/lib/db";
 import { dateRangeWhere } from "@/lib/date-filter";
-import { type Access, can } from "@/lib/permissions";
+import { type Access } from "@/lib/permissions";
 import { saleScope, scopeAllows, type SaleScope } from "@/lib/sale-history";
 import type { SaleListParams } from "@/lib/validators/sale-history";
 
@@ -13,8 +13,7 @@ import type { SaleListParams } from "@/lib/validators/sale-history";
  *
  * Visibility is decided here, in the database filter (lib/sale-history.ts):
  * Sales Staff only ever receive their own sales from today, whatever the URL
- * says. Cost and profit are selected only for roles with product.cost.view,
- * so they can't reach the browser in any form (props, RSC payload).
+ * says. The unused cost columns are never selected.
  */
 
 export const SALES_PAGE_SIZE = 25;
@@ -164,9 +163,6 @@ export type SaleDetailLine = {
   /** Pesewas. */
   unitPrice: number;
   lineTotal: number;
-  /** Pesewas; only with product.cost.view. Profit is before the sale's discount. */
-  lineCost?: number;
-  lineProfit?: number;
 };
 
 export type SaleDetail = {
@@ -178,9 +174,6 @@ export type SaleDetail = {
   subtotal: number;
   discount: number;
   total: number;
-  /** Pesewas; only with product.cost.view. Profit is after the discount. */
-  totalCost?: number;
-  profit?: number;
   paymentMethod: PaymentMethod;
   customerName: string | null;
   customerPhone: string | null;
@@ -188,7 +181,6 @@ export type SaleDetail = {
   soldByName: string;
   void: { at: Date; byName: string; reason: string } | null;
   lines: SaleDetailLine[];
-  showCost: boolean;
 };
 
 /**
@@ -202,7 +194,6 @@ export async function getSaleDetail(
   { timeZone, now = new Date() }: { timeZone: string; now?: Date },
 ): Promise<SaleDetail | null> {
   const scope = saleScope(viewer, { now, timeZone });
-  const showCost = can(viewer, "product.cost.view");
   const sale = await prisma.sale.findFirst({
     where: { AND: [{ id }, scopeWhere(scope)] },
     select: {
@@ -213,7 +204,6 @@ export async function getSaleDetail(
       subtotal: true,
       discount: true,
       total: true,
-      totalCost: showCost,
       paymentMethod: true,
       customerName: true,
       customerPhone: true,
@@ -232,7 +222,6 @@ export async function getSaleDetail(
           quantity: true,
           unitPrice: true,
           lineTotal: true,
-          lineCost: showCost,
           product: { select: { unit: true } },
         },
       },
@@ -241,24 +230,17 @@ export async function getSaleDetail(
   // Belt and braces: the filter above already applied the scope.
   if (!sale || !scopeAllows(scope, sale)) return null;
 
-  const lines = sale.items.map((item): SaleDetailLine => {
-    const line: SaleDetailLine = {
-      id: item.id,
-      productId: item.productId,
-      productName: item.productName,
-      unit: item.product.unit,
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      lineTotal: item.lineTotal,
-    };
-    if (showCost && typeof item.lineCost === "number") {
-      line.lineCost = item.lineCost;
-      line.lineProfit = item.lineTotal - item.lineCost;
-    }
-    return line;
-  });
+  const lines = sale.items.map((item): SaleDetailLine => ({
+    id: item.id,
+    productId: item.productId,
+    productName: item.productName,
+    unit: item.product.unit,
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+    lineTotal: item.lineTotal,
+  }));
 
-  const detail: SaleDetail = {
+  return {
     id: sale.id,
     receiptNumber: sale.receiptNumber,
     soldAt: sale.soldAt,
@@ -280,11 +262,5 @@ export async function getSaleDetail(
           }
         : null,
     lines,
-    showCost,
   };
-  if (showCost && typeof sale.totalCost === "number") {
-    detail.totalCost = sale.totalCost;
-    detail.profit = sale.total - sale.totalCost;
-  }
-  return detail;
 }

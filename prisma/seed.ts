@@ -305,7 +305,6 @@ async function seedDemoInventory(tx: Tx, people: People, categoryIds: Map<string
       categoryId: categoryIds.get(p.category)!,
       unit: p.unit,
       sellingPrice: toPesewas(p.price),
-      costPrice: toPesewas(p.cost),
       lowStockThreshold: p.lowStockThreshold ?? null,
       createdById: people.ownerId,
     });
@@ -477,7 +476,6 @@ async function seedDemoInventory(tx: Tx, people: People, categoryIds: Map<string
           }));
         await receiveStock(tx, {
           items,
-          updateCostPrice: true,
           receivedById: people.managerId,
           receivedAt: event.at,
           supplier: SUPPLIERS[event.index]!,

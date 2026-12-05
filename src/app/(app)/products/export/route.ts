@@ -9,7 +9,7 @@ import { getSettings } from "@/server/queries/settings";
 /**
  * GET /products/export?…same filters as the list… → CSV of every matching
  * product (not just the visible page). Needs product.view and report.export;
- * the cost column follows product.cost.view (server/queries/products.ts).
+ * there is no cost column (selling price only).
  * A read, so nothing is written to the audit log.
  */
 export async function GET(request: Request): Promise<Response> {
@@ -25,14 +25,14 @@ export async function GET(request: Request): Promise<Response> {
 
   const params = parseProductListParams(new URL(request.url).searchParams);
   const settings = await getSettings();
-  const { rows, showCost } = await listAllProducts(params, {
+  const { rows } = await listAllProducts(params, {
     ...access,
     defaultLowStockThreshold: settings.defaultLowStockThreshold,
   });
   const { year, month, day } = toBusinessDate(new Date(), settings.timeZone);
   const isoDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
-  return new Response(productsCsv(rows, { showCost, currencyCode: settings.currencyCode }), {
+  return new Response(productsCsv(rows, { currencyCode: settings.currencyCode }), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${productsCsvFilename(isoDate)}"`,

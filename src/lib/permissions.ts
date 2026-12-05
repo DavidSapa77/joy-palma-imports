@@ -23,9 +23,6 @@ export const PERMISSIONS = [
   "product.archive", //         Archive (and restore) a product
   "product.price.setInitial", // Set the selling price when creating a product
   "product.price.change", //    Change the selling price of an existing product
-  "product.cost.view", //       See cost price (and margins)
-  "product.cost.setInitial", // Set the cost price when creating a product (note 1)
-  "product.cost.change", //     Edit the cost price of an existing product directly (note 1)
   "category.manage", //         Create / rename / archive categories (note 2)
   // Stock
   "stock.view", //              Stock history (movements tab on product pages)
@@ -43,7 +40,6 @@ export const PERMISSIONS = [
   "request.manage", //          Change request status (fulfilled / dismissed) (note 4)
   // Reports
   "report.revenue", //          Revenue reports
-  "report.profit", //           Profit / cost reports
   "report.export", //           Export reports (CSV / PDF)
   "report.staff", //            Staff Activity report (sales per staff member) — Owner/Manager
   // Admin
@@ -67,15 +63,9 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
 /*
  * Ambiguities in the PRD matrix — the stricter option is used:
  *
- * 1. Cost price (owner decision, replaces the original strict reading of
- *    "Set or view cost price: Owner ✅ · Manager ✅ (view) · Viewer ✅ (view)"):
- *    - Owner and Manager set the cost price when creating a product
- *      (product.cost.setInitial). The cost is required on create for both
- *      (owner decision 2026-11-29: no product gets a ₵0 cost by accident).
- *    - Restocking (Stock page, client decision Dec 2026) never changes the cost
- *      price; it records the arriving units at the current cost.
- *    - Editing the cost price of an existing product directly is Owner-only
- *      (product.cost.change).
+ * 1. Cost price: none (client decision, Dec 2026 — the business only records
+ *    the price it sells at). The cost/profit permissions were removed; saved
+ *    overrides naming them are ignored as unknown permissions.
  * 2. Categories: PRD F2 says "managed by Owner/Manager", but UI spec §3.1 puts
  *    Categories under Admin, where the Manager sees only the Audit Log.
  *    → Owner only.
@@ -87,12 +77,7 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
  * 5. "View sales history: Sales ✅ (own, today)". → Sales Staff get
  *    sale.viewOwnToday only, never sale.viewAll.
  */
-const OWNER_ONLY: readonly Permission[] = [
-  "product.cost.change",
-  "category.manage",
-  "user.manage",
-  "settings.manage",
-];
+const OWNER_ONLY: readonly Permission[] = ["category.manage", "user.manage", "settings.manage"];
 
 const MANAGER: readonly Permission[] = [
   "product.view",
@@ -101,8 +86,6 @@ const MANAGER: readonly Permission[] = [
   "product.price.setInitial",
   // Client decision (Dec 2026): Owner and Manager set selling prices.
   "product.price.change",
-  "product.cost.view",
-  "product.cost.setInitial",
   "stock.view",
   "stock.in",
   "sale.create",
@@ -114,7 +97,6 @@ const MANAGER: readonly Permission[] = [
   "request.view",
   "request.manage",
   "report.revenue",
-  "report.profit",
   "report.export",
   "report.staff",
   "audit.view",
@@ -131,12 +113,10 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, ReadonlySet<Permission>>> =
   ]),
   VIEWER: new Set<Permission>([
     "product.view",
-    "product.cost.view",
     "stock.view",
     "sale.viewAll",
     "request.view",
     "report.revenue",
-    "report.profit",
     "report.export",
   ]),
 };

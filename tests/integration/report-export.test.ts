@@ -9,12 +9,12 @@ import { roleAccess } from "@/lib/permissions";
 
 /**
  * Report CSV export (GET /reports/<report>/export, Task 8.3) against the test
- * database with a mocked session: the CSV each role gets, profit and cost
- * columns only with permission, Staff Activity refused to the Viewer and
+ * database with a mocked session: the CSV each role gets (never any cost,
+ * profit or margin column), Staff Activity refused to the Viewer and
  * Sales Staff on the server, formula-injection safety.
  *
- * Fixture in March 2019 (no other test writes 2019 data). Prices / costs:
- *   Mug 2000 / 1200 · "=SUM(1,2) <run>" 1000 / 400
+ * Fixture in March 2019 (no other test writes 2019 data). Selling prices:
+ *   Mug 2000 · "=SUM(1,2) <run>" 1000
  *   5 Mar, Sales Staff: Mug 3                        total  6000
  *   10 Mar, Manager:    Mug 1, =SUM 2, discount 500  total  3500
  */
@@ -24,7 +24,6 @@ process.env.DATABASE_URL = testUrl;
 
 const mocks = vi.hoisted(() => ({
   session: null as Session | null,
-  hideProfitFromViewer: false,
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => mocks.session), clientIp: () => null }));
@@ -36,20 +35,6 @@ vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
   revalidatePath: vi.fn(),
 }));
-// No real role has revenue reports without profit, so the Viewer can be made one.
-vi.mock("@/lib/permissions", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/permissions")>();
-  return {
-    ...actual,
-    can: (...[access, permission]: Parameters<typeof actual.can>) =>
-      mocks.hideProfitFromViewer &&
-      access?.role === "VIEWER" &&
-      (permission === "report.profit" || permission === "product.cost.view")
-        ? false
-        : actual.can(access, permission),
-  };
-});
-
 const { GET } = await import("@/app/(app)/reports/[report]/export/route");
 const { loadReport } = await import("@/server/reports/load-report");
 const { parseReportParams, reportBySlug } = await import("@/lib/reports");
@@ -113,21 +98,18 @@ beforeAll(async () => {
     const mug = await createProduct(tx, {
       name: mugName,
       sellingPrice: 2000,
-      costPrice: 1200,
       createdById: users.OWNER.id,
     });
     const sum = await createProduct(tx, {
       name: sumName,
       sellingPrice: 1000,
-      costPrice: 400,
       createdById: users.OWNER.id,
     });
     await receiveStock(tx, {
       items: [
-        { productId: mug.id, quantity: 20, unitCost: 1200 },
-        { productId: sum.id, quantity: 10, unitCost: 400 },
+        { productId: mug.id, quantity: 20 },
+        { productId: sum.id, quantity: 10 },
       ],
-      updateCostPrice: false,
       receivedById: users.OWNER.id,
       receivedAt: new Date("2019-03-01T09:00:00Z"),
     });
@@ -154,60 +136,51 @@ afterAll(async () => {
 
 beforeEach(() => {
   mocks.session = null;
-  mocks.hideProfitFromViewer = false;
 });
 
 describe("report CSV export", () => {
-  it("Owner: best sellers with profit (before discounts), safe against formulas", async () => {
+  it("Owner: best sellers (before discounts), safe against formulas, no profit", async () => {
     signInAs("OWNER");
     const csv = await exportCsv("best-sellers");
     expect(csv.status).toBe(200);
     expect(csv.type).toBe("text/csv; charset=utf-8");
     expect(csv.disposition).toBe('attachment; filename="best-sellers-2019-03-01_2019-03-31.csv"');
     expect(csv.lines[0]).toBe(
-      'Rank,Product,SKU,Category,Units sold,"Revenue (GHS, before discounts)","Profit (GHS, before discounts)",Margin %,Share of revenue %',
+      'Rank,Product,SKU,Category,Units sold,"Revenue (GHS, before discounts)",Share of revenue %',
     );
     expect(csv.lines.slice(1)).toEqual([
-      expect.stringMatching(new RegExp(`^1,RX ${run} Mug,JPI-\\d+,,4,80\\.00,32\\.00,40,80$`)),
-      expect.stringMatching(
-        new RegExp(`^2,"'=SUM\\(1,2\\) ${run}",JPI-\\d+,,2,20\\.00,12\\.00,60,20$`),
-      ),
+      expect.stringMatching(new RegExp(`^1,RX ${run} Mug,JPI-\\d+,,4,80\\.00,80$`)),
+      expect.stringMatching(new RegExp(`^2,"'=SUM\\(1,2\\) ${run}",JPI-\\d+,,2,20\\.00,20$`)),
     ]);
   });
 
-  it("a role without report.profit / product.cost.view gets no profit or cost columns", async () => {
-    signInAs("VIEWER");
-    mocks.hideProfitFromViewer = true;
-    const best = await exportCsv("best-sellers");
-    expect(best.status).toBe(200);
-    expect(best.lines[0]).toBe(
-      'Rank,Product,SKU,Category,Units sold,"Revenue (GHS, before discounts)",Share of revenue %',
-    );
-    expect(best.lines[1]).toMatch(new RegExp(`^1,RX ${run} Mug,JPI-\\d+,,4,80\\.00,80$`));
-
-    const monthly = await exportCsv("monthly-summary");
-    expect(monthly.lines).toEqual([
+  it("Owner: monthly summary after discounts, without COGS or profit", async () => {
+    signInAs("OWNER");
+    expect((await exportCsv("monthly-summary")).lines).toEqual([
       'Month,Sales,Units,"Revenue (GHS, after discounts)",Discounts (GHS)',
       "2019-03,2,6,95.00,5.00",
       "Total,2,6,95.00,5.00",
     ]);
-    const categories = await exportCsv("categories");
-    expect(categories.lines[0]).not.toMatch(/profit|margin/i);
-    const slow = await exportCsv("slow-movers", `${MARCH}`);
-    expect(slow.lines[0]).not.toMatch(/cost/i);
-    for (const csv of [best, monthly, categories, slow]) {
-      expect(csv.lines.join("\n")).not.toMatch(/COGS|Profit|Margin|at cost/);
-    }
   });
 
-  it("Owner: monthly summary after discounts with COGS and profit", async () => {
-    signInAs("OWNER");
-    expect((await exportCsv("monthly-summary")).lines).toEqual([
-      'Month,Sales,Units,"Revenue (GHS, after discounts)",Discounts (GHS),COGS (GHS),"Gross profit (GHS, after discounts)",Margin %',
-      "2019-03,2,6,95.00,5.00,56.00,39.00,41.1",
-      "Total,2,6,95.00,5.00,56.00,39.00,41.1",
-    ]);
-  });
+  it.each(["OWNER", "MANAGER", "VIEWER"] as const)(
+    "%s: no report CSV has a cost, profit or margin column",
+    async (role) => {
+      signInAs(role);
+      for (const report of [
+        "best-sellers",
+        "slow-movers",
+        "monthly-summary",
+        "categories",
+        "restock-suggestions",
+        "seasonality",
+      ]) {
+        const csv = await exportCsv(report);
+        expect(csv.status).toBe(200);
+        expect(csv.lines[0]).not.toMatch(/cost|profit|margin|COGS/i);
+      }
+    },
+  );
 
   it("Staff Activity: Owner and Manager only — 403 for the Viewer and Sales Staff", async () => {
     signInAs("MANAGER");

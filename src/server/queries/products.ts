@@ -4,7 +4,7 @@ import type { Prisma, UnitOfMeasure } from "@prisma/client";
 
 import { formatSku } from "@/lib/counters";
 import { prisma } from "@/lib/db";
-import { type Access, can } from "@/lib/permissions";
+import { type Access } from "@/lib/permissions";
 import { effectiveLowStockThreshold, stockStatus, type StockStatus } from "@/lib/stock-status";
 import {
   NO_CATEGORY,
@@ -14,10 +14,8 @@ import {
 
 /**
  * Products list (UI spec §4.7): filtered, sorted and paged in the database.
- *
- * Cost is decided here, not in the UI: for roles without product.cost.view
- * (Sales Staff) the cost column is never selected, so it can't reach the
- * browser in any form (props, RSC payload, CSV).
+ * The unused cost column is never selected (client decision, Dec 2026: the
+ * business only records the selling price).
  */
 
 export const PRODUCT_PAGE_SIZE = 25;
@@ -32,8 +30,6 @@ export type ProductListRow = {
   unit: UnitOfMeasure;
   /** Pesewas. */
   sellingPrice: number;
-  /** Pesewas. Present only for roles with product.cost.view. */
-  costPrice?: number;
   quantityInStock: number;
   /** The product's own threshold or the business default. */
   lowStockThreshold: number;
@@ -51,7 +47,6 @@ export type ProductListPage = {
   page: number;
   pageSize: number;
   pageCount: number;
-  showCost: boolean;
 };
 
 export type ProductListContext = Access & {
@@ -115,14 +110,13 @@ function orderBy(params: ProductListParams): Prisma.ProductOrderByWithRelationIn
   return [{ [SORT_COLUMN[params.sort]]: params.dir }, { name: "asc" }, { id: "asc" }];
 }
 
-function selectFor(showCost: boolean) {
+function productSelect() {
   return {
     id: true,
     sku: true,
     name: true,
     unit: true,
     sellingPrice: true,
-    costPrice: showCost,
     quantityInStock: true,
     lowStockThreshold: true,
     imageUrl: true,
@@ -152,13 +146,12 @@ async function loadRows(
   where: Prisma.ProductWhereInput,
   params: ProductListParams,
   context: ProductListContext,
-  showCost: boolean,
   paging?: { skip: number; take: number },
 ): Promise<ProductListRow[]> {
   const products = await prisma.product.findMany({
     where,
     orderBy: orderBy(params),
-    select: selectFor(showCost),
+    select: productSelect(),
     ...paging,
   });
   const now = context.now ?? new Date();
@@ -168,31 +161,27 @@ async function loadRows(
     since,
   );
 
-  return products.map((p) => {
-    const row: ProductListRow = {
-      id: p.id,
-      sku: p.sku,
-      name: p.name,
-      categoryName: p.category?.name ?? null,
-      unit: p.unit,
-      sellingPrice: p.sellingPrice,
-      quantityInStock: p.quantityInStock,
-      lowStockThreshold: effectiveLowStockThreshold(
-        p.lowStockThreshold,
-        context.defaultLowStockThreshold,
-      ),
-      stockStatus: stockStatus(
-        p.quantityInStock,
-        p.lowStockThreshold,
-        context.defaultLowStockThreshold,
-      ),
-      soldLast30Days: sold.get(p.id) ?? 0,
-      imageUrl: p.imageUrl,
-      isArchived: p.isArchived,
-    };
-    if (showCost && typeof p.costPrice === "number") row.costPrice = p.costPrice;
-    return row;
-  });
+  return products.map((p): ProductListRow => ({
+    id: p.id,
+    sku: p.sku,
+    name: p.name,
+    categoryName: p.category?.name ?? null,
+    unit: p.unit,
+    sellingPrice: p.sellingPrice,
+    quantityInStock: p.quantityInStock,
+    lowStockThreshold: effectiveLowStockThreshold(
+      p.lowStockThreshold,
+      context.defaultLowStockThreshold,
+    ),
+    stockStatus: stockStatus(
+      p.quantityInStock,
+      p.lowStockThreshold,
+      context.defaultLowStockThreshold,
+    ),
+    soldLast30Days: sold.get(p.id) ?? 0,
+    imageUrl: p.imageUrl,
+    isArchived: p.isArchived,
+  }));
 }
 
 /** One page of the products list. */
@@ -201,7 +190,6 @@ export async function listProducts(
   context: ProductListContext,
   pageSize: number = PRODUCT_PAGE_SIZE,
 ): Promise<ProductListPage> {
-  const showCost = can(context, "product.cost.view");
   const where = productListWhere(params, context.defaultLowStockThreshold);
   const total = await prisma.product.count({ where });
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -209,21 +197,20 @@ export async function listProducts(
   const rows =
     total === 0
       ? []
-      : await loadRows(where, params, context, showCost, {
+      : await loadRows(where, params, context, {
           skip: (page - 1) * pageSize,
           take: pageSize,
         });
-  return { rows, total, page, pageSize, pageCount, showCost };
+  return { rows, total, page, pageSize, pageCount };
 }
 
 /** Every product matching the filters (no paging), for the CSV export. */
 export async function listAllProducts(
   params: ProductListParams,
   context: ProductListContext,
-): Promise<{ rows: ProductListRow[]; showCost: boolean }> {
-  const showCost = can(context, "product.cost.view");
+): Promise<{ rows: ProductListRow[] }> {
   const where = productListWhere(params, context.defaultLowStockThreshold);
-  return { rows: await loadRows(where, params, context, showCost), showCost };
+  return { rows: await loadRows(where, params, context) };
 }
 
 /** Does the business have any products at all (archived included)? For the empty state. */
@@ -242,8 +229,6 @@ export type ProductDetail = {
   unit: UnitOfMeasure;
   /** Pesewas. */
   sellingPrice: number;
-  /** Pesewas. Present only for roles with product.cost.view. */
-  costPrice?: number;
   quantityInStock: number;
   /** The product's own threshold (null → the business default applies). */
   ownLowStockThreshold: number | null;
@@ -253,23 +238,22 @@ export type ProductDetail = {
   isArchived: boolean;
 };
 
-/** One product, for its page and the edit form; null if it doesn't exist. Cost only with product.cost.view. */
+/** One product, for its page and the edit form; null if it doesn't exist. */
 export async function getProduct(
   productId: string,
   context: Omit<ProductListContext, "now">,
 ): Promise<ProductDetail | null> {
-  const showCost = can(context, "product.cost.view");
   const p = await prisma.product.findUnique({
     where: { id: productId },
     select: {
-      ...selectFor(showCost),
+      ...productSelect(),
       description: true,
       categoryId: true,
       category: { select: { name: true, isActive: true } },
     },
   });
   if (!p) return null;
-  const detail: ProductDetail = {
+  return {
     id: p.id,
     sku: p.sku,
     name: p.name,
@@ -293,8 +277,6 @@ export async function getProduct(
     imageUrl: p.imageUrl,
     isArchived: p.isArchived,
   };
-  if (showCost && typeof p.costPrice === "number") detail.costPrice = p.costPrice;
-  return detail;
 }
 
 /**

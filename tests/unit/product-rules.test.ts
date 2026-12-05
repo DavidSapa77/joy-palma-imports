@@ -1,13 +1,7 @@
 import type { Role } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 
-import {
-  formatMarginPercent,
-  isEditable,
-  marginPercent,
-  productPriceRules,
-  type ProductPriceRules,
-} from "@/lib/product-rules";
+import { isEditable, productPriceRules, type ProductPriceRules } from "@/lib/product-rules";
 import {
   changePriceSchema,
   productFormSchema,
@@ -21,14 +15,14 @@ const acc = (role: Role | null | undefined) => (role ? roleAccess(role) : role);
 /** PRD §4.1 price rows, field by field (the server applies the same rules). */
 // prettier-ignore
 const RULES: Record<Role, { create: ProductPriceRules; edit: ProductPriceRules }> = {
-  OWNER:   { create: { sellingPrice: "required", costPrice: "required" },
-             edit:   { sellingPrice: "required", costPrice: "required" } },
-  MANAGER: { create: { sellingPrice: "required", costPrice: "required" },
-             edit:   { sellingPrice: "required", costPrice: "readOnly" } },
-  SALES:   { create: { sellingPrice: "hidden",   costPrice: "hidden" },
-             edit:   { sellingPrice: "readOnly", costPrice: "hidden" } },
-  VIEWER:  { create: { sellingPrice: "hidden",   costPrice: "hidden" },
-             edit:   { sellingPrice: "readOnly", costPrice: "readOnly" } },
+  OWNER:   { create: { sellingPrice: "required"},
+             edit:   { sellingPrice: "required"} },
+  MANAGER: { create: { sellingPrice: "required"},
+             edit:   { sellingPrice: "required"} },
+  SALES:   { create: { sellingPrice: "hidden"},
+             edit:   { sellingPrice: "readOnly"} },
+  VIEWER:  { create: { sellingPrice: "hidden"},
+             edit:   { sellingPrice: "readOnly"} },
 };
 
 describe("productPriceRules", () => {
@@ -42,7 +36,6 @@ describe("productPriceRules", () => {
   it("gives signed-out users nothing to edit", () => {
     expect(productPriceRules(acc(null), "create")).toEqual({
       sellingPrice: "hidden",
-      costPrice: "hidden",
     });
   });
 
@@ -53,26 +46,6 @@ describe("productPriceRules", () => {
   });
 });
 
-describe("marginPercent", () => {
-  it("is (price − cost) ÷ price, to one decimal place", () => {
-    expect(marginPercent(45000, 30000)).toBe(33.3);
-    expect(marginPercent(32000, 21000)).toBe(34.4);
-    expect(marginPercent(100, 0)).toBe(100);
-    expect(marginPercent(1000, 1050)).toBe(-5);
-  });
-
-  it("has no margin for a zero price, and refuses fractional pesewas", () => {
-    expect(marginPercent(0, 500)).toBeNull();
-    expect(() => marginPercent(10.5, 1)).toThrow(RangeError);
-  });
-
-  it("formats with one decimal", () => {
-    expect(formatMarginPercent(33.3)).toBe("33.3%");
-    expect(formatMarginPercent(-5)).toBe("-5.0%");
-    expect(formatMarginPercent(null)).toBe("—");
-  });
-});
-
 const blank = {
   name: "Rice cooker",
   sku: "",
@@ -80,7 +53,6 @@ const blank = {
   categoryId: "",
   unit: "PIECE",
   sellingPrice: "",
-  costPrice: "",
   lowStockThreshold: "",
   description: "",
 };
@@ -93,7 +65,6 @@ describe("productFormSchema", () => {
         name: "  Rice   cooker ",
         sku: " JPI-00042 ",
         sellingPrice: "₵1,250.50",
-        costPrice: "800",
         lowStockThreshold: "0",
         removeImage: "on",
       }),
@@ -104,7 +75,6 @@ describe("productFormSchema", () => {
       categoryId: null,
       unit: "PIECE",
       sellingPrice: 125050,
-      costPrice: 80000,
       lowStockThreshold: 0,
       startingQuantity: 0,
       description: null,
@@ -118,8 +88,8 @@ describe("productFormSchema", () => {
       return result.success ? [] : result.error.issues.map((i) => i.path[0]);
     };
     expect(issues({ sellingPrice: "12.345" })).toEqual(["sellingPrice"]);
-    expect(issues({ costPrice: "-5" })).toEqual(["costPrice"]);
-    expect(issues({ costPrice: "1.5e3" })).toEqual(["costPrice"]);
+    expect(issues({ sellingPrice: "-5" })).toEqual(["sellingPrice"]);
+    expect(issues({ sellingPrice: "1.5e3" })).toEqual(["sellingPrice"]);
     expect(issues({ sku: "has space" })).toEqual(["sku"]);
     expect(issues({ sku: "-leading" })).toEqual(["sku"]);
     expect(issues({ lowStockThreshold: "2.5" })).toEqual(["lowStockThreshold"]);
@@ -137,34 +107,28 @@ describe("productFormSchema", () => {
 });
 
 describe("withPriceRules", () => {
-  it("requires the role's required price fields", () => {
-    const manager = withPriceRules(productPriceRules(acc("MANAGER"), "create"));
-    const result = manager.safeParse({ ...blank, sellingPrice: "450" });
-    expect(result.success).toBe(false);
-    expect(result.error?.issues.map((i) => [i.path[0], i.message])).toEqual([
-      ["costPrice", "Enter the cost price"],
-    ]);
-    // The Owner too: no product is created with a ₵0 cost by accident.
-    const owner = withPriceRules(productPriceRules(acc("OWNER"), "create"));
-    expect(owner.safeParse({ ...blank, sellingPrice: "450" }).success).toBe(false);
-    expect(owner.safeParse({ ...blank, sellingPrice: "450", costPrice: "300" }).success).toBe(true);
-    expect(owner.safeParse({ ...blank, sellingPrice: "450", costPrice: "0" }).success).toBe(true);
+  it("requires the selling price for roles that set it; there is no cost price", () => {
+    for (const role of ["OWNER", "MANAGER"] as const) {
+      const rules = withPriceRules(productPriceRules(acc(role), "create"));
+      const result = rules.safeParse(blank);
+      expect(result.error?.issues.map((i) => [i.path[0], i.message])).toEqual([
+        ["sellingPrice", "Enter the selling price"],
+      ]);
+      expect(rules.safeParse({ ...blank, sellingPrice: "450" }).success).toBe(true);
+    }
+    expect(Object.keys(productFormSchema.shape)).not.toContain("costPrice");
   });
 });
 
 describe("changePriceSchema", () => {
-  it("needs both new prices", () => {
-    expect(
-      changePriceSchema.parse({ productId: "p1", sellingPrice: "499", costPrice: "320", note: "" }),
-    ).toEqual({ productId: "p1", sellingPrice: 49900, costPrice: 32000, note: null });
-    const result = changePriceSchema.safeParse({
+  it("needs the new selling price; the note is optional", () => {
+    expect(changePriceSchema.parse({ productId: "p1", sellingPrice: "499", note: "" })).toEqual({
       productId: "p1",
-      sellingPrice: "",
-      costPrice: "",
+      sellingPrice: 49900,
+      note: null,
     });
-    expect(result.error?.issues.map((i) => i.path[0]).sort()).toEqual([
-      "costPrice",
-      "sellingPrice",
-    ]);
+    const result = changePriceSchema.safeParse({ productId: "p1", sellingPrice: "" });
+    expect(result.error?.issues.map((i) => i.path[0])).toEqual(["sellingPrice"]);
+    expect(Object.keys(changePriceSchema.shape)).not.toContain("costPrice");
   });
 });

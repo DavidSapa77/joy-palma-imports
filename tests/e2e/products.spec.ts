@@ -7,7 +7,8 @@ import { expectNoHorizontalScroll, SCREENSHOTS, signIn } from "./helpers";
 
 /**
  * Products list (UI spec §4.7, Task 4.1) at 360px (cards) and 1280px (table),
- * as the Owner (everything) and as Sales Staff (no cost, no export, no add).
+ * as the Owner (everything) and as Sales Staff (no export, no add). Nobody
+ * sees a cost price (client decision, Dec 2026).
  */
 
 const isMobile = (projectName: string) => projectName === "mobile-360";
@@ -43,7 +44,7 @@ async function expectTouchTargets(page: Page) {
   }
 }
 
-test("Owner: stock badges, cost, filters, paging, CSV export and Add product", async ({
+test("Owner: stock badges, price (no cost), filters, paging, CSV export and Add product", async ({
   page,
 }, testInfo) => {
   test.setTimeout(60_000);
@@ -70,20 +71,19 @@ test("Owner: stock badges, cost, filters, paging, CSV export and Add product", a
   );
   await expect(productEntry(page, project, radio.name)).toHaveCount(0); // archived
 
-  // Price and cost (Owner may see cost); sold in the last 30 days.
+  // Selling price only; sold in the last 30 days.
   if (isMobile(project)) {
     await expect(page.getByTestId("product-row").first()).toBeHidden(); // table hidden below 640px
     await expect(rice.getByTestId("product-price")).toHaveText(/₵450\.00$/);
-    await expect(rice).toContainText(/Cost .*₵300\.00/);
     await expect(rice).toContainText("3 sold · 30d");
     await expectTouchTargets(page);
   } else {
-    await expect(page.getByRole("columnheader", { name: "Cost" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Cost" })).toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Sold (30 days)" })).toBeVisible();
     await expect(rice.locator('[data-column="price"]')).toHaveText(/₵450\.00$/);
-    await expect(rice.locator('[data-column="cost"]')).toHaveText(/₵300\.00$/);
     await expect(rice.locator('[data-column="sold"]')).toHaveText("3");
   }
+  await expect(page.getByText(/cost/i)).toHaveCount(0);
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SCREENSHOTS}/products-${project}.png`, fullPage: true });
 
@@ -131,7 +131,7 @@ test("Owner: stock badges, cost, filters, paging, CSV export and Add product", a
     `Showing 1–25 of ${E2E_ACTIVE_PRODUCT_COUNT} products`,
   );
 
-  // CSV export of the filtered list, with the cost column.
+  // CSV export of the filtered list: no cost column.
   await chooseOption(page, "Category", e2eProducts.kitchenCategory);
   await expect(visibleEntries(page, project)).toHaveCount(2);
   const downloadPromise = page.waitForEvent("download");
@@ -140,12 +140,10 @@ test("Owner: stock badges, cost, filters, paging, CSV export and Add product", a
   expect(download.suggestedFilename()).toMatch(/^products-\d{4}-\d{2}-\d{2}\.csv$/);
   const csv = (await readFile((await download.path())!, "utf8")).replace("﻿", "");
   const lines = csv.trimEnd().split("\r\n");
-  expect(lines[0]).toContain("Cost price (GHS)");
+  expect(lines[0]).not.toMatch(/cost/i);
   expect(lines).toHaveLength(3); // header + blender + rice cooker
-  expect(lines[1]).toMatch(/,E2E Blender,E2E Kitchen,Piece,320\.00,210\.00,3,5,Low stock,0,No$/);
-  expect(lines[2]).toMatch(
-    /,E2E Rice cooker,E2E Kitchen,Piece,450\.00,300\.00,17,5,In stock,3,No$/,
-  );
+  expect(lines[1]).toMatch(/,E2E Blender,E2E Kitchen,Piece,320\.00,3,5,Low stock,0,No$/);
+  expect(lines[2]).toMatch(/,E2E Rice cooker,E2E Kitchen,Piece,450\.00,17,5,In stock,3,No$/);
 
   // The ⋯ menu offers the Owner every action.
   await rice.getByRole("button", { name: `Actions for ${riceCooker.name}` }).click();

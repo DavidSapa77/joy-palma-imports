@@ -91,34 +91,30 @@ async function seedProducts(prisma: PrismaClient, ownerId: string): Promise<void
 
   await prisma.$transaction(
     async (tx) => {
-      const create = (name: string, price: number, cost: number, categoryId: string | null) =>
+      const create = (name: string, price: number, categoryId: string | null) =>
         createProduct(tx, {
           name,
           sellingPrice: price,
-          costPrice: cost,
           categoryId,
           createdById: ownerId,
         });
       const { riceCooker, blender, kettle, radio } = e2eProducts;
-      const rice = await create(riceCooker.name, riceCooker.price, riceCooker.cost, kitchen.id);
-      const blend = await create(blender.name, blender.price, blender.cost, kitchen.id);
-      await create(kettle.name, kettle.price, kettle.cost, null); // never received → out of stock
-      const old = await create(radio.name, radio.price, radio.cost, null);
+      const rice = await create(riceCooker.name, riceCooker.price, kitchen.id);
+      const blend = await create(blender.name, blender.price, kitchen.id);
+      await create(kettle.name, kettle.price, null); // never received → out of stock
+      const old = await create(radio.name, radio.price, null);
       const fillers = [];
       for (let i = 1; i <= E2E_BULK_PRODUCT_COUNT; i++) {
-        fillers.push(
-          await create(`E2E Spare part ${String(i).padStart(2, "0")}`, 1000, 500, bulk.id),
-        );
+        fillers.push(await create(`E2E Spare part ${String(i).padStart(2, "0")}`, 1000, bulk.id));
       }
 
       await receiveStock(tx, {
         items: [
-          { productId: rice.id, quantity: riceCooker.received, unitCost: riceCooker.cost },
-          { productId: blend.id, quantity: blender.received, unitCost: blender.cost },
-          { productId: old.id, quantity: 2, unitCost: radio.cost },
-          ...fillers.map((p) => ({ productId: p.id, quantity: 10, unitCost: 500 })),
+          { productId: rice.id, quantity: riceCooker.received },
+          { productId: blend.id, quantity: blender.received },
+          { productId: old.id, quantity: 2 },
+          ...fillers.map((p) => ({ productId: p.id, quantity: 10 })),
         ],
-        updateCostPrice: false,
         receivedById: ownerId,
       });
       await recordSale(tx, {
@@ -144,12 +140,10 @@ async function seedToaster(prisma: PrismaClient, ownerId: string, salesId: strin
       const { id: productId } = await createProduct(tx, {
         name: toaster.name,
         sellingPrice: toaster.price,
-        costPrice: toaster.cost,
         createdById: ownerId,
       });
       await receiveStock(tx, {
-        items: [{ productId, quantity: toaster.received, unitCost: toaster.cost }],
-        updateCostPrice: false,
+        items: [{ productId, quantity: toaster.received }],
         receivedById: ownerId,
         receivedAt: daysAgo(200),
       });
@@ -161,7 +155,6 @@ async function seedToaster(prisma: PrismaClient, ownerId: string, salesId: strin
       await changePrices(tx, {
         productId,
         newSellingPrice: toaster.newPrice,
-        newCostPrice: toaster.newCost,
         changedById: ownerId,
         note: toaster.priceNote,
         changedAt: daysAgo(3),

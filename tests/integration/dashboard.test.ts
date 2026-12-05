@@ -20,7 +20,7 @@ import { roleAccess } from "@/lib/permissions";
  *     M1  2 Jun 10:00  Owner    Mug 5            10000, 5   (this month, two weeks ago)
  *     L1 20 May 10:00  Owner    Lamp 3           30000, 3   (last month)
  *     I1  6 May 10:00  Owner    Idle 1            1000, 1   (last month)
- *   Costs are half the selling price, so gross profit = revenue ÷ 2.
+ *   No cost prices: the dashboard shows money from sales only.
  */
 
 const testUrl = getTestDatabaseUrl();
@@ -104,7 +104,6 @@ beforeAll(async () => {
           await createProduct(tx, {
             name: `DB ${run} ${key}`,
             sellingPrice: price,
-            costPrice: price / 2,
             lowStockThreshold,
             createdById: users.owner,
           })
@@ -122,8 +121,7 @@ beforeAll(async () => {
 
       const receive = (items: [keyof typeof ids, number][], receivedAt: string) =>
         receiveStock(tx, {
-          items: items.map(([key, quantity]) => ({ productId: ids[key], quantity, unitCost: 500 })),
-          updateCostPrice: false,
+          items: items.map(([key, quantity]) => ({ productId: ids[key], quantity })),
           receivedById: users.owner,
           receivedAt: at(receivedAt),
         });
@@ -200,7 +198,6 @@ describe("dashboardAccess", () => {
     for (const role of ["OWNER", "MANAGER"] as const) {
       expect(dashboard.dashboardAccess(roleAccess(role))).toEqual({
         business: true,
-        profit: true,
         requests: true,
         recentSales: true,
         newSale: true,
@@ -213,7 +210,6 @@ describe("dashboardAccess", () => {
   it("gives the Viewer the full dashboard without any action buttons", () => {
     expect(dashboard.dashboardAccess(roleAccess("VIEWER"))).toEqual({
       business: true,
-      profit: true,
       requests: true,
       recentSales: true,
       newSale: false,
@@ -225,7 +221,6 @@ describe("dashboardAccess", () => {
   it("gives Sales Staff the simplified dashboard: no business figures", () => {
     expect(dashboard.dashboardAccess(roleAccess("SALES"))).toEqual({
       business: false,
-      profit: false,
       requests: false,
       recentSales: false,
       newSale: true,
@@ -288,6 +283,14 @@ describe("period switching (KPI cards)", () => {
     expect(k.revenue).toEqual({ value: 38000, previous: 10000, changePct: 280 });
     expect(k.salesCount).toEqual({ value: 3, previous: 1, changePct: 200 });
     expect(k.itemsSold).toEqual({ value: 7, previous: 1, changePct: 600 });
+    // Mug 3 + 1 beats Lamp 2 + 1 (A3 is voided); no mugs sold yesterday, so no %.
+    expect(k.bestSeller).toEqual({
+      productId: ids.mug,
+      name: `DB ${run} mug`,
+      value: 4,
+      previous: 0,
+      changePct: null,
+    });
   });
 
   it("this week (Mon 14 Jun) vs last week", async () => {
@@ -299,8 +302,11 @@ describe("period switching (KPI cards)", () => {
   it("this month vs last month", async () => {
     const k = await kpisFor("thisMonth");
     expect(k.revenue).toEqual({ value: 58000, previous: 31000, changePct: 87.1 });
-    expect(k.grossProfit).toEqual({ value: 29000, previous: 15500, changePct: 87.1 });
-    expect(k.grossMarginPct).toBe(50);
+    expect(k.salesCount).toEqual({ value: 5, previous: 2, changePct: 150 });
+    expect(k.itemsSold).toEqual({ value: 13, previous: 4, changePct: 225 });
+    expect(k.bestSeller).toMatchObject({ productId: ids.mug, value: 9, previous: 0 });
+    expect(k).not.toHaveProperty("grossProfit");
+    expect(k).not.toHaveProperty("grossMarginPct");
   });
 
   it("last month vs the month before", async () => {
@@ -313,6 +319,29 @@ describe("period switching (KPI cards)", () => {
     const k = await kpisFor("thisYear");
     expect(k.revenue.value).toBe(89000);
     expect(k.itemsSold.value).toBe(17);
+  });
+
+  it("best-selling product: ties go to the most money; compared with its own units before", async () => {
+    // 3–16 Jun: Lamp 4 (₵400) ties Mug 4 (₵80) → Lamp. Previous 14 days (20 May–2 Jun): Lamp 3.
+    const range = { start: at("2021-06-03T00:00:00Z"), end: at("2021-06-17T00:00:00Z") };
+    const k = await getKpis(range, ctx("OWNER"));
+    expect(k.bestSeller).toEqual({
+      productId: ids.lamp,
+      name: `DB ${run} lamp`,
+      value: 4,
+      previous: 3,
+      changePct: 33.3,
+    });
+  });
+
+  it("no sales in the period: no best seller", async () => {
+    const range = { start: at("2021-06-16T00:00:00Z"), end: at("2021-06-17T00:00:00Z") };
+    expect((await getKpis(range, ctx("OWNER"))).bestSeller).toBeNull();
+  });
+
+  it("the Viewer sees the same four boxes", async () => {
+    const range = getPeriodRange("today", TZ, { now: NOW });
+    expect(await getKpis(range, ctx("VIEWER"))).toEqual(await getKpis(range, ctx("OWNER")));
   });
 
   it("top sellers follow the period", async () => {

@@ -155,12 +155,13 @@ const CASES: [string, AuditEntry, string][] = [
       { sellingPrice: 38000, costPrice: 26000, note: "Supplier", priceHistoryId: "ph1" },
       "p1",
     ),
-    "Changed selling price of Rice Cooker from ₵350.00 to ₵380.00 and cost price from ₵250.00 to ₵260.00",
+    // Older entries may carry a cost price: it is never shown.
+    "Changed selling price of Rice Cooker from ₵350.00 to ₵380.00",
   ],
   [
     "cost price changed on the edit form",
     entry("Product", "UPDATE", { costPrice: 25000 }, { costPrice: 24000 }, "p1"),
-    "Changed cost price of Rice Cooker from ₵250.00 to ₵240.00",
+    "Updated product Rice Cooker",
   ],
   [
     "product renamed",
@@ -187,7 +188,7 @@ const CASES: [string, AuditEntry, string][] = [
       { costPrice: 27000, stockInId: "si1", stockInReference: "SI-2026-0004" },
       "p1",
     ),
-    "Stock-in SI-2026-0004 changed the cost price of Rice Cooker from ₵250.00 to ₵270.00",
+    "Updated product Rice Cooker",
   ],
   [
     "stock rebuilt from the ledger",
@@ -295,7 +296,7 @@ const CASES: [string, AuditEntry, string][] = [
       },
       "si1",
     ),
-    "Received stock-in SI-2026-0004 from Accra Traders — 24 units, ₵1,200.00",
+    "Received stock-in SI-2026-0004 from Accra Traders — 24 units",
   ],
   [
     "stock adjusted",
@@ -448,9 +449,11 @@ describe("diff (changed fields only)", () => {
     expect(byKey.note).toBeUndefined();
 
     const [, stockIn] = CASES.find(([d]) => d === "stock-in received")!;
-    expect(auditDiff(stockIn, fmt).find((r) => r.key === "lines")?.after).toBe(
-      "20 × Rice Cooker @ ₵50.00; 4 × Blender @ ₵50.00",
-    );
+    // Older stock-ins recorded a unit cost: it is never shown.
+    const stockInRows = auditDiff(stockIn, fmt);
+    expect(stockInRows.find((r) => r.key === "lines")?.after).toBe("20 × Rice Cooker; 4 × Blender");
+    expect(stockInRows.map((r) => r.key)).not.toContain("totalCost");
+    expect(JSON.stringify(stockInRows)).not.toMatch(/cost/i);
   });
 
   it("void: status, reason and stock returned", () => {

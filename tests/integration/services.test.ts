@@ -35,18 +35,16 @@ afterAll(async () => {
 });
 
 /** A product with `stock` units received through a real stock-in. */
-async function productWithStock(stock: number, price = 4500, cost = 2800) {
+async function productWithStock(stock: number, price = 4500) {
   return prisma.$transaction(async (tx) => {
     const product = await createProduct(tx, {
       name: `Test product ${run} ${randomUUID().slice(0, 4)}`,
       sellingPrice: price,
-      costPrice: cost,
       createdById: userId,
     });
     if (stock > 0) {
       await receiveStock(tx, {
-        items: [{ productId: product.id, quantity: stock, unitCost: cost }],
-        updateCostPrice: false,
+        items: [{ productId: product.id, quantity: stock }],
         receivedById: userId,
       });
     }
@@ -79,34 +77,27 @@ describe("receiveStock", () => {
       include: { items: true },
     });
     expect(stockIn.reference).toMatch(/^SI-\d{4}-\d{4,}$/);
-    expect(stockIn.totalCost).toBe(28_000);
+    expect(stockIn.totalCost).toBe(0); // no cost prices
   });
 
-  it("optionally updates cost price and records price history", async () => {
-    const product = await productWithStock(5, 4500, 2800);
+  it("never touches the cost price or price history", async () => {
+    const product = await productWithStock(5, 4500);
     await prisma.$transaction((tx) =>
       receiveStock(tx, {
-        items: [{ productId: product.id, quantity: 5, unitCost: 3000 }],
-        updateCostPrice: true,
+        items: [{ productId: product.id, quantity: 5 }],
         receivedById: userId,
       }),
     );
     expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).costPrice).toBe(
-      3000,
+      0,
     );
-    const history = await prisma.priceHistory.findMany({ where: { productId: product.id } });
-    expect(history).toHaveLength(1);
-    expect(history[0]).toMatchObject({
-      oldCostPrice: 2800,
-      newCostPrice: 3000,
-      newSellingPrice: 4500,
-    });
+    expect(await prisma.priceHistory.count({ where: { productId: product.id } })).toBe(0);
   });
 });
 
 describe("recordSale", () => {
-  it("takes price and cost from the database and reduces stock", async () => {
-    const product = await productWithStock(10, 4500, 2800);
+  it("takes the price from the database (cost 0) and reduces stock", async () => {
+    const product = await productWithStock(10, 4500);
     const sale = await prisma.$transaction((tx) =>
       recordSale(tx, {
         // Extra fields a malicious client might send are not part of the input type
@@ -117,8 +108,8 @@ describe("recordSale", () => {
       }),
     );
     expect(sale.receiptNumber).toMatch(/^R-\d{4}-\d{6,}$/);
-    expect(sale).toMatchObject({ subtotal: 13_500, discount: 500, total: 13_000, totalCost: 8400 });
-    expect(sale.items[0]).toMatchObject({ unitPrice: 4500, unitCost: 2800, lineTotal: 13_500 });
+    expect(sale).toMatchObject({ subtotal: 13_500, discount: 500, total: 13_000, totalCost: 0 });
+    expect(sale.items[0]).toMatchObject({ unitPrice: 4500, unitCost: 0, lineTotal: 13_500 });
     expect(await stockOf(product.id)).toBe(7);
     const movements = await movementsOf(product.id);
     expect(movements.at(-1)).toMatchObject({ type: "SALE", quantityChange: -3, balanceAfter: 7 });

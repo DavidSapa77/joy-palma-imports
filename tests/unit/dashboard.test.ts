@@ -13,35 +13,35 @@ import {
 const ACCRA = "Africa/Accra";
 
 describe("parseDashboardParams / dashboardHref", () => {
-  it("defaults to this month and 30 days", () => {
-    expect(parseDashboardParams({})).toEqual({ period: "thisMonth", trend: "30d" });
-    expect(dashboardHref({ period: "thisMonth", trend: "30d" })).toBe("/dashboard");
+  it("defaults to today and 30 days", () => {
+    expect(parseDashboardParams({})).toEqual({ period: "today", trend: "30d" });
+    expect(dashboardHref({ period: "today", trend: "30d" })).toBe("/dashboard");
   });
 
   it("reads every period and trend view from the URL", () => {
-    for (const period of ["today", "thisWeek", "thisMonth", "lastMonth", "thisYear"] as const) {
+    for (const period of ["today", "thisWeek", "thisMonth", "thisYear"] as const) {
       expect(parseDashboardParams({ period }).period).toBe(period);
     }
     expect(parseDashboardParams({ trend: "12m" }).trend).toBe("12m");
-    expect(parseDashboardParams({ period: ["today", "thisYear"] }).period).toBe("today");
+    expect(parseDashboardParams({ period: ["thisYear", "today"] }).period).toBe("thisYear");
   });
 
   it("ignores unknown values instead of failing", () => {
     expect(parseDashboardParams({ period: "last12Months", trend: "7d" })).toEqual({
-      period: "thisMonth",
+      period: "today",
       trend: "30d",
     });
-    expect(parseDashboardParams({ period: "custom" }).period).toBe("thisMonth");
+    expect(parseDashboardParams({ period: "custom" }).period).toBe("today");
+    // "Last month" was removed (Dec 2026): old links fall back to today.
+    expect(parseDashboardParams({ period: "lastMonth" }).period).toBe("today");
   });
 
   it("keeps the other choice when switching one", () => {
-    expect(dashboardHref({ period: "today", trend: "12m" })).toBe(
-      "/dashboard?period=today&trend=12m",
+    expect(dashboardHref({ period: "thisMonth", trend: "12m" })).toBe(
+      "/dashboard?period=thisMonth&trend=12m",
     );
-    expect(dashboardHref({ period: "lastMonth", trend: "30d" })).toBe(
-      "/dashboard?period=lastMonth",
-    );
-    expect(dashboardHref({ period: "thisMonth", trend: "12m" })).toBe("/dashboard?trend=12m");
+    expect(dashboardHref({ period: "thisYear", trend: "30d" })).toBe("/dashboard?period=thisYear");
+    expect(dashboardHref({ period: "today", trend: "12m" })).toBe("/dashboard?trend=12m");
   });
 });
 

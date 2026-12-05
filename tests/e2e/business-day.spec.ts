@@ -66,7 +66,6 @@ test("a day in the shop: product, staff, restock, sale, request, void, reports, 
   await owner.goto("/products/new");
   await owner.getByLabel("Name *").fill(product);
   await owner.getByLabel("Selling price *").fill("250");
-  await owner.getByLabel("Cost price *").fill("150");
   await owner.getByRole("button", { name: "Add product" }).click();
   await expect(owner.getByTestId("product-title")).toHaveText(product, {
     timeout: SERVER_ACTION_TIMEOUT,

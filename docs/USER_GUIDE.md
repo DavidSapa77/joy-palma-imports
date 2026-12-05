@@ -182,7 +182,7 @@ Sales staff can see what they logged today under **My requests today**.
 - Tap **View** (or **Reply** next to any request on the Requests page). Choose a status, type a short message and, for **Coming soon**, an expected date if you know it. Tap **Send reply**. To answer everyone who asked for the same item, use **Reply to all … open**.
 - When the item arrives, choose **Now in stock**:
   - If we already sell it, type the **Quantity arriving** (and a new price if it changed) and tap **Mark now in stock**. The stock goes up as with Restock.
-  - If it's new, tap **Register product**. The product form opens with the name filled in: add the price, cost and **Quantity arriving**, then tap **Register and mark in stock**.
+  - If it's new, tap **Register product**. The product form opens with the name filled in: add the price and **Quantity arriving**, then tap **Register and mark in stock**.
   - Whoever asked gets a message like "Air fryer is now in stock — 6 available at ₵850.00. You can start selling it."
 
 ![Log a customer request dialog](images/user-guide/request.png)
@@ -196,7 +196,7 @@ Sales staff can see what they logged today under **My requests today**.
 ### Adding a new product
 
 1. Go to **Products** → **Add product**.
-2. Type the **Name**, the **Selling price** and the **Cost price** (what one piece costs us). Choose a **Category** and **Unit** if you like.
+2. Type the **Name** and the **Selling price** (what we sell one piece for). The app only uses selling prices. Choose a **Category** and **Unit** if you like.
 3. **Starting quantity:** how many are in the shop right now. Leave it blank if you have none yet.
 4. Tap **Add product**. The product is saved with its price and quantity, and its page opens.
 
@@ -284,8 +284,8 @@ There is **no sign-up page**. You create every account yourself.
 | Role | Who | What they can do |
 |---|---|---|
 | **Owner** | You | Everything, including staff accounts, prices and business settings |
-| **Manager** | Your trusted shop lead | Products, restocking, sales, discounts, voids, all reports, the audit log. Can set and change selling prices, but not cost prices |
-| **Sales Staff** | Shop attendants | Record sales and customer requests, see products and how many are in stock. No prices, stock changes, voids, cost or profit |
+| **Manager** | Your trusted shop lead | Products, restocking, sales, discounts, voids, all reports, the audit log. Can set and change selling prices |
+| **Sales Staff** | Shop attendants | Record sales and customer requests, see products and how many are in stock. No price changes, stock changes or voids |
 | **Viewer** | Accountant or partner | Look at reports and records only. Can't change anything |
 
 To change someone's role: **Admin** → **Users** → **⋯** next to the person → **Edit**.
@@ -329,11 +329,11 @@ They can't sign in any more, and they are signed out within a minute. Their past
 
 ### Changing prices
 
-The owner and managers can change a selling price after a product is created. Only the owner can change a cost price.
+The owner and managers can change a selling price after a product is created.
 
 1. Open the product (**Products** → tap the product).
 2. Tap **⋯** → **Change price**.
-3. Type the **New selling price** and, if needed, the **New cost price** (owner only).
+3. Type the **New selling price**.
 4. *(Optional)* Add a **Note (optional)**, for example "New supplier price".
 5. Tap **Save new price**.
 
@@ -341,7 +341,7 @@ New sales use the new price **straight away**. **Past sales keep the price they 
 
 ![Change price dialog](images/user-guide/change-price.png)
 
-*Changing a selling price: the dialog shows the current and new price and margin.*
+*Changing a selling price: the dialog shows the current and the new price.*
 
 ### Business settings
 
@@ -370,14 +370,14 @@ The app answers one question: **"What should I import more of, and what should I
 
 The Dashboard opens when you sign in.
 
-- **Period:** choose **Today**, **This week**, **This month** and so on at the top.
-- **Revenue**, **Sales**, **Items sold**, **Gross profit**: each card shows the change from the period before (for example "▲ 12% vs last month").
-- **Revenue trend:** a chart of the last 30 days or 12 months. Tap **Show as table** to see the numbers.
+- **Period:** **Today** (shown first), **This week**, **This month** or **This year**, at the top.
+- Four boxes: **Money from sales** (after discounts), **Number of sales**, **Items sold** and **Best-selling product** (its name and how many sold). Each box shows the change from the period before (for example "▲ 12% vs yesterday").
+- **Sales over time:** a chart of the money from sales for the last 30 days or 12 months. Tap **Show as table** to see the numbers.
 - **Top sellers**, **Low stock**, **Most requested · not in stock**, **Not selling (30+ days)**, **Restock suggestions** and **Recent sales**: each card has a link to the full list or report.
 
 ![Dashboard](images/user-guide/dashboard.png)
 
-*The owner's Dashboard for this month (top part).*
+*The owner's Dashboard for today.*
 
 ### Reports
 
@@ -410,16 +410,16 @@ Owner and managers. The first report on the Reports page. It opens on **today**;
 
 #### Best Sellers
 
-What sells most, sorted **by units**, **by revenue** or **by profit**. The top 10 are shown as a chart.
+What sells most, sorted **by quantity** or **by money**. The top 10 are shown as a chart.
 
 - **Use it to:** see your strongest products. Make sure they never run out.
-- Profit here is **before discounts**, because discounts are given on the whole sale, not on one product.
+- Money here is **before discounts**, because discounts are given on the whole sale, not on one product.
 
 #### Slow Movers
 
-Products **in stock** that sold **2 or fewer** in the period. It shows when each last sold and **how much money is sitting on the shelf** (stock value at cost).
+Products **in stock** that sold **2 or fewer** in the period. It shows how many are in stock and when each last sold.
 
-- **Use it to:** find money tied up in stock that isn't moving. Think about a promotion, a lower price, or not importing it again.
+- **Use it to:** find stock that isn't moving. Think about a promotion, a lower price, or not importing it again.
 
 #### Most Requested
 
@@ -461,13 +461,13 @@ A colour grid: products down the side, months across the top. **Darker means mor
 
 #### Monthly Summary
 
-Month by month: **revenue**, **cost of goods**, **discounts**, **gross profit** and **margin**. Figures here are **after discounts**: what the shop really earned.
+Month by month: **money from sales**, **number of sales**, **units** and **discounts**. Figures here are **after discounts**: what the shop really took in.
 
 - **Use it to:** follow the business month by month, and give the numbers to your accountant (Export CSV).
 
 #### Other reports
 
-- **Categories:** units, revenue and profit for each category.
+- **Categories:** units and money from sales for each category.
 - **Staff Activity:** sales, revenue and voids recorded by each staff member, for any period. Owner and managers only. Tap a name to open that person on the **Staff** page.
 
 ### The Staff page: who sold what

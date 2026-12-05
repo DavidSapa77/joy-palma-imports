@@ -58,7 +58,6 @@ const rows: ProductCsvRow[] = [
     categoryName: "Kitchenware",
     unit: "SET",
     sellingPrice: 35000,
-    costPrice: 21550,
     quantityInStock: 12,
     lowStockThreshold: 5,
     stockStatus: "IN_STOCK",
@@ -71,7 +70,6 @@ const rows: ProductCsvRow[] = [
     categoryName: null,
     unit: "KG",
     sellingPrice: 125005,
-    costPrice: 0,
     quantityInStock: 0,
     lowStockThreshold: 3,
     stockStatus: "OUT",
@@ -81,41 +79,19 @@ const rows: ProductCsvRow[] = [
 ];
 
 describe("productsCsv", () => {
-  it("writes every column, with money as plain decimals in the business currency", () => {
-    const csv = productsCsv(rows, { showCost: true, currencyCode: "GHS" });
+  it("writes every column, with money as plain decimals in the business currency; no cost", () => {
+    const csv = productsCsv(rows, { currencyCode: "GHS" });
     expect(csv.split("\r\n")).toEqual([
-      "﻿SKU,Name,Category,Unit,Selling price (GHS),Cost price (GHS),In stock,Low-stock threshold,Stock status,Sold (30 days),Archived",
-      'JPI-00001,"Non-stick frying pan set, 3 pcs",Kitchenware,Set,350.00,215.50,12,5,In stock,7,No',
-      "JPI-00002,Rice (5 kg),,kg,1250.05,0.00,0,3,Out of stock,0,Yes",
+      "﻿SKU,Name,Category,Unit,Selling price (GHS),In stock,Low-stock threshold,Stock status,Sold (30 days),Archived",
+      'JPI-00001,"Non-stick frying pan set, 3 pcs",Kitchenware,Set,350.00,12,5,In stock,7,No',
+      "JPI-00002,Rice (5 kg),,kg,1250.05,0,3,Out of stock,0,Yes",
       "",
     ]);
-  });
-
-  it("has no cost column at all without product.cost.view", () => {
-    const withoutCost = rows.map((row) => {
-      const copy: ProductCsvRow = { ...row };
-      delete copy.costPrice;
-      return copy;
-    });
-    const csv = productsCsv(withoutCost, { showCost: false, currencyCode: "GHS" });
-    const [header, first] = csv.replace("﻿", "").split("\r\n");
-    expect(header).toBe(
-      "SKU,Name,Category,Unit,Selling price (GHS),In stock,Low-stock threshold,Stock status,Sold (30 days),Archived",
-    );
-    expect(first).toBe(
-      'JPI-00001,"Non-stick frying pan set, 3 pcs",Kitchenware,Set,350.00,12,5,In stock,7,No',
-    );
-    expect(csv).not.toMatch(/cost/i);
-    expect(csv).not.toContain("215.50");
-  });
-
-  it("never writes a cost when showCost is off, even if a row carried one", () => {
-    const csv = productsCsv(rows, { showCost: false, currencyCode: "GHS" });
-    expect(csv).not.toContain("215.50");
+    expect(csv).not.toMatch(/cost|profit|margin/i);
   });
 
   it("has just the header for an empty list", () => {
-    expect(productsCsv([], { showCost: false, currencyCode: "GHS" }).split("\r\n")).toHaveLength(2);
+    expect(productsCsv([], { currencyCode: "GHS" }).split("\r\n")).toHaveLength(2);
   });
 
   it("names the file after the business date", () => {

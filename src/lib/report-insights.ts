@@ -25,9 +25,6 @@ export type InsightContext = {
   /** "In November 2026", "On 5 December 2026"… (lib/reports.ts periodPhrase). */
   phrase: string;
   money: (pesewas: number) => string;
-  /** The viewer may see profit / values at cost. */
-  profit: boolean;
-  cost: boolean;
 };
 
 /** A best seller is "running low" at this many left, or with this many days of stock. */
@@ -106,11 +103,6 @@ export function reportSummary(data: ReportData, ctx: InsightContext): string[] {
         `${phrase} ${plural(rows.length, "product")} in stock sold 2 or fewer.`,
         `${top.name} has gone longest without a sale: ${plural(top.daysSince, "day")}, with ${n(top.inStock)} in stock.`,
       ];
-      if (ctx.cost) {
-        out.push(
-          `About ${money(sum(rows, (r) => r.stockValueAtCost ?? 0))} is tied up in this stock at cost.`,
-        );
-      }
       return out;
     }
     case "monthly-summary": {
@@ -123,12 +115,7 @@ export function reportSummary(data: ReportData, ctx: InsightContext): string[] {
       if (months.length > 1 && best) {
         out.push(`${trendKeyLabel(best.month)} was the best month with ${money(best.revenue)}.`);
       }
-      if (ctx.profit && totals.grossProfit !== undefined) {
-        const margin = pct(totals.marginPct);
-        out.push(
-          `Gross profit was ${money(totals.grossProfit ?? 0)}${margin ? ` (${margin} margin)` : ""}.`,
-        );
-      }
+      if (totals.discounts > 0) out.push(`Discounts given came to ${money(totals.discounts)}.`);
       return out;
     }
     case "seasonality": {

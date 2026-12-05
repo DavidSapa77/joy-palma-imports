@@ -6,9 +6,7 @@ import { InventoryError } from "./errors";
 import { applyStockMovement, lockProducts } from "./stock";
 
 export type ReceiveStockInput = {
-  items: { productId: string; quantity: number; unitCost: number }[];
-  /** Also set Product.costPrice to the new unit cost (recorded in PriceHistory). */
-  updateCostPrice: boolean;
+  items: { productId: string; quantity: number }[];
   receivedById: string;
   receivedAt?: Date;
   supplier?: string | null;
@@ -16,14 +14,17 @@ export type ReceiveStockInput = {
   timeZone?: string;
 };
 
-/** DATABASE_MODEL §6.3 — record a shipment received. */
+/**
+ * DATABASE_MODEL §6.3 — record a shipment received. There is no cost price
+ * (client decision, Dec 2026): the cost columns are kept and written as 0.
+ */
 export async function receiveStock(tx: TransactionClient, input: ReceiveStockInput) {
   const receivedAt = input.receivedAt ?? new Date();
   let lines;
   try {
     lines = input.items.map((item) => ({
       productId: item.productId,
-      ...calculateStockInLine(item),
+      ...calculateStockInLine({ quantity: item.quantity, unitCost: 0 }),
     }));
   } catch (error) {
     if (error instanceof MoneyCalculationError) {
@@ -73,23 +74,6 @@ export async function receiveStock(tx: TransactionClient, input: ReceiveStockInp
       userId: input.receivedById,
       occurredAt: receivedAt,
     });
-
-    if (input.updateCostPrice && product.costPrice !== line.unitCost) {
-      await tx.priceHistory.create({
-        data: {
-          productId: product.id,
-          oldSellingPrice: product.sellingPrice,
-          newSellingPrice: product.sellingPrice,
-          oldCostPrice: product.costPrice,
-          newCostPrice: line.unitCost,
-          changedById: input.receivedById,
-          changedAt: receivedAt,
-          note: `Cost updated from stock-in ${reference}`,
-        },
-      });
-      await tx.product.update({ where: { id: product.id }, data: { costPrice: line.unitCost } });
-      product.costPrice = line.unitCost;
-    }
   }
 
   return stockIn;

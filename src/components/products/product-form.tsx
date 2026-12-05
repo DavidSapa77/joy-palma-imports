@@ -42,11 +42,6 @@ const NO_CATEGORY = "__none";
 type FieldName = keyof ProductFormValues;
 const FIELD_NAMES = new Set<string>(Object.keys(initialValues(null, "")));
 
-const READ_ONLY_HINT = {
-  sellingPrice: "You can't change the selling price.",
-  costPrice: "Only the owner can change the cost price.",
-} as const;
-
 function initialValues(
   product: ProductDetail | null,
   suggestedSku: string,
@@ -59,7 +54,6 @@ function initialValues(
     categoryId: product?.categoryId ?? "",
     unit: product?.unit ?? "PIECE",
     sellingPrice: product ? formatDecimal(product.sellingPrice) : "",
-    costPrice: product?.costPrice !== undefined ? formatDecimal(product.costPrice) : "",
     lowStockThreshold: product?.ownLowStockThreshold?.toString() ?? "",
     startingQuantity: "",
     description: product?.description ?? "",
@@ -122,9 +116,8 @@ export function ProductForm({
     const raw = form.getValues();
     const formData = new FormData();
     for (const [key, value] of Object.entries(raw)) formData.set(key, value ?? "");
-    // Read-only and hidden prices are never sent; the server keeps the stored ones.
+    // A read-only or hidden price is never sent; the server keeps the stored one.
     if (!isEditable(rules.sellingPrice)) formData.set("sellingPrice", "");
-    if (!isEditable(rules.costPrice)) formData.set("costPrice", "");
     if (product) formData.set("productId", product.id);
     const file = fileRef.current?.files?.[0];
     if (file && !removeImage) formData.set("imageFile", file);
@@ -186,36 +179,33 @@ export function ProductForm({
   const describedBy = (name: keyof ProductFormValues, hasHint = false) =>
     errors[name] ? `product-${name}-error` : hasHint ? `product-${name}-hint` : undefined;
 
-  const priceInput = (name: "sellingPrice" | "costPrice", label: string) => {
-    const rule = rules[name];
+  const priceInput = () => {
+    const rule = rules.sellingPrice;
     if (rule === "hidden") return null;
     if (!isEditable(rule)) {
       // Plain text, not a locked input box: no cursor, no focus, skipped by Tab.
-      const stored = product?.[name];
       return (
         <ReadOnlyValue
-          label={label}
-          value={stored === undefined ? "—" : format.money(stored)}
-          hint={rule === "readOnly" ? READ_ONLY_HINT[name] : undefined}
+          label="Selling price"
+          value={product ? format.money(product.sellingPrice) : "—"}
+          hint="You can't change the selling price."
           locked
-          testId={`product-${name}`}
+          testId="product-sellingPrice"
         />
       );
     }
-    const hint =
-      name === "costPrice" ? "What one unit costs you." : "Price per unit, e.g. 1250 or 1,250.50";
     return field(
-      name,
-      rule === "required" ? `${label} *` : label,
+      "sellingPrice",
+      "Selling price *",
       <Input
-        id={`product-${name}`}
+        id="product-sellingPrice"
         inputMode="decimal"
         autoComplete="off"
-        aria-invalid={!!errors[name]}
-        aria-describedby={describedBy(name, true)}
-        {...form.register(name)}
+        aria-invalid={!!errors.sellingPrice}
+        aria-describedby={describedBy("sellingPrice", true)}
+        {...form.register("sellingPrice")}
       />,
-      hint,
+      "The price you sell one unit at, e.g. 1250 or 1,250.50",
     );
   };
 
@@ -332,10 +322,7 @@ export function ProductForm({
               : "Stock changes only through sales and Restock (on the Stock page)."
           }
         >
-          <div className="grid gap-4 md:grid-cols-2">
-            {priceInput("sellingPrice", "Selling price")}
-            {priceInput("costPrice", "Cost price")}
-          </div>
+          <div className="grid gap-4 md:grid-cols-2">{priceInput()}</div>
           {mode === "create" &&
             canReceiveStock &&
             field(

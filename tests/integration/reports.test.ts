@@ -15,9 +15,9 @@ import { roleAccess } from "@/lib/permissions";
  * sell-through, restock, categories, staff) are checked on this fixture's
  * rows only.
  *
- * Expected figures (pesewas). Products: selling / cost
- *   Blender 10000/6000 · Kettle 5000/3000 · Iron 8000/4000 (Kitchen)
- *   Lotion 2000/1500 · Fan 20000/12000 · Umbrella 2500/1000 (Beauty)
+ * Expected figures (pesewas). Products: selling price (no cost prices)
+ *   Blender 10000 · Kettle 5000 · Iron 8000 (Kitchen)
+ *   Lotion 2000 · Fan 20000 · Umbrella 2500 · Heater 30000 (Beauty)
  * Umbrella (seasonal): 30 received 1 Mar 2022; sold 8 + 6 in Apr, 8 in May,
  *   1 in Aug 2022 → 7 left. On 1 Mar 2023 last year's coming 90 days
  *   (1 Mar–30 May 2022) sold 22, about 3.9× its normal pace.
@@ -27,36 +27,19 @@ import { roleAccess } from "@/lib/permissions";
  * Stock-ins: 15 Dec 2022 Blender 50, Kettle 40, Lotion 100, Fan 10, Iron 5;
  *            10 Feb 2023 Blender 20.
  * Sales:
- *   D1 20 Dec 2022  S1  Blender 2, Kettle 1                     total  25000 cost 15000
- *   J1  5 Jan 2023  S1  Blender 3, Kettle 2                     total  40000 cost 24000
- *   J2 31 Jan 23:59:59 S2  Lotion 10, discount 1000             total  19000 cost 15000
+ *   D1 20 Dec 2022  S1  Blender 2, Kettle 1                     total  25000
+ *   J1  5 Jan 2023  S1  Blender 3, Kettle 2                     total  40000
+ *   J2 31 Jan 23:59:59 S2  Lotion 10, discount 1000             total  19000
  *   J3 20 Jan 2023  S1  Blender 5 — VOIDED by the manager on 21 Jan
- *   J4 25 Jan 2023  S1  Iron 5 (sells out)                      total  40000 cost 20000
- *   F1  1 Feb 00:00:00 S2  Blender 1, Lotion 5, discount 2000   total  18000 cost 13500
- *   F2 14 Feb 2023  Manager  Blender 10                         total 100000 cost 60000
- *   F3 27 Feb 2023  S1  Kettle 1                                total   5000 cost  3000
+ *   J4 25 Jan 2023  S1  Iron 5 (sells out)                      total  40000
+ *   F1  1 Feb 00:00:00 S2  Blender 1, Lotion 5, discount 2000   total  18000
+ *   F2 14 Feb 2023  Manager  Blender 10                         total 100000
+ *   F3 27 Feb 2023  S1  Kettle 1                                total   5000
  */
 
 const testUrl = getTestDatabaseUrl();
 process.env.DATABASE_URL = testUrl;
 vi.mock("server-only", () => ({}));
-
-// Every role that can open reports can also see profit today, so to prove
-// that profit is stripped on the server this file can take report.profit and
-// product.cost.view away from the Viewer.
-const perms = vi.hoisted(() => ({ hideProfitFromViewer: false }));
-vi.mock("@/lib/permissions", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/permissions")>();
-  return {
-    ...actual,
-    can: (...[access, permission]: Parameters<typeof actual.can>) =>
-      perms.hideProfitFromViewer &&
-      access?.role === "VIEWER" &&
-      (permission === "report.profit" || permission === "product.cost.view")
-        ? false
-        : actual.can(access, permission),
-  };
-});
 
 const reports = await import("@/server/queries/reports");
 const { ForbiddenError } = await import("@/lib/permissions");
@@ -139,39 +122,32 @@ beforeAll(async () => {
     async (tx) => {
       kitchenId = (await tx.category.create({ data: { name: `RPT ${run} Kitchen` } })).id;
       beautyId = (await tx.category.create({ data: { name: `RPT ${run} Beauty` } })).id;
-      const product = async (
-        key: keyof typeof ids,
-        sellingPrice: number,
-        costPrice: number,
-        categoryId: string,
-      ) => {
+      const product = async (key: keyof typeof ids, sellingPrice: number, categoryId: string) => {
         ids[key] = (
           await createProduct(tx, {
             name: name(key),
             sellingPrice,
-            costPrice,
             categoryId,
             createdById: users.owner,
           })
         ).id;
       };
-      await product("blender", 10000, 6000, kitchenId);
-      await product("kettle", 5000, 3000, kitchenId);
-      await product("iron", 8000, 4000, kitchenId);
-      await product("lotion", 2000, 1500, beautyId);
-      await product("fan", 20000, 12000, beautyId);
-      await product("umbrella", 2500, 1000, beautyId);
-      await product("heater", 30000, 20000, beautyId);
+      await product("blender", 10000, kitchenId);
+      await product("kettle", 5000, kitchenId);
+      await product("iron", 8000, kitchenId);
+      await product("lotion", 2000, beautyId);
+      await product("fan", 20000, beautyId);
+      await product("umbrella", 2500, beautyId);
+      await product("heater", 30000, beautyId);
 
       await receiveStock(tx, {
         items: [
-          { productId: ids.blender, quantity: 50, unitCost: 6000 },
-          { productId: ids.kettle, quantity: 40, unitCost: 3000 },
-          { productId: ids.lotion, quantity: 100, unitCost: 1500 },
-          { productId: ids.fan, quantity: 10, unitCost: 12000 },
-          { productId: ids.iron, quantity: 5, unitCost: 4000 },
+          { productId: ids.blender, quantity: 50 },
+          { productId: ids.kettle, quantity: 40 },
+          { productId: ids.lotion, quantity: 100 },
+          { productId: ids.fan, quantity: 10 },
+          { productId: ids.iron, quantity: 5 },
         ],
-        updateCostPrice: false,
         receivedById: users.manager,
         receivedAt: at("2022-12-15T10:00:00Z"),
       });
@@ -192,8 +168,7 @@ beforeAll(async () => {
 
       // Umbrella's season, a year before the fixture's "now".
       await receiveStock(tx, {
-        items: [{ productId: ids.umbrella, quantity: 30, unitCost: 1000 }],
-        updateCostPrice: false,
+        items: [{ productId: ids.umbrella, quantity: 30 }],
         receivedById: users.manager,
         receivedAt: at("2022-03-01T09:00:00Z"),
       });
@@ -203,8 +178,7 @@ beforeAll(async () => {
       await sell(users.s2, "2022-08-10T10:00:00Z", [["umbrella", 1]]);
       // The heater's July peak, outside the 90-day look-ahead from 1 Mar 2023.
       await receiveStock(tx, {
-        items: [{ productId: ids.heater, quantity: 12, unitCost: 20000 }],
-        updateCostPrice: false,
+        items: [{ productId: ids.heater, quantity: 12 }],
         receivedById: users.manager,
         receivedAt: at("2022-06-01T09:00:00Z"),
       });
@@ -239,8 +213,7 @@ beforeAll(async () => {
         2000,
       );
       await receiveStock(tx, {
-        items: [{ productId: ids.blender, quantity: 20, unitCost: 6000 }],
-        updateCostPrice: false,
+        items: [{ productId: ids.blender, quantity: 20 }],
         receivedById: users.manager,
         receivedAt: at("2023-02-10T10:00:00Z"),
       });
@@ -295,8 +268,14 @@ describe("getKpis", () => {
     expect(kpis.revenue).toEqual({ value: 123000, previous: 99000, changePct: 24.2 });
     expect(kpis.salesCount).toEqual({ value: 3, previous: 3, changePct: 0 });
     expect(kpis.itemsSold).toEqual({ value: 17, previous: 20, changePct: -15 });
-    expect(kpis.grossProfit).toEqual({ value: 46500, previous: 40000, changePct: 16.3 });
-    expect(kpis.grossMarginPct).toBe(37.8);
+    // Blender 1 + 10 in February; 3 in January (the voided 5 don't count).
+    expect(kpis.bestSeller).toEqual({
+      productId: ids.blender,
+      name: name("blender"),
+      value: 11,
+      previous: 3,
+      changePct: 266.7,
+    });
   });
 
   it("puts a sale at 23:59:59 on 31 Jan in January and one at 00:00 on 1 Feb in February", async () => {
@@ -310,7 +289,8 @@ describe("getKpis", () => {
   it("shows no change percentage when the previous period had nothing", async () => {
     const dec = await reports.getKpis(period("2022-12-01", "2022-12-31"), ctx("VIEWER"));
     expect(dec.revenue).toEqual({ value: 25000, previous: 0, changePct: null });
-    expect(dec.grossProfit).toEqual({ value: 10000, previous: 0, changePct: null });
+    expect(dec.bestSeller).toMatchObject({ productId: ids.blender, value: 2, previous: 0 });
+    expect(dec.bestSeller?.changePct).toBeNull();
   });
 });
 
@@ -348,7 +328,7 @@ describe("getRevenueTrend", () => {
 });
 
 describe("getBestSellers", () => {
-  it("ranks by quantity with revenue, profit (before discounts), margin and share", async () => {
+  it("ranks by quantity with revenue (before discounts) and share", async () => {
     const rows = await reports.getBestSellers(JAN_FEB, { sortBy: "quantity" }, ctx("OWNER"));
     expect(rows.map((r) => [r.rank, nameOf(r.productId)])).toEqual([
       [1, "lotion"],
@@ -365,35 +345,27 @@ describe("getBestSellers", () => {
       units: 15,
       revenue: 30000,
       sharePct: 13.3,
-      profit: 7500,
-      marginPct: 25,
     });
     expect(rows[1]).toMatchObject({
       units: 14,
       revenue: 140000,
-      profit: 56000,
-      marginPct: 40,
       sharePct: 62.2,
     });
     expect(rows[2]).toMatchObject({
       units: 5,
       revenue: 40000,
-      profit: 20000,
-      marginPct: 50,
       sharePct: 17.8,
     });
     expect(rows[3]).toMatchObject({
       units: 3,
       revenue: 15000,
-      profit: 6000,
-      marginPct: 40,
       sharePct: 6.7,
     });
     // Line totals are before discounts: 225000 − 222000 (sale totals) = the 3000 of discounts.
     expect(rows.reduce((sum, r) => sum + r.revenue, 0)).toBe(225000);
   });
 
-  it("ranks by revenue and by profit, and honours the limit", async () => {
+  it("ranks by revenue, and honours the limit", async () => {
     const byRevenue = await reports.getBestSellers(JAN_FEB, { sortBy: "revenue" }, ctx("OWNER"));
     expect(byRevenue.map((r) => nameOf(r.productId))).toEqual([
       "blender",
@@ -401,14 +373,14 @@ describe("getBestSellers", () => {
       "lotion",
       "kettle",
     ]);
-    const byProfit = await reports.getBestSellers(
+    const top2 = await reports.getBestSellers(
       JAN_FEB,
-      { sortBy: "profit", limit: 2 },
+      { sortBy: "revenue", limit: 2 },
       ctx("MANAGER"),
     );
-    expect(byProfit.map((r) => [nameOf(r.productId), r.profit])).toEqual([
-      ["blender", 56000],
-      ["iron", 20000],
+    expect(top2.map((r) => [nameOf(r.productId), r.revenue])).toEqual([
+      ["blender", 140000],
+      ["iron", 40000],
     ]);
   });
 
@@ -444,7 +416,6 @@ describe("getSlowMovers", () => {
         unitsSold: 0,
         lastSoldAt: at("2022-08-10T10:00:00Z"),
         daysSince: 203,
-        stockValueAtCost: 7000,
       },
       {
         productId: ids.heater,
@@ -455,7 +426,6 @@ describe("getSlowMovers", () => {
         unitsSold: 0,
         lastSoldAt: at("2022-10-05T10:00:00Z"),
         daysSince: 147,
-        stockValueAtCost: 60000,
       },
       {
         productId: ids.fan,
@@ -466,7 +436,6 @@ describe("getSlowMovers", () => {
         unitsSold: 0,
         lastSoldAt: null,
         daysSince: 76, // never sold: since it arrived on 15 Dec
-        stockValueAtCost: 120000,
       },
       {
         productId: ids.kettle,
@@ -477,7 +446,6 @@ describe("getSlowMovers", () => {
         unitsSold: 1,
         lastSoldAt: at("2023-02-27T16:00:00Z"),
         daysSince: 2,
-        stockValueAtCost: 108000,
       },
     ]);
   });
@@ -542,9 +510,6 @@ describe("getMonthlySummary", () => {
         units: 3,
         revenue: 25000,
         discounts: 0,
-        cogs: 15000,
-        grossProfit: 10000,
-        marginPct: 40,
       },
       {
         month: "2023-01",
@@ -552,9 +517,6 @@ describe("getMonthlySummary", () => {
         units: 20,
         revenue: 99000,
         discounts: 1000,
-        cogs: 59000,
-        grossProfit: 40000,
-        marginPct: 40.4,
       },
       {
         month: "2023-02",
@@ -562,9 +524,6 @@ describe("getMonthlySummary", () => {
         units: 17,
         revenue: 123000,
         discounts: 2000,
-        cogs: 76500,
-        grossProfit: 46500,
-        marginPct: 37.8,
       },
       {
         month: "2023-03",
@@ -572,9 +531,6 @@ describe("getMonthlySummary", () => {
         units: 0,
         revenue: 0,
         discounts: 0,
-        cogs: 0,
-        grossProfit: 0,
-        marginPct: null,
       },
     ]);
     expect(summary.totals).toEqual({
@@ -582,9 +538,6 @@ describe("getMonthlySummary", () => {
       units: 40,
       revenue: 247000,
       discounts: 3000,
-      cogs: 150500,
-      grossProfit: 96500,
-      marginPct: 39.1,
     });
   });
 });
@@ -639,8 +592,6 @@ describe("getCategoryPerformance", () => {
         units: 22,
         revenue: 195000,
         sharePct: 86.7,
-        profit: 82000,
-        marginPct: 42.1,
       },
       {
         categoryId: beautyId,
@@ -649,8 +600,6 @@ describe("getCategoryPerformance", () => {
         units: 15,
         revenue: 30000,
         sharePct: 13.3,
-        profit: 7500,
-        marginPct: 25,
       },
     ]);
   });
@@ -664,8 +613,6 @@ describe("getCategoryPerformance", () => {
       units: 0,
       revenue: 0,
       sharePct: null,
-      profit: 0,
-      marginPct: null,
     });
   });
 });
@@ -907,65 +854,22 @@ describe("permissions", () => {
     for (const call of calls) expect(await rejection(call)).toBeInstanceOf(ForbiddenError);
   });
 
-  describe("a role with revenue reports but no profit/cost access", () => {
-    const viewer = ctx("VIEWER");
-    const withoutProfit = async <T>(fn: () => Promise<T>): Promise<T> => {
-      perms.hideProfitFromViewer = true;
-      try {
-        return await fn();
-      } finally {
-        perms.hideProfitFromViewer = false;
-      }
-    };
-    const PROFIT_KEYS = [
-      "profit",
-      "marginPct",
-      "grossProfit",
-      "grossMarginPct",
-      "cogs",
-      "stockValueAtCost",
-    ];
-    const expectNoProfit = (value: object) => {
-      for (const key of PROFIT_KEYS) expect(value).not.toHaveProperty(key);
-    };
+  describe("no cost or profit in any report, for any role", () => {
+    const COST_KEYS =
+      /"(profit|marginPct|grossProfit|grossMarginPct|cogs|stockValueAtCost|costPrice|totalCost|unitCost|lineCost)"/;
 
-    it("gets the same revenue and units, with profit and cost removed", async () => {
-      const kpis = await withoutProfit(() => reports.getKpis(FEB, viewer));
-      expect(kpis.revenue.value).toBe(123000);
-      expectNoProfit(kpis);
-
-      const best = await withoutProfit(() => reports.getBestSellers(JAN_FEB, {}, viewer));
-      expect(best[0]).toMatchObject({ units: 15, revenue: 30000, sharePct: 13.3 });
-      best.forEach(expectNoProfit);
-
-      const slow = mine(
-        await withoutProfit(() => reports.getSlowMovers(FEB, { maxUnits: 1 }, viewer)),
-      );
-      expect(slow).toHaveLength(4);
-      slow.forEach(expectNoProfit);
-
-      const monthly = await withoutProfit(() => reports.getMonthlySummary(JAN_FEB, viewer));
-      expect(monthly.months[1]).toEqual({
-        month: "2023-02",
-        salesCount: 3,
-        units: 17,
-        revenue: 123000,
-        discounts: 2000,
-      });
-      expectNoProfit(monthly.totals);
-
-      const categories = await withoutProfit(() => reports.getCategoryPerformance(JAN_FEB, viewer));
-      categories.forEach(expectNoProfit);
-      // The real matrix still gives the Viewer profit.
-      expect((await reports.getBestSellers(JAN_FEB, {}, viewer))[0]).toHaveProperty("profit", 7500);
-    });
-
-    it("can't sort best sellers by profit", async () => {
-      expect(
-        await withoutProfit(() =>
-          rejection(reports.getBestSellers(JAN_FEB, { sortBy: "profit" }, viewer)),
-        ),
-      ).toBeInstanceOf(ForbiddenError);
+    it.each(["OWNER", "MANAGER", "VIEWER"] as const)("%s", async (role) => {
+      const c = ctx(role);
+      const all = await Promise.all([
+        reports.getKpis(FEB, c),
+        reports.getBestSellers(JAN_FEB, {}, c),
+        reports.getSlowMovers(FEB, { maxUnits: 1 }, c),
+        reports.getSellThrough(FEB, {}, c),
+        reports.getMonthlySummary(JAN_FEB, c),
+        reports.getCategoryPerformance(JAN_FEB, c),
+        reports.getRestockSuggestions(c),
+      ]);
+      expect(JSON.stringify(all)).not.toMatch(COST_KEYS);
     });
   });
 });

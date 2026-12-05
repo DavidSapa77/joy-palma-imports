@@ -18,12 +18,13 @@ import { receiveStock } from "@/server/services/stock-in";
  * here — not only in the UI — with the same rules the form uses
  * (lib/product-rules.ts):
  *
- * - create: product.edit; selling price needs product.price.setInitial, cost
- *   price product.cost.setInitial; both are required.
- * - edit: product.edit; changing the selling price needs
- *   product.price.change (Owner, Manager) and the cost price product.cost.change (Owner).
- *   Price edits go through changePrices, so PriceHistory is written.
- * - change price: product.price.change (+ product.cost.change for the cost).
+ * - create: product.edit; the selling price (required) needs product.price.setInitial.
+ * - edit: product.edit; changing the selling price needs product.price.change
+ *   (Owner, Manager). Price edits go through changePrices, so PriceHistory is written.
+ * - change price: product.price.change.
+ *
+ * There is no cost price (client decision, Dec 2026): the column stays in the
+ * database, written as 0 for new products, and nothing here reads it.
  * - archive / restore: product.archive.
  *
  * Prices and the "before" values are always read from the database.
@@ -43,7 +44,6 @@ const AUDIT_SELECT = {
   categoryId: true,
   unit: true,
   sellingPrice: true,
-  costPrice: true,
   lowStockThreshold: true,
   imageUrl: true,
   isArchived: true,
@@ -121,24 +121,11 @@ async function lockProduct(tx: TransactionClient, productId: string): Promise<Pr
   return tx.product.findUniqueOrThrow({ where: { id: productId }, select: AUDIT_SELECT });
 }
 
-const PRICE_LABEL = { sellingPrice: "selling price", costPrice: "cost price" } as const;
-
-/** Checks a price field on the create form against the role's rule. */
-function createPrice(
-  field: "sellingPrice" | "costPrice",
-  rule: PriceFieldRule,
-  value: number | null,
-): number | null {
-  if (!isEditable(rule)) {
-    if (value !== null) {
-      throw new ForbiddenError(
-        field === "sellingPrice" ? "product.price.setInitial" : "product.cost.setInitial",
-      );
-    }
-    return null;
-  }
-  if (rule === "required" && value === null) {
-    throw new ActionError("PRICE_REQUIRED", `Enter the ${PRICE_LABEL[field]}`, field);
+/** Checks the selling price on the create form against the role's rule. */
+function createPrice(rule: PriceFieldRule, value: number | null): number {
+  if (!isEditable(rule)) throw new ForbiddenError("product.price.setInitial");
+  if (value === null) {
+    throw new ActionError("PRICE_REQUIRED", "Enter the selling price", "sellingPrice");
   }
   return value;
 }
@@ -155,8 +142,8 @@ function changedFields(before: ProductSnapshot, after: ProductSnapshot) {
 
 /**
  * Creates a product. A starting quantity (needs stock.in) is recorded in the
- * same transaction as the product's first stock-in at its cost price, so the
- * stock ledger stays complete.
+ * same transaction as the product's first stock-in, so the stock ledger stays
+ * complete.
  */
 export async function createProductAs<T = undefined>(
   db: PrismaClient,
@@ -179,10 +166,7 @@ export async function createProductAs<T = undefined>(
   const startingQuantity = data.startingQuantity ?? 0;
   if (startingQuantity > 0) assertCan(actor, "stock.in");
   const rules = productPriceRules(actor, "create");
-  const sellingPrice = createPrice("sellingPrice", rules.sellingPrice, data.sellingPrice);
-  const costPrice = createPrice("costPrice", rules.costPrice, data.costPrice);
-  if (sellingPrice === null) throw new ForbiddenError("product.price.setInitial");
-  if (costPrice === null) throw new ForbiddenError("product.cost.setInitial");
+  const sellingPrice = createPrice(rules.sellingPrice, data.sellingPrice);
 
   return mapSkuViolation(() =>
     db.$transaction(async (tx) => {
@@ -199,15 +183,13 @@ export async function createProductAs<T = undefined>(
         categoryId: data.categoryId,
         unit: data.unit,
         sellingPrice,
-        costPrice,
         lowStockThreshold: data.lowStockThreshold,
         imageUrl,
         createdById: actor.id,
       });
       if (startingQuantity > 0) {
         await receiveStock(tx, {
-          items: [{ productId: created.id, quantity: startingQuantity, unitCost: costPrice }],
-          updateCostPrice: false,
+          items: [{ productId: created.id, quantity: startingQuantity }],
           receivedById: actor.id,
           note: "Starting quantity",
           timeZone,
@@ -233,9 +215,9 @@ export async function createProductAs<T = undefined>(
 }
 
 /**
- * Saves the edit form. A price that differs from the stored one needs the
- * matching change permission (Owner); for everyone else the prices are
- * read-only, and a changed value is refused rather than ignored.
+ * Saves the edit form. A selling price that differs from the stored one needs
+ * product.price.change (Owner, Manager); for everyone else it is read-only,
+ * and a changed value is refused rather than ignored.
  */
 export async function updateProductAs(
   db: PrismaClient,
@@ -257,13 +239,8 @@ export async function updateProductAs(
         data.sellingPrice !== null && data.sellingPrice !== before.sellingPrice
           ? data.sellingPrice
           : undefined;
-      const newCostPrice =
-        data.costPrice !== null && data.costPrice !== before.costPrice ? data.costPrice : undefined;
       if (newSellingPrice !== undefined && !isEditable(rules.sellingPrice)) {
         throw new ForbiddenError("product.price.change");
-      }
-      if (newCostPrice !== undefined && !isEditable(rules.costPrice)) {
-        throw new ForbiddenError("product.cost.change");
       }
 
       if (sku !== before.sku) await assertSkuFree(tx, sku, productId);
@@ -285,8 +262,8 @@ export async function updateProductAs(
           ...(image.kind === "set" && { imageUrl: image.url }),
         },
       });
-      if (newSellingPrice !== undefined || newCostPrice !== undefined) {
-        await changePrices(tx, { productId, newSellingPrice, newCostPrice, changedById: actor.id });
+      if (newSellingPrice !== undefined) {
+        await changePrices(tx, { productId, newSellingPrice, changedById: actor.id });
       }
 
       const after = await tx.product.findUniqueOrThrow({
@@ -310,7 +287,7 @@ export async function updateProductAs(
   );
 }
 
-/** Change price dialog (Owner): writes PriceHistory and an audit row. Refuses a "change" that changes nothing. */
+/** Change price dialog (Owner, Manager): writes PriceHistory and an audit row. Refuses a "change" that changes nothing. */
 export async function changeProductPrices(
   db: PrismaClient,
   actor: ProductActor,
@@ -319,19 +296,16 @@ export async function changeProductPrices(
   assertCan(actor, "product.price.change");
   return db.$transaction(async (tx) => {
     const before = await lockProduct(tx, input.productId);
-    if (input.costPrice !== before.costPrice) assertCan(actor, "product.cost.change");
-
     const history = await changePrices(tx, {
       productId: input.productId,
       newSellingPrice: input.sellingPrice,
-      newCostPrice: input.costPrice,
       changedById: actor.id,
       note: input.note,
     });
     if (!history) {
       throw new ActionError(
         "NO_CHANGE",
-        "The new prices are the same as the current ones",
+        "The new price is the same as the current one",
         "sellingPrice",
       );
     }
@@ -340,10 +314,9 @@ export async function changeProductPrices(
       action: "UPDATE",
       entityType: "Product",
       entityId: input.productId,
-      before: { sellingPrice: before.sellingPrice, costPrice: before.costPrice },
+      before: { sellingPrice: before.sellingPrice },
       after: {
         sellingPrice: history.newSellingPrice,
-        costPrice: history.newCostPrice,
         note: history.note,
         priceHistoryId: history.id,
       },

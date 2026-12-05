@@ -10,7 +10,7 @@ import { roleAccess } from "@/lib/permissions";
 /**
  * Products list query (server/queries/products.ts) and the CSV export route
  * against the test database: filters, stock status, "Sold (30 days)",
- * paging — and that cost never leaves the server for Sales Staff.
+ * paging — and that cost never leaves the server, for any role.
  */
 
 const testUrl = getTestDatabaseUrl();
@@ -65,7 +65,6 @@ async function product(
   name: string,
   opts: {
     price: number;
-    cost: number;
     stock: number;
     categoryId?: string;
     threshold?: number | null;
@@ -75,15 +74,13 @@ async function product(
     const p = await createProduct(tx, {
       name: `P ${run} ${name}`,
       sellingPrice: opts.price,
-      costPrice: opts.cost,
       categoryId: opts.categoryId ?? null,
       lowStockThreshold: opts.threshold ?? null,
       createdById: ownerId,
     });
     if (opts.stock > 0) {
       await receiveStock(tx, {
-        items: [{ productId: p.id, quantity: opts.stock, unitCost: opts.cost }],
-        updateCostPrice: false,
+        items: [{ productId: p.id, quantity: opts.stock }],
         receivedById: ownerId,
         receivedAt: new Date(Date.now() - 90 * DAY),
       });
@@ -130,7 +127,7 @@ beforeAll(async () => {
   const categoryB = (await prisma.category.create({ data: { name: `Electronics ${run}` } })).id;
 
   // Alpha: 30 received; 3 sold now, 2 sold now then voided, 4 sold 40 days ago → 23 left, 3 sold in 30 days.
-  await product("Alpha", { price: 4500, cost: 2800, stock: 30, categoryId: categoryA });
+  await product("Alpha", { price: 4500, stock: 30, categoryId: categoryA });
   await sell(ids.Alpha!, 3);
   const voided = await sell(ids.Alpha!, 2);
   await prisma.$transaction((tx) =>
@@ -138,21 +135,20 @@ beforeAll(async () => {
   );
   await sell(ids.Alpha!, 4, new Date(Date.now() - 40 * DAY));
   // Bravo: 4 left, no own threshold → low (default 5).
-  await product("Bravo", { price: 1200, cost: 700, stock: 4, categoryId: categoryA });
+  await product("Bravo", { price: 1200, stock: 4, categoryId: categoryA });
   // Charlie: 8 left, own threshold 10 → low.
   await product("Charlie", {
     price: 9900,
-    cost: 6100,
     stock: 8,
     categoryId: categoryB,
     threshold: 10,
   });
   // Delta: 3 left, own threshold 2 → in stock (below the default, but its own rule wins).
-  await product("Delta", { price: 300, cost: 120, stock: 3, threshold: 2 });
+  await product("Delta", { price: 300, stock: 3, threshold: 2 });
   // Echo: never received → out of stock.
-  await product("Echo", { price: 5000, cost: 3500, stock: 0, categoryId: categoryB });
+  await product("Echo", { price: 5000, stock: 0, categoryId: categoryB });
   // Foxtrot: archived.
-  await product("Foxtrot", { price: 2000, cost: 1000, stock: 6, categoryId: categoryA });
+  await product("Foxtrot", { price: 2000, stock: 6, categoryId: categoryA });
   await prisma.product.update({ where: { id: ids.Foxtrot }, data: { isArchived: true } });
 });
 
@@ -246,23 +242,16 @@ describe("listProducts", () => {
   });
 });
 
-describe("cost price is decided on the server", () => {
-  it("never returns cost to Sales Staff", async () => {
+describe("no cost price, for any role", () => {
+  it.each(["OWNER", "MANAGER", "SALES", "VIEWER"] as const)("%s gets no cost", async (role) => {
     for (const result of [
-      await listProducts(params(), ctx("SALES")),
-      await listAllProducts(params(), ctx("SALES")),
+      await listProducts(params(), ctx(role)),
+      await listAllProducts(params(), ctx(role)),
     ]) {
-      expect(result.showCost).toBe(false);
+      expect(result).not.toHaveProperty("showCost");
       expect(result.rows).toHaveLength(5);
       for (const row of result.rows) expect(row).not.toHaveProperty("costPrice");
-      expect(JSON.stringify(result.rows)).not.toContain("2800");
     }
-  });
-
-  it.each(["OWNER", "MANAGER", "VIEWER"] as const)("returns cost to %s", async (role) => {
-    const result = await listProducts(params(), ctx(role));
-    expect(result.showCost).toBe(true);
-    expect(result.rows.find((r) => r.name.endsWith("Alpha"))?.costPrice).toBe(2800);
   });
 });
 
@@ -277,7 +266,7 @@ describe("GET /products/export", () => {
     expect(await response.text()).not.toContain(run);
   });
 
-  it("exports every matching product (not one page) with cost for roles that may see it", async () => {
+  it("exports every matching product (not one page), without cost", async () => {
     actAs("VIEWER");
     const { currencyCode } = await loadSettings();
     const response = await exportCsv(request(`?q=${run}&sort=price&dir=desc`));
@@ -289,15 +278,13 @@ describe("GET /products/export", () => {
 
     const lines = (await response.text()).replace("﻿", "").trimEnd().split("\r\n");
     expect(lines[0]).toBe(
-      `SKU,Name,Category,Unit,Selling price (${currencyCode}),Cost price (${currencyCode}),In stock,Low-stock threshold,Stock status,Sold (30 days),Archived`,
+      `SKU,Name,Category,Unit,Selling price (${currencyCode}),In stock,Low-stock threshold,Stock status,Sold (30 days),Archived`,
     );
     expect(lines).toHaveLength(6); // header + 5 products, same order as the list
     expect(lines[1]).toBe(
-      `${skus.Charlie},P ${run} Charlie,Electronics ${run},Piece,99.00,61.00,8,10,Low stock,0,No`,
+      `${skus.Charlie},P ${run} Charlie,Electronics ${run},Piece,99.00,8,10,Low stock,0,No`,
     );
-    expect(lines[3]).toMatch(
-      new RegExp(`^${skus.Alpha},.*,45\\.00,28\\.00,23,\\d+,In stock,3,No$`),
-    );
+    expect(lines[3]).toMatch(new RegExp(`^${skus.Alpha},.*,45\\.00,23,\\d+,In stock,3,No$`));
   });
 
   it("applies the list filters", async () => {

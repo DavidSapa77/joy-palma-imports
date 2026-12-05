@@ -67,7 +67,6 @@ beforeAll(async () => {
     const p = await createProduct(tx, {
       name: `PD ${run} Toaster`,
       sellingPrice: 25000,
-      costPrice: 16000,
       createdById: ownerId,
     });
     productId = p.id;
@@ -75,13 +74,11 @@ beforeAll(async () => {
       await createProduct(tx, {
         name: `PD ${run} Quiet`,
         sellingPrice: 1000,
-        costPrice: 600,
         createdById: ownerId,
       })
     ).id;
     await receiveStock(tx, {
-      items: [{ productId, quantity: 60, unitCost: 16000 }],
-      updateCostPrice: false,
+      items: [{ productId, quantity: 60 }],
       receivedById: ownerId,
       receivedAt: daysAgo(200),
     });
@@ -103,7 +100,6 @@ beforeAll(async () => {
     await changePrices(tx, {
       productId,
       newSellingPrice: 27500,
-      newCostPrice: 17000,
       changedById: ownerId,
       note: "New shipment",
       changedAt: daysAgo(3),
@@ -123,7 +119,7 @@ describe("getProductPage as the Owner", () => {
     const data = (await page("OWNER"))!;
     // 60 in − (6 + 4 + 2 + 1) sold − 1 damaged = 46; the voided sale's 5 came back.
     expect(data.product.quantityInStock).toBe(46);
-    expect(data.product.costPrice).toBe(17000);
+    expect(data.product).not.toHaveProperty("costPrice");
     expect(data.stats.unitsSold30d).toBe(3); // 2 + 1; the voided 5 doesn't count
     expect(data.stats.daysOfStockLeft).toBe(460); // 46 ÷ (3/30)
     expect(data.stats.lastSoldAt).toEqual(daysAgo(2)); // not the voided sale a day ago
@@ -146,17 +142,17 @@ describe("getProductPage as the Owner", () => {
     expect(monthly.reduce((s, m) => s + m.units, 0)).toBe(13);
   });
 
-  it("lists recent sale lines with amounts, profit and who sold them", async () => {
+  it("lists recent sale lines with amounts and who sold them; no profit", async () => {
     const { sales } = (await page("OWNER"))!;
     expect(sales.map((s) => s.quantity)).toEqual([1, 2, 4, 6]); // newest first, no voided line
     expect(sales[0]).toMatchObject({
       quantity: 1,
       unitPrice: 25000,
       lineTotal: 25000,
-      lineProfit: 9000,
       soldByName: `SALES ${run}`,
     });
     expect(sales[0]?.receiptNumber).toMatch(/^R-\d{4}-\d{6}$/);
+    expect(sales[0]).not.toHaveProperty("lineProfit");
   });
 
   it("shows the ledger with references, newest first", async () => {
@@ -179,8 +175,7 @@ describe("getProductPage as the Owner", () => {
     await prisma.$transaction(async (tx) => {
       for (let i = 0; i < MOVEMENTS_PAGE_SIZE + 2; i++) {
         await receiveStock(tx, {
-          items: [{ productId: id, quantity: 1, unitCost: 600 }],
-          updateCostPrice: false,
+          items: [{ productId: id, quantity: 1 }],
           receivedById: ownerId,
         });
       }
@@ -194,20 +189,22 @@ describe("getProductPage as the Owner", () => {
     expect(last.rows.at(-1)?.balanceAfter).toBe(1);
   });
 
-  it("shows price history with cost and the requests", async () => {
+  it("shows the selling-price history (no cost) and the requests", async () => {
     const data = (await page("OWNER"))!;
     expect(data.priceHistory).toEqual([
       expect.objectContaining({
         oldSellingPrice: 25000,
         newSellingPrice: 27500,
-        oldCostPrice: 16000,
-        newCostPrice: 17000,
         note: "New shipment",
         changedByName: `OWNER ${run}`,
       }),
     ]);
     expect(data.requests).toEqual([
-      expect.objectContaining({ quantityWanted: 2, status: "PENDING", loggedByName: `SALES ${run}` }),
+      expect.objectContaining({
+        quantityWanted: 2,
+        status: "PENDING",
+        loggedByName: `SALES ${run}`,
+      }),
     ]);
   });
 
@@ -221,8 +218,6 @@ describe("what other roles get from the server", () => {
   it("Sales Staff: units only — no cost, margin, profit, amounts, receipts, ledger or requests", async () => {
     const data = (await page("SALES"))!;
     expect(data.access).toEqual({
-      cost: false,
-      profit: false,
       saleAmounts: false,
       saleDetails: false,
       movements: false,
@@ -255,18 +250,15 @@ describe("what other roles get from the server", () => {
     }
   });
 
-  it("Viewer: cost, profit, amounts, ledger and requests (read-only roles may see reports)", async () => {
+  it("Viewer: amounts, ledger and requests, but never cost or profit", async () => {
     const data = (await page("VIEWER"))!;
     expect(data.access).toEqual({
-      cost: true,
-      profit: true,
       saleAmounts: true,
       saleDetails: true,
       movements: true,
       requests: true,
     });
-    expect(data.product.costPrice).toBe(17000);
-    expect(data.sales[0]?.lineProfit).toBe(9000);
+    expect(JSON.stringify(data)).not.toMatch(/costPrice|lineCost|profit|margin/i);
   });
 
   it("returns null for a missing product", async () => {

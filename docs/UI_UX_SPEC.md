@@ -21,7 +21,7 @@
 | `primary` | `#0F4C5C` (deep teal) | Primary buttons, active nav, headings accent |
 | `primary-foreground` | `#FFFFFF` | Text on primary |
 | `accent` | `#E09F3E` (warm gold) | Highlights, "top seller" badges, chart series 2 |
-| `success` | `#2E7D32` | Completed, in stock, profit up |
+| `success` | `#2E7D32` | Completed, in stock, sales up |
 | `warning` | `#ED8936` | Low stock |
 | `danger` | `#C53030` | Out of stock, void, errors |
 | `background` | `#F7F8FA` | App background |
@@ -122,13 +122,14 @@ Layout (desktop, 12-col grid):
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ Good morning, Joy        Period: [Today ▾ This month ▾ ...]  │
+│ Good morning, Joy   [Today] [This week] [This month] [This year] │
 ├──────────┬──────────┬──────────┬──────────────────────────────┤
-│ Revenue  │ Sales    │ Items    │ Gross profit                 │
-│ ₵12,450  │ 38       │ 112      │ ₵3,980  (32%)                │
-│ ▲ 12% vs │ ▲ 5%     │ ▼ 3%     │ ▲ 8%                         │
+│ Money    │ Number   │ Items    │ Best-selling product         │
+│ from     │ of sales │ sold     │ Rice cooker                  │
+│ sales    │ 38       │ 112      │ 14 sold                      │
+│ ₵12,450  │ ▲ 5%     │ ▼ 3%     │ ▲ 8% vs yesterday            │
 ├──────────┴──────────┴──────────┴──────────────────────────────┤
-│ Revenue trend (line/area chart, 30 days | 12 months toggle)   │
+│ Sales over time (money; 30 days by day | 12 months by month)  │
 ├───────────────────────────────┬──────────────────────────────┤
 │ 🏆 Top sellers this month      │ ⚠ Low stock (n)              │
 │ 1 Product A  · 84 units · ₵…  │ Product X — 2 left           │
@@ -141,9 +142,10 @@ Layout (desktop, 12-col grid):
 │ Recent sales (last 5) …                                       │
 └──────────────────────────────────────────────────────────────┘
 ```
-- KPI cards show comparison vs the previous equivalent period.
-- Gross profit hidden for Sales role.
-- Mobile: cards stack in single column; KPI cards in a 2×2 grid.
+- Simple dashboard (client decision, Dec 2026): the period opens on **Today**; 4 boxes — Money from sales (after discounts), Number of sales, Items sold, Best-selling product (name links to the product, quantity, "No sales in this period yet." when empty). Each shows ▲/▼ vs the previous period ("vs yesterday / last week / last month / last year").
+- No cost, profit or margin anywhere, for any role.
+- Then the cards: Top sellers, Low stock, Requests alerts, Not selling, Restock suggestions, Recent sales.
+- Mobile: cards stack in single column; the 4 boxes in a 2×2 grid.
 
 **Sales-role dashboard:** big "+ New Sale" button, "My sales today" (count + total), low-stock list, quick "Log a request" button.
 
@@ -180,25 +182,25 @@ A6/80mm-thermal-friendly layout: logo, business name, address, phone; receipt #,
 
 ### 4.7 Products list
 - Toolbar: search, category filter, stock filter (All / In stock / Low / Out / Archived), "+ Add product" (Owner/Manager), Export CSV.
-- Desktop table: Image thumb, Name + SKU, Category, Unit, Price, Cost (Owner/Manager/Viewer), In stock (badge colour-coded), Sold (30 days), Actions (⋯).
+- Desktop table: Image thumb, Name + SKU, Category, Unit, Price, In stock (badge colour-coded), Sold (30 days), Actions (⋯).
 - Mobile: card list — name, price, stock badge; tap for detail.
 
 ### 4.8 Product detail
 - Header: name, SKU, category, archive status, Edit button.
-- Stat cards: In stock, Price, Cost & margin (role-permitting), Units sold (30d), Days of stock left, Last sold.
+- Stat cards: In stock, Selling price, Units sold (30d), Days of stock left, Last sold.
 - Tabs: **Sales** (chart of units/month for 12 months + recent lines) · **Stock movements** (ledger with running balance) · **Price history** · **Requests**.
-- Actions (Owner/Manager): **Restock** button (dialog, §4.10), Edit, Archive/Restore. Change price (dialog shows old → new, note; the cost field only for the Owner).
+- Actions (Owner/Manager): **Restock** button (dialog, §4.10), Edit, Archive/Restore. Change price (dialog shows the selling price old → new, note).
 
 ### 4.9 Product form (create/edit)
-Fields: Name*, SKU (auto, editable), Category (select + "new"), Unit*, Selling price* (Owner and Manager can set it when **creating** a product; on **edit** Owner and Manager may change it too, also with the Change price dialog; the cost price of an existing product stays Owner-only), Cost price, **Starting quantity** (create only, whole number ≥ 0, blank = 0; Owner/Manager), Low-stock threshold, Description, Image upload.
-A product is registered with its quantity and price in one step: the starting quantity is recorded internally as the product's first stock-in (at its cost price), so the stock ledger stays complete. After saving, the product page opens. The quantity is never edited on this form afterwards.
+Fields: Name*, SKU (auto, editable), Category (select + "new"), Unit*, Selling price* (Owner and Manager can set it when **creating** a product; on **edit** Owner and Manager may change it too, also with the Change price dialog), **Starting quantity** (create only, whole number ≥ 0, blank = 0; Owner/Manager), Low-stock threshold, Description, Image upload.
+A product is registered with its quantity and price in one step: the starting quantity is recorded internally as the product's first stock-in (no cost), so the stock ledger stays complete. After saving, the product page opens. The quantity is never edited on this form afterwards.
 
 ### 4.10 Stock and Restock (client decision, Dec 2026)
 The separate Stock-In, Adjustments and Movements pages were removed to keep stock simple. Past stock-ins, adjustments and movements stay in the database (product pages still show the **Stock movements** tab; the audit log keeps them).
 - **Stock page** (`/stock`, Owner and Manager, permission `stock.in`). The menu item shows a count badge: how many products need restocking.
   - **Needs restock** (default): every active product that is **out of stock** or **low** (quantity at or below its own low-stock threshold, else the default from Settings), out-of-stock first, then fewest units. Each row: name (links to the product), stock badge, quantity, current selling price, **Restock** button. Empty state: "All products are well stocked."
   - **All products**: every active product A–Z with quantity and a Restock button, searchable by name/SKU, 50 per page.
-- **Restock dialog** (Stock page rows and the product page): product name, current quantity (read-only), **Quantity arriving*** (whole number > 0), **Selling price** pre-filled with the current price — change it only if the price has changed (Owner and Manager, as with Change price; read-only for anyone else); price changes go to price history and the audit log — and an optional note. Save adds the quantity (recorded internally as a stock-in at the current cost, no supplier), shows a toast ("Added 10 to Kettle — now 12 in stock"), and the product leaves the list once it is no longer low.
+- **Restock dialog** (Stock page rows and the product page): product name, current quantity (read-only), **Quantity arriving*** (whole number > 0), **Selling price** pre-filled with the current price — change it only if the price has changed (Owner and Manager, as with Change price; read-only for anyone else); price changes go to price history and the audit log — and an optional note. Save adds the quantity (recorded internally as a stock-in, no cost, no supplier), shows a toast ("Added 10 to Kettle — now 12 in stock"), and the product leaves the list once it is no longer low.
 - Sales still write stock movements internally; a void returns the stock.
 
 ### 4.12 Requests (unmet demand)
@@ -213,22 +215,22 @@ The separate Stock-In, Adjustments and Movements pages were removed to keep stoc
 - Every report page: **period picker** (Daily · Weekly · Monthly · Yearly · Custom pills; then a day / month / year with ← Previous / Next →, or From–To), category filter where relevant, **Export CSV**, **Print**.
 - **One-page layout (client decision, Dec 2026):** summary card (2–3 sentences, `report-summary`) → one chart (`report-chart`) → one table showing the top 10 with "Show all N" (`?show=all`) → **Suggestions** (2–3 rule-based lines, `report-suggestions`). No per-sale lists. Print fits one A4 page (print rules in globals.css; controls `print:hidden`, business name shown). Restock Suggestions has no period picker (last 60 days).
 - **Daily report** (`/reports/daily`, first card, Owner/Manager): three totals (money from sales, number of sales, items sold), bar chart of money by payment method, tables by payment method and by staff member, products sold (top 10), and voided sales in their own table marked "not in the totals".
-- Implementation (Task 8.3, periods reworked Dec 2026): one page per report at `/reports/<report>` (hub cards filtered by role; Daily and Staff Activity need `report.staff`). Choices (`period`, `date` / `month` / `year`, `from`/`to`) live in the URL and are plain links / GET forms (full page load). Export CSV is `/reports/<report>/export` with the same query (`report.export`; profit/cost columns only with permission). Most Requested items link to their group in the requests list (`/requests?item=<group key>`). Tables scroll sideways inside their card on phones.
+- Implementation (Task 8.3, periods reworked Dec 2026): one page per report at `/reports/<report>` (hub cards filtered by role; Daily and Staff Activity need `report.staff`). Choices (`period`, `date` / `month` / `year`, `from`/`to`) live in the URL and are plain links / GET forms (full page load). Export CSV is `/reports/<report>/export` with the same query (`report.export`; never a cost, profit or margin column). Most Requested items link to their group in the requests list (`/requests?item=<group key>`). Tables scroll sideways inside their card on phones.
 
 | Report | Visual | Table columns |
 |---|---|---|
-| Best Sellers | Horizontal bar chart top 10; toggle *By quantity / By revenue / By profit* | Rank, Product, Units, Revenue, Profit (before discounts), Margin %, Share of revenue % |
-| Slow Movers | — | Product, In stock, Units sold (period), Last sold, Days since, Stock value at cost |
-| Monthly Summary | Grouped bar (revenue vs cost) + profit line | Month, Sales, Units, Revenue, Discounts, COGS, Gross profit (after discounts), Margin |
+| Best Sellers | Horizontal bar chart top 10; toggle *By quantity / By money* | Rank, Product, Units, Money (before discounts), Share of sales % |
+| Slow Movers | — | Product, In stock, Units sold (period), Last sold, Days since |
+| Monthly Summary | Bar: money from sales per month (after discounts) | Month, Sales, Units, Money from sales, Discounts |
 | Seasonality | Heatmap: products (rows) × months (cols), colour = units sold | Same, numeric |
-| Categories | Donut / bar | Category, Units, Revenue, Profit (before discounts), % |
+| Categories | Donut / bar | Category, Units, Money (before discounts), % |
 | Most Requested | Bar chart | Item, Requests, Qty wanted, In catalogue?, Status |
 | Restock Suggestions | Score bar per row | Product, Score, Units sold (60d), Stock left, Days left, Open requests, Suggested action ("Import more", "Hold", "Consider stopping") |
 | Staff Activity | Bar | Staff, Sales, Revenue, Voids |
 
 Each chart has an accessible table alternative and tooltips with exact values.
 
-**Profit labelling:** discounts are applied to the whole sale, not to lines. Any per-product or per-category profit (Best Sellers, Categories, product detail margin) is computed from line totals and must be labelled **"before discounts"**. Sale-level figures (Monthly Summary, dashboard Gross profit KPI) use the sale total and must be labelled **"after discounts"**. Show the label in the column header and in chart tooltips.
+**Money labelling:** discounts are applied to the whole sale, not to lines. Any per-product or per-category money (Best Sellers, Categories) is computed from line totals and must be labelled **"before discounts"**. Sale-level figures (Monthly Summary, dashboard Money from sales) use the sale total and must be labelled **"after discounts"**. Show the label in the column header and in chart tooltips.
 
 ### 4.13a Staff (client decision, Dec 2026)
 - `/staff` (`report.staff`): every user — name (links to their page), role, status badge, **Sales today**, **Total today** (completed sales). Table from 640px, cards on phones. Refreshes itself every 30 s while visible and on window focus; shows "last updated" time. Link to the Staff Activity report for comparing periods.

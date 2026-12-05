@@ -45,7 +45,8 @@ export const metadata: Metadata = { title: "Dashboard · Joy Palma Imports" };
  * Dashboard (UI spec §4.3). Owner, Manager and Viewer (report.revenue) get
  * the business dashboard — the Viewer read-only, without action buttons.
  * Sales Staff get the simplified one: New Sale, their own sales today, low
- * stock and Log request; no business revenue or profit is ever loaded for them.
+ * stock and Log request; no business figures are ever loaded for them. Nobody
+ * sees cost, profit or margin (client decision, Dec 2026).
  *
  * The period (?period=) and the trend range (?trend=) live in the URL. Each
  * card streams in its own <Suspense>, so a slow card never blocks the page.
@@ -140,14 +141,14 @@ export default async function DashboardPage({
         className="grid grid-cols-2 gap-3 lg:grid-cols-4"
         data-testid="kpi-grid"
       >
-        <Suspense key={period} fallback={<KpiSkeletons count={access.profit ? 4 : 3} />}>
+        <Suspense key={period} fallback={<KpiSkeletons count={4} />}>
           <KpiCards ctx={ctx} format={format} period={period} />
         </Suspense>
       </section>
 
       <Suspense
         key={`${period}-${params.trend}`}
-        fallback={<CardSkeleton title="Revenue trend" rows={6} />}
+        fallback={<CardSkeleton title="Sales over time" rows={6} />}
       >
         <TrendCard ctx={ctx} params={params} />
       </Suspense>

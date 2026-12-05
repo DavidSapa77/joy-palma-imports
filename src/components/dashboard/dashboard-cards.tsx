@@ -129,15 +129,16 @@ function KpiCard({
   value,
   kpi,
   period,
-  extra,
+  detail,
   testId,
 }: {
   label: string;
   note?: string;
-  value: string;
+  value: ReactNode;
   kpi: Kpi;
   period: DashboardPeriod;
-  extra?: string;
+  /** A second line under the value (best-selling product: how many sold). */
+  detail?: string;
   testId: string;
 }) {
   const direction = changeDirection(kpi.changePct);
@@ -158,12 +159,12 @@ function KpiCard({
           data-testid="kpi-value"
         >
           {value}
-          {extra && (
-            <span className="block text-xs font-medium text-muted-foreground sm:inline sm:pl-1 sm:text-sm">
-              {extra} margin
-            </span>
-          )}
         </p>
+        {detail && (
+          <p className="text-sm text-muted-foreground tabular-nums" data-testid="kpi-detail">
+            {detail}
+          </p>
+        )}
         <p
           className={cn(
             "flex flex-wrap items-center gap-1 text-xs",
@@ -175,9 +176,11 @@ function KpiCard({
           data-direction={direction}
         >
           <Icon className="size-3.5" aria-hidden="true" />
-          <span aria-hidden="true" className="tabular-nums">
-            {formatChange(kpi.changePct)}
-          </span>
+          {direction !== "none" && (
+            <span aria-hidden="true" className="tabular-nums">
+              {formatChange(kpi.changePct)}
+            </span>
+          )}
           <span aria-hidden="true" className="text-muted-foreground">
             {direction === "none" ? "no previous data" : PREVIOUS_PERIOD_LABELS[period]}
           </span>
@@ -191,11 +194,12 @@ function KpiCard({
 export async function KpiCards({ ctx, format, period }: CardProps & { period: DashboardPeriod }) {
   const range = getPeriodRange(period, ctx.timeZone, { now: ctx.now });
   const kpis = await getKpis(range, ctx);
+  const best = kpis.bestSeller;
   return (
     <>
       <KpiCard
         testId="kpi-revenue"
-        label="Revenue"
+        label="Money from sales"
         note="after discounts"
         value={format.money(kpis.revenue.value)}
         kpi={kpis.revenue}
@@ -203,7 +207,7 @@ export async function KpiCards({ ctx, format, period }: CardProps & { period: Da
       />
       <KpiCard
         testId="kpi-sales"
-        label="Sales"
+        label="Number of sales"
         value={kpis.salesCount.value.toLocaleString("en-GB")}
         kpi={kpis.salesCount}
         period={period}
@@ -215,16 +219,32 @@ export async function KpiCards({ ctx, format, period }: CardProps & { period: Da
         kpi={kpis.itemsSold}
         period={period}
       />
-      {kpis.grossProfit && (
+      {best ? (
         <KpiCard
-          testId="kpi-profit"
-          label="Gross profit"
-          note="after discounts"
-          value={format.money(kpis.grossProfit.value)}
-          extra={kpis.grossMarginPct == null ? undefined : `(${kpis.grossMarginPct}%)`}
-          kpi={kpis.grossProfit}
+          testId="kpi-best"
+          label="Best-selling product"
+          value={
+            <Link
+              href={`/products/${best.productId}`}
+              className="block text-base leading-6 hover:underline sm:text-lg sm:leading-7"
+            >
+              {best.name}
+            </Link>
+          }
+          detail={`${best.value.toLocaleString("en-GB")} sold`}
+          kpi={best}
           period={period}
         />
+      ) : (
+        <Card data-testid="kpi-best" className="min-w-0 gap-2 py-4">
+          <CardContent className="flex min-w-0 flex-col gap-1 px-4">
+            <p className="text-sm text-muted-foreground">Best-selling product</p>
+            <p className="text-base font-semibold" data-testid="kpi-value">
+              —
+            </p>
+            <p className="text-xs text-muted-foreground">No sales in this period yet.</p>
+          </CardContent>
+        </Card>
       )}
     </>
   );
@@ -258,8 +278,10 @@ export async function TrendCard({
       testId="trend-card"
       title={
         <>
-          Revenue trend{" "}
-          <span className="text-xs font-normal text-muted-foreground">(after discounts)</span>
+          Sales over time{" "}
+          <span className="text-xs font-normal text-muted-foreground">
+            (money from sales, after discounts)
+          </span>
         </>
       }
       action={

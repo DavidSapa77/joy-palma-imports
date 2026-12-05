@@ -76,7 +76,6 @@ export const productFormSchema = z.object({
     .transform((v) => (v === "" ? null : v)),
   unit: z.enum(UNITS, { message: "Choose a unit" }),
   sellingPrice: moneyText("selling price"),
-  costPrice: moneyText("cost price"),
   /** Blank → use the default from Settings. */
   lowStockThreshold: z
     .string()
@@ -127,30 +126,21 @@ export type ProductIdInput = z.input<typeof productIdSchema>;
 
 export const updateProductSchema = productFormSchema.extend(productIdSchema.shape);
 
-const PRICE_LABELS = { sellingPrice: "selling price", costPrice: "cost price" } as const;
-
-/** The form schema plus the role's required price fields (for the browser). */
+/** The form schema plus the role's required price field (for the browser). */
 export function withPriceRules(rules: ProductPriceRules) {
   return productFormSchema.superRefine((data, ctx) => {
-    for (const field of ["sellingPrice", "costPrice"] as const) {
-      if (rules[field] === "required" && data[field] === null) {
-        ctx.addIssue({
-          code: "custom",
-          path: [field],
-          message: `Enter the ${PRICE_LABELS[field]}`,
-        });
-      }
+    if (rules.sellingPrice === "required" && data.sellingPrice === null) {
+      ctx.addIssue({ code: "custom", path: ["sellingPrice"], message: "Enter the selling price" });
     }
   });
 }
 
-/** Change price dialog (Owner, Manager; the cost only for the Owner). Both prices are required; the note is optional. */
+/** Change price dialog (Owner, Manager): the new selling price; the note is optional. */
 export const changePriceSchema = z.object({
   productId: z.string().trim().min(1).max(64),
   sellingPrice: moneyText("new selling price").pipe(
     z.number({ message: "Enter the new selling price" }),
   ),
-  costPrice: moneyText("new cost price").pipe(z.number({ message: "Enter the new cost price" })),
   note: z.string().default("").pipe(optionalText(300, "Note")),
 });
 

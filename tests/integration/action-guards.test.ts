@@ -74,7 +74,7 @@ async function signInAsAma() {
   };
 }
 
-function productForm(costPrice: string) {
+function productForm(lowStockThreshold: string) {
   const form = new FormData();
   for (const [key, value] of Object.entries({
     productId: ids.product,
@@ -84,8 +84,7 @@ function productForm(costPrice: string) {
     categoryId: "",
     unit: "PIECE",
     sellingPrice: "60.00", // already the price after "change the selling price"
-    costPrice,
-    lowStockThreshold: "",
+    lowStockThreshold,
     description: "",
   })) {
     form.set(key, value);
@@ -135,14 +134,13 @@ const CALLS: {
       productActions.changeProductPriceAction({
         productId: ids.product,
         sellingPrice: "60.00",
-        costPrice: "30.00",
         note: "",
       }),
   },
   {
-    name: "change the cost price on the edit form",
-    needs: ["product.edit", "product.cost.change"],
-    call: () => productActions.updateProductAction(productForm("31.00")),
+    name: "edit a product",
+    needs: ["product.edit"],
+    call: () => productActions.updateProductAction(productForm("7")),
   },
   {
     name: "restock a product",
@@ -232,7 +230,12 @@ async function snapshot() {
   const [product, sale, request, kofi, setting, counts] = await Promise.all([
     prisma.product.findUniqueOrThrow({
       where: { id: ids.product },
-      select: { sellingPrice: true, costPrice: true, quantityInStock: true, updatedAt: true },
+      select: {
+        sellingPrice: true,
+        lowStockThreshold: true,
+        quantityInStock: true,
+        updatedAt: true,
+      },
     }),
     prisma.sale.findUniqueOrThrow({ where: { id: ids.sale }, select: { status: true } }),
     prisma.customerRequest.findUniqueOrThrow({
@@ -282,13 +285,11 @@ beforeAll(async () => {
       name: `Guard kettle ${run}`,
       sku: `GRD-${run}`,
       sellingPrice: 5_000,
-      costPrice: 3_000,
       createdById: ids.owner,
     });
     ids.product = product.id;
     await receiveStock(tx, {
-      items: [{ productId: product.id, quantity: 10, unitCost: 3_000 }],
-      updateCostPrice: false,
+      items: [{ productId: product.id, quantity: 10 }],
       receivedById: ids.owner,
     });
     const sale = await recordSale(tx, {
@@ -371,7 +372,7 @@ describe("after the Owner gives the matching permission", () => {
   it("the granted calls really happened", async () => {
     const after = await snapshot();
     expect(after.product.sellingPrice).toBe(6_000);
-    expect(after.product.costPrice).toBe(3_100);
+    expect(after.product.lowStockThreshold).toBe(7);
     expect(after.sale.status).toBe("VOIDED");
     expect(after.request.status).toBe("NOT_AVAILABLE");
     expect(await prisma.category.count({ where: { name: `Guard category ${run}` } })).toBe(1);

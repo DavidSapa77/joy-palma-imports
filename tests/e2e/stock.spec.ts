@@ -49,14 +49,12 @@ test("a product that runs low after sales is restocked from the Stock page", asy
       name,
       sku: `STK-${Date.now().toString(36)}`,
       sellingPrice: 15_000,
-      costPrice: 9_000,
       lowStockThreshold: 3,
       createdById: owner.id,
     });
     productId = product.id;
     await receiveStock(tx, {
-      items: [{ productId, quantity: 6, unitCost: 9_000 }],
-      updateCostPrice: false,
+      items: [{ productId, quantity: 6 }],
       receivedById: owner.id,
     });
   });

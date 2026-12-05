@@ -9,8 +9,7 @@ import { getSettings } from "@/server/queries/settings";
 /**
  * GET /reports/<report>/export?…same choices as the page… → CSV of every row
  * the page lists. Needs report.export plus the report's own permission
- * (Staff Activity: report.staff); profit and cost columns follow the role
- * (lib/report-csv.ts). A read, so nothing is written to the audit log.
+ * (Daily, Staff Activity: report.staff). A read, so nothing is written to the audit log.
  */
 export async function GET(
   request: Request,
@@ -34,7 +33,7 @@ export async function GET(
   const today = businessToday(now, settings.timeZone);
   const searchParams = Object.fromEntries(new URL(request.url).searchParams);
   const choices = parseReportParams(report, searchParams, { today });
-  const { data, range, access } = await loadReport(
+  const { data, range } = await loadReport(
     report,
     choices,
     {
@@ -47,7 +46,7 @@ export async function GET(
     { withAdvice: false },
   );
 
-  const csv = reportCsv(data, access, {
+  const csv = reportCsv(data, {
     currencyCode: settings.currencyCode,
     timeZone: settings.timeZone,
   });

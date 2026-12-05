@@ -9,7 +9,8 @@
 ## 1. Design principles
 
 1. **Money as integers.** All money columns are `Int` in **pesewas** (1 GHS = 100 pesewas). `₵12.50` is stored as `1250`. No floats, ever.
-2. **Snapshots on transactions.** Each sale line stores the unit price *and* unit cost at the time of sale. Changing a product's price never changes history.
+2. **Snapshots on transactions.** Each sale line stores the unit price at the time of sale. Changing a product's price never changes history.
+   **Cost columns are unused (client decision, Dec 2026: selling price only).** `Product.costPrice`, `PriceHistory.oldCostPrice/newCostPrice`, `StockIn.totalCost`, `StockInItem.unitCost/lineCost`, `Sale.totalCost` and `SaleItem.unitCost/lineCost` stay in the schema (no destructive migration) so old records keep their values, but new records are written with 0 and nothing in the app reads or shows them; the audit log hides cost fields of older entries.
 3. **Stock is derived, then cached.** `Product.quantityInStock` is a cached value updated inside the same database transaction as every stock movement. The `StockMovement` ledger is the source of truth and can rebuild the cached value at any time.
 4. **Soft state, not deletes.** Sales are voided, products archived, users deactivated.
 5. **UTC timestamps.** All `DateTime` values in UTC; the UI converts to `Africa/Accra` (setting).
@@ -89,7 +90,7 @@ erDiagram
 | categoryId | String? | FK → Category |
 | unit | UnitOfMeasure | default `PIECE` |
 | sellingPrice | Int | pesewas per unit; only Owner can change |
-| costPrice | Int | pesewas per unit; latest/average landed cost |
+| costPrice | Int | unused, written 0 (§1) |
 | quantityInStock | Int | cached; ≥ 0 (CHECK constraint); never edited directly |
 | lowStockThreshold | Int? | null → use business default |
 | imageUrl | String? | |
@@ -646,7 +647,7 @@ ALTER TABLE "Setting"     ADD CONSTRAINT setting_lead_time_range CHECK ("importL
 Lock sale → must be `COMPLETED` → set `VOIDED`, `voidedAt`, `voidedById`, `voidReason` → for each item increment stock + `StockMovement(SALE_VOID)` → audit.
 
 ### 6.3 Stock-in
-Lock products → insert `StockIn` + items → increment stock → `StockMovement(STOCK_IN)` → optionally update `Product.costPrice` to the new unit cost (record `PriceHistory`) → audit.
+Lock products → insert `StockIn` + items → increment stock → `StockMovement(STOCK_IN)` → audit. Costs are written as 0 and `Product.costPrice` is never changed.
 
 ### 6.4 Adjustment
 Lock product → reject if result < 0 → insert `StockAdjustment` → update stock → `StockMovement(ADJUSTMENT)` → audit.
@@ -662,8 +663,7 @@ Every report excludes `status = 'VOIDED'` sales and filters `soldAt` by the peri
 ```sql
 SELECT si."productId", si."productName",
        SUM(si.quantity)   AS units_sold,
-       SUM(si."lineTotal") AS revenue,
-       SUM(si."lineTotal" - si."lineCost") AS gross_profit
+       SUM(si."lineTotal") AS revenue
 FROM "SaleItem" si
 JOIN "Sale" s ON s.id = si."saleId"
 WHERE s.status = 'COMPLETED' AND s."soldAt" >= $1 AND s."soldAt" < $2
@@ -677,13 +677,12 @@ LIMIT 20;
 SELECT date_trunc('month', s."soldAt" AT TIME ZONE 'Africa/Accra') AS month,
        COUNT(*) AS sales_count,
        SUM(s.total) AS revenue,
-       SUM(s."totalCost") AS cogs,
-       SUM(s.total - s."totalCost") AS gross_profit
+       SUM(s.discount) AS discounts
 FROM "Sale" s
 WHERE s.status = 'COMPLETED' AND s."soldAt" >= $1 AND s."soldAt" < $2
 GROUP BY 1 ORDER BY 1;
 ```
-> Note: discounts are applied at sale level, so per-product profit uses line totals (pre-discount) and the monthly summary uses the sale total (post-discount). Label this clearly in the UI.
+> Note: discounts are applied at sale level, so per-product money uses line totals (pre-discount) and the monthly summary uses the sale total (post-discount). Label this clearly in the UI.
 
 **Slow movers / dead stock**: products where `quantityInStock > 0` and units sold in the period ≤ N, ordered by days since last sale (`MAX(soldAt)`).
 
@@ -702,12 +701,13 @@ demand_score     = normalised(open request count last 60 days) weight 0.2
 
 ### 7.1 Implementation notes (Task 8.1)
 
-Implemented in `src/server/queries/reports.ts` (SQL) and `src/lib/report-math.ts` (pure calculations, unit-tested). Every function takes the viewer's role: reports need `report.revenue` (Most requested: `request.view`; Staff activity: `report.staff`); profit, COGS and margin are removed on the server unless the role has `report.profit` and `product.cost.view`, and stock value at cost unless it has `product.cost.view`. Sorting best sellers by profit without that access is refused.
+Implemented in `src/server/queries/reports.ts` (SQL) and `src/lib/report-math.ts` (pure calculations, unit-tested). Every function takes the viewer's role: reports need `report.revenue` (Most requested: `request.view`; Staff activity: `report.staff`). No report returns cost, profit, COGS, margin or stock value at cost (selling price only, §1); best sellers rank by quantity or money.
 
 - **Time zones.** `DateTime` columns are `timestamp` without time zone holding UTC. Raw SQL passes range bounds as `($1::timestamptz AT TIME ZONE 'UTC')`, never as a bare parameter, because the database session's `TimeZone` may not be UTC (the local dev server runs in `Africa/Lagos`). Day/month buckets use `("soldAt" AT TIME ZONE 'UTC') AT TIME ZONE <business tz>`. Empty days/months are filled with zero.
-- **Profit basis.** Best sellers, categories: line totals − line costs (**before discounts**). KPIs, revenue trend, monthly summary: sale totals (**after discounts**). Share of revenue % is of all rows matching the same period and category filter.
+- **Money basis.** Best sellers, categories: line totals (**before discounts**). KPIs, revenue trend, monthly summary: sale totals (**after discounts**). Share of revenue % is of all rows matching the same period and category filter.
 - **KPIs** compare with `getPreviousPeriod`. Change % is `null` when the previous period was 0 (UI shows "new"), 0 when both are 0.
-- **Slow movers:** unarchived, in stock, ≤ N units sold in the period (default 2). "Days since" = calendar days since the last completed sale; for a product never sold, since its first stock-in (or creation). Longest idle first. Stock value at cost = stock × current cost price.
+- **Best-selling product** (dashboard box): the product with the most units in the period (ties: more money, then name), compared with its own units in the previous period.
+- **Slow movers:** unarchived, in stock, ≤ N units sold in the period (default 2). "Days since" = calendar days since the last completed sale; for a product never sold, since its first stock-in (or creation). Longest idle first.
 - **Sell-through:** opening stock = Σ ledger movements before the period start (never below 0); received = stock-in lines in the period.
 - **Most requested:** same grouping as the requests list (`lib/request-rules.ts`); default status `OPEN`, or any single status / all.
 - **Staff activity:** active users whose role can record sales, plus anyone with activity. Sales, items and revenue count completed sales; "voided sales" are the person's sales in the period that were later voided; "voids performed" are voids they made in the period.

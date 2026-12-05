@@ -90,7 +90,7 @@ export default async function ProductPage({
     {
       value: "prices",
       label: "Price history",
-      content: <PriceHistoryList rows={data.priceHistory} showCost={access.cost} format={format} />,
+      content: <PriceHistoryList rows={data.priceHistory} format={format} />,
     },
     ...(data.requests
       ? [

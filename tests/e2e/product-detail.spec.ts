@@ -49,8 +49,9 @@ test("Owner: stat cards, sales chart and lines, ledger, price history, requests,
   // Stat cards.
   await expect(page.getByTestId("stat-stock-value")).toHaveText("26 in stock");
   await expect(page.getByTestId("stat-price-value")).toHaveText("₵275.00");
-  await expect(page.getByTestId("stat-cost-value")).toHaveText("₵170.00");
-  await expect(page.getByTestId("stat-cost")).toContainText("Margin 38.2%");
+  // Only the selling price: no cost or margin card.
+  await expect(page.getByTestId("stat-cost")).toHaveCount(0);
+  await expect(page.getByTestId("stat-cards")).not.toContainText(/cost|margin|profit/i);
   await expect(page.getByTestId("stat-sold-value")).toHaveText("3");
   await expect(page.getByTestId("stat-days-left-value")).toHaveText("260"); // 26 ÷ (3/30)
   const lastSold = (await page.getByTestId("stat-last-sold-value").textContent()) ?? "";
@@ -58,7 +59,7 @@ test("Owner: stat cards, sales chart and lines, ledger, price history, requests,
   if (isMobile(project)) {
     // Two stat cards per row on phones.
     const [a, b, c] = await Promise.all(
-      ["stat-stock", "stat-price", "stat-cost"].map((id) => page.getByTestId(id).boundingBox()),
+      ["stat-stock", "stat-price", "stat-sold"].map((id) => page.getByTestId(id).boundingBox()),
     );
     expect(a!.y).toBe(b!.y);
     expect(c!.y).toBeGreaterThan(a!.y);
@@ -80,9 +81,10 @@ test("Owner: stat cards, sales chart and lines, ledger, price history, requests,
   await expect(sales.nth(1)).toContainText("₵250.00");
   await expect(sales.nth(1)).toContainText("₵500.00"); // 2 × 250
   if (!isMobile(project)) {
-    for (const header of ["Receipt", "Unit price", "Line total", "Profit", "Sold by"]) {
+    for (const header of ["Receipt", "Unit price", "Line total", "Sold by"]) {
       await expect(page.getByRole("columnheader", { name: header })).toBeVisible();
     }
+    await expect(page.getByRole("columnheader", { name: "Profit" })).toHaveCount(0);
   }
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SCREENSHOTS}/product-detail-${project}.png`, fullPage: true });
@@ -111,12 +113,12 @@ test("Owner: stat cards, sales chart and lines, ledger, price history, requests,
     "true",
   );
 
-  // Price history with cost.
+  // Price history: the selling price only.
   await openTab(page, "Price history");
   const prices = entries(page, project, "price-change");
   await expect(prices).toHaveCount(1);
   await expect(prices.first()).toContainText("₵250.00 → ₵275.00");
-  await expect(prices.first()).toContainText("₵160.00 → ₵170.00");
+  await expect(prices.first()).not.toContainText(/cost/i);
   await expect(prices.first()).toContainText(toaster.priceNote);
   await expect(prices.first()).toContainText(ROLE_USER_NAMES.OWNER);
 

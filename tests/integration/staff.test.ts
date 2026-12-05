@@ -63,12 +63,10 @@ beforeAll(async () => {
       name: `ST ${run} kettle`,
       sku: `ST-${run}`,
       sellingPrice: 2_000,
-      costPrice: 1_200,
       createdById: users.OWNER,
     });
     await receiveStock(tx, {
-      items: [{ productId: product.id, quantity: 50, unitCost: 1_200 }],
-      updateCostPrice: false,
+      items: [{ productId: product.id, quantity: 50 }],
       receivedById: users.OWNER,
     });
     for (const quantity of [2, 3]) {

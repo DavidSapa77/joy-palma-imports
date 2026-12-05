@@ -315,6 +315,13 @@
   .report-print .report-scroll {
     overflow: visible !important;
   }
+  /* Compact rows, so a busy day (10 products, several voids) still fits one A4 page. */
+  .report-print th,
+  .report-print td {
+    padding-top: 0.125rem !important;
+    padding-bottom: 0.125rem !important;
+    line-height: 1.25;
+  }
   .report-print .heat-cell,
   .report-print .heat-swatch,
   .report-print .print-exact,

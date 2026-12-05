@@ -27,11 +27,6 @@ export function percentChange(current: number, previous: number): number | null 
   return Math.round(((current - previous) * 1000) / Math.abs(previous)) / 10;
 }
 
-/** Gross margin % = profit ÷ revenue. Null without revenue. */
-export function marginPct(profit: number, revenue: number): number | null {
-  return percentOf(profit, revenue);
-}
-
 /**
  * Sell-through rate % = units sold ÷ (opening stock + units received in the
  * period). Null when there was nothing to sell. Can exceed 100 only when

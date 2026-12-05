@@ -10,7 +10,7 @@ import { expectNoHorizontalScroll, SCREENSHOTS, signIn } from "./helpers";
  * exact values (exact numbers: tests/integration/dashboard.test.ts).
  */
 
-const KPIS = ["kpi-revenue", "kpi-sales", "kpi-items", "kpi-profit"] as const;
+const KPIS = ["kpi-revenue", "kpi-sales", "kpi-items", "kpi-best"] as const;
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 640;
 
 async function openDashboard(page: Page, role: "OWNER" | "SALES" | "VIEWER") {
@@ -27,7 +27,9 @@ async function screenshot(page: Page, name: string) {
   });
 }
 
-test("Owner: KPIs with comparison, period and trend switching, every card", async ({ page }) => {
+test("Owner: 4 boxes with comparison (today by default), period and chart switching, every card", async ({
+  page,
+}) => {
   await openDashboard(page, "OWNER");
   await expect(
     page.getByRole("heading", { name: /^Good (morning|afternoon|evening), Olu$/ }),
@@ -36,52 +38,71 @@ test("Owner: KPIs with comparison, period and trend switching, every card", asyn
   for (const id of KPIS) {
     await expect(page.getByTestId(id)).toBeVisible();
     await expect(page.getByTestId(id).getByTestId("kpi-change")).toContainText(
-      /vs last month|no previous data/,
+      /vs yesterday|no previous data/,
     );
   }
+  await expect(page.getByTestId("kpi-revenue")).toContainText("Money from sales");
   await expect(page.getByTestId("kpi-revenue")).toContainText("after discounts");
   await expect(page.getByTestId("kpi-revenue").getByTestId("kpi-value")).toContainText("₵");
-  await expect(page.getByTestId("kpi-profit")).toContainText("after discounts");
+  await expect(page.getByTestId("kpi-sales")).toContainText("Number of sales");
+  await expect(page.getByTestId("kpi-items")).toContainText("Items sold");
+  // The seed sold E2E Rice cookers today, so there is a best seller with a quantity.
+  const best = page.getByTestId("kpi-best");
+  await expect(best).toContainText("Best-selling product");
+  await expect(best.getByTestId("kpi-value").getByRole("link")).toHaveAttribute(
+    "href",
+    /^\/products\//,
+  );
+  await expect(best.getByTestId("kpi-detail")).toHaveText(/^[\d,]+ sold$/);
+  await expect(page.getByTestId("trend-card")).toContainText("Sales over time");
+  // No cost, profit or margin anywhere on the dashboard.
+  await expect(page.getByTestId("business-dashboard")).not.toContainText(/profit|margin|cost/i);
   await screenshot(page, "owner");
 
   // KPI cards: 2×2 on phones, one row of 4 on desktop.
   const boxes = await Promise.all(KPIS.map((id) => page.getByTestId(id).boundingBox()));
-  const [revenue, sales, items, profit] = boxes.map((b) => b!);
+  const [revenue, sales, items, bestBox] = boxes.map((b) => b!);
   expect(Math.abs(revenue!.y - sales!.y)).toBeLessThan(2);
   if (isPhone(page)) {
     expect(items!.y).toBeGreaterThan(revenue!.y + revenue!.height - 2);
     expect(Math.abs(items!.x - revenue!.x)).toBeLessThan(2);
   } else {
-    expect(Math.abs(profit!.y - revenue!.y)).toBeLessThan(2);
+    expect(Math.abs(bestBox!.y - revenue!.y)).toBeLessThan(2);
   }
 
-  // Period switching, kept in the URL.
+  // Period switching, kept in the URL: Today, This week, This month, This year.
   const periods = page.getByRole("navigation", { name: "Period" });
-  await expect(periods.getByRole("link", { name: "This month" })).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
-  await periods.getByRole("link", { name: "Today" }).click();
-  await expect(page).toHaveURL(/\/dashboard\?period=today$/);
+  await expect(periods.getByRole("link")).toHaveText([
+    "Today",
+    "This week",
+    "This month",
+    "This year",
+  ]);
   await expect(periods.getByRole("link", { name: "Today" })).toHaveAttribute(
     "aria-current",
     "true",
   );
-  await expect(page.getByTestId("kpi-revenue").getByTestId("kpi-change")).toContainText(
-    /vs yesterday|no previous data/,
-  );
   await expect(page.getByTestId("top-sellers-card")).toContainText("Top sellers · today");
-  // The seed sold E2E Rice cookers today.
   await expect(page.getByTestId("top-seller").first()).toBeVisible();
+  await periods.getByRole("link", { name: "This month" }).click();
+  await expect(page).toHaveURL(/\/dashboard\?period=thisMonth$/);
+  await expect(periods.getByRole("link", { name: "This month" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(page.getByTestId("kpi-revenue").getByTestId("kpi-change")).toContainText(
+    /vs last month|no previous data/,
+  );
+  await expect(page.getByTestId("top-sellers-card")).toContainText("Top sellers · this month");
 
   // Trend: 30 days ↔ 12 months, keeping the period; the table alternative.
   const trend = page.getByTestId("trend-card");
-  await expect(trend).toContainText("Revenue trend");
+  await expect(trend).toContainText("Sales over time");
   const twelveMonths = trend.getByRole("link", { name: "12 months" });
-  // The trend card re-renders for the new period; its links keep the period.
-  await expect(twelveMonths).toHaveAttribute("href", "/dashboard?period=today&trend=12m");
+  // The chart card re-renders for the new period; its links keep the period.
+  await expect(twelveMonths).toHaveAttribute("href", "/dashboard?period=thisMonth&trend=12m");
   await twelveMonths.click();
-  await expect(page).toHaveURL(/period=today&trend=12m$/);
+  await expect(page).toHaveURL(/period=thisMonth&trend=12m$/);
   await trend.getByText("Show as table").click();
   await expect(trend.getByTestId("trend-table").locator("tbody tr")).toHaveCount(12);
   await expect(trend.getByTestId("trend-table")).toContainText("₵");
@@ -143,7 +164,13 @@ test("Sales Staff: simplified dashboard, no business revenue or profit", async (
   for (const id of KPIS) await expect(page.getByTestId(id)).toHaveCount(0);
   for (const period of ["", "?period=thisYear&trend=12m"]) {
     const html = await (await page.request.get(`/dashboard${period}`)).text();
-    for (const text of ["Gross profit", "Revenue trend", "Top sellers", "Recent sales", "kpi-"]) {
+    for (const text of [
+      "Money from sales",
+      "Sales over time",
+      "Top sellers",
+      "Recent sales",
+      "kpi-",
+    ]) {
       expect(html).not.toContain(text);
     }
   }
@@ -158,6 +185,7 @@ test("Viewer: full dashboard, read-only", async ({ page }) => {
   await openDashboard(page, "VIEWER");
   await expect(page.getByTestId("business-dashboard")).toBeVisible();
   for (const id of KPIS) await expect(page.getByTestId(id)).toBeVisible();
+  await expect(page.getByTestId("business-dashboard")).not.toContainText(/profit|margin|cost/i);
   for (const id of ["trend-card", "requested-card", "restock-card", "recent-sales-card"]) {
     await expect(page.getByTestId(id)).toBeVisible();
   }

@@ -85,21 +85,6 @@ export const PERMISSION_INFO: Readonly<Record<Permission, PermissionInfo>> = {
     label: "Change selling prices",
     description: "Change the price of an existing product.",
   },
-  "product.cost.view": {
-    area: "Products",
-    label: "See cost prices",
-    description: "Cost prices, margins and stock value at cost.",
-  },
-  "product.cost.setInitial": {
-    area: "Products",
-    label: "Set the cost of a new product",
-    description: "Only when the product is created.",
-  },
-  "product.cost.change": {
-    area: "Products",
-    label: "Change cost prices",
-    description: "Edit the cost price of an existing product directly.",
-  },
   "category.manage": {
     area: "Products",
     label: "Manage categories",
@@ -124,11 +109,6 @@ export const PERMISSION_INFO: Readonly<Record<Permission, PermissionInfo>> = {
     area: "Reports",
     label: "View reports",
     description: "Reports and the full dashboard: revenue, best sellers, restock suggestions.",
-  },
-  "report.profit": {
-    area: "Reports",
-    label: "See profit and cost figures",
-    description: "Gross profit, cost of goods and margins in reports.",
   },
   "report.export": {
     area: "Reports",

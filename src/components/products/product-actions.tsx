@@ -37,11 +37,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ReadOnlyValue } from "@/components/ui/read-only-value";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDecimal, parseMoneyInput } from "@/lib/money";
-import { formatMarginPercent, marginPercent } from "@/lib/product-rules";
-import { cn } from "@/lib/utils";
 import { changePriceSchema } from "@/lib/validators/product-form";
 import {
   archiveProductAction,
@@ -49,13 +46,12 @@ import {
   restoreProductAction,
 } from "@/server/actions/products";
 
-/** What the actions need to know about a product (cost only for roles that may see it). */
+/** What the actions need to know about a product. */
 export type ProductActionTarget = {
   id: string;
   name: string;
   sku: string;
   sellingPrice: number;
-  costPrice?: number;
   isArchived: boolean;
 };
 
@@ -75,7 +71,7 @@ export function ProductActionsMenu({
 }) {
   const router = useRouter();
   const canEdit = useCan("product.edit");
-  const canChangePrice = useCan("product.price.change") && product.costPrice !== undefined;
+  const canChangePrice = useCan("product.price.change");
   const canArchive = useCan("product.archive");
   const [open, setOpen] = useState<Dialogs>(null);
 
@@ -128,11 +124,11 @@ export function ProductActionsMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {canChangePrice && product.costPrice !== undefined && (
+      {canChangePrice && (
         <ChangePriceDialog
           open={open === "price"}
           onClose={() => setOpen(null)}
-          product={{ ...product, costPrice: product.costPrice }}
+          product={product}
         />
       )}
       {canArchive && (
@@ -143,7 +139,7 @@ export function ProductActionsMenu({
 }
 
 // ---------------------------------------------------------------------------
-// Change price (Owner)
+// Change price (Owner, Manager)
 
 const priceFormSchema = changePriceSchema.omit({ productId: true });
 type PriceFormValues = z.input<typeof priceFormSchema>;
@@ -155,7 +151,7 @@ export function ChangePriceDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  product: ProductActionTarget & { costPrice: number };
+  product: ProductActionTarget;
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
@@ -171,45 +167,35 @@ function ChangePriceForm({
   product,
   onClose,
 }: {
-  product: ProductActionTarget & { costPrice: number };
+  product: ProductActionTarget;
   onClose: () => void;
 }) {
   const format = useFormatters();
-  const canChangeCost = useCan("product.cost.change");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const form = useForm<PriceFormValues, unknown, z.output<typeof priceFormSchema>>({
     resolver: zodResolver(priceFormSchema),
     defaultValues: {
       sellingPrice: formatDecimal(product.sellingPrice),
-      costPrice: formatDecimal(product.costPrice),
       note: "",
     },
   });
   const { errors } = form.formState;
 
   const typedPrice = parseMoneyInput(form.watch("sellingPrice"));
-  const typedCost = parseMoneyInput(form.watch("costPrice"));
-  const oldMargin = marginPercent(product.sellingPrice, product.costPrice);
-  const newMargin =
-    typedPrice !== null && typedCost !== null ? marginPercent(typedPrice, typedCost) : null;
 
   const submit = form.handleSubmit((data) => {
-    if (data.sellingPrice === product.sellingPrice && data.costPrice === product.costPrice) {
-      form.setError("sellingPrice", {
-        message: "The new prices are the same as the current ones",
-      });
+    if (data.sellingPrice === product.sellingPrice) {
+      form.setError("sellingPrice", { message: "The new price is the same as the current one" });
       return;
     }
     const raw = form.getValues();
-    // Without the cost permission the stored cost is sent back unchanged.
-    if (!canChangeCost) raw.costPrice = formatDecimal(product.costPrice);
     startTransition(async () => {
       const result = await changeProductPriceAction({ productId: product.id, ...raw });
       if (!result.ok) {
         setError(result.fieldErrors ? null : result.error);
         for (const [field, message] of Object.entries(result.fieldErrors ?? {})) {
-          if (field === "sellingPrice" || field === "costPrice" || field === "note") {
+          if (field === "sellingPrice" || field === "note") {
             form.setError(field, { message });
           }
         }
@@ -259,23 +245,11 @@ function ChangePriceForm({
               current={format.money(product.sellingPrice)}
               next={typedPrice === null ? "—" : format.money(typedPrice)}
             />
-            <PreviewRow
-              label="Cost price"
-              current={format.money(product.costPrice)}
-              next={typedCost === null ? "—" : format.money(typedCost)}
-            />
-            <PreviewRow
-              label="Margin"
-              current={formatMarginPercent(oldMargin)}
-              next={formatMarginPercent(newMargin)}
-              testId="new-margin"
-              highlight={newMargin !== null && newMargin < 0}
-            />
           </tbody>
         </table>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="price-sellingPrice">New selling price</Label>
           <Input
@@ -288,29 +262,6 @@ function ChangePriceForm({
           />
           {fieldError("sellingPrice")}
         </div>
-        {canChangeCost ? (
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="price-costPrice">New cost price</Label>
-            <Input
-              id="price-costPrice"
-              inputMode="decimal"
-              autoComplete="off"
-              aria-invalid={!!errors.costPrice}
-              aria-describedby={errors.costPrice ? "price-costPrice-error" : undefined}
-              {...form.register("costPrice")}
-            />
-            {fieldError("costPrice")}
-          </div>
-        ) : (
-          <ReadOnlyValue
-            label="Cost price"
-            value={format.money(product.costPrice)}
-            hint="Only the owner can change the cost."
-            locked
-            testId="price-cost"
-            className="sm:self-end"
-          />
-        )}
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="price-note">Note (optional)</Label>
@@ -318,7 +269,7 @@ function ChangePriceForm({
           id="price-note"
           rows={2}
           maxLength={300}
-          placeholder="e.g. Higher cost on the new shipment"
+          placeholder="e.g. New price from the supplier"
           {...form.register("note")}
         />
         {fieldError("note")}
@@ -337,29 +288,14 @@ function ChangePriceForm({
   );
 }
 
-function PreviewRow({
-  label,
-  current,
-  next,
-  testId,
-  highlight,
-}: {
-  label: string;
-  current: string;
-  next: string;
-  testId?: string;
-  highlight?: boolean;
-}) {
+function PreviewRow({ label, current, next }: { label: string; current: string; next: string }) {
   return (
     <tr>
       <th scope="row" className="py-0.5 text-left font-normal text-muted-foreground">
         {label}
       </th>
       <td className="py-0.5 text-right tabular-nums">{current}</td>
-      <td
-        className={cn("py-0.5 text-right font-medium tabular-nums", highlight && "text-danger")}
-        data-testid={testId}
-      >
+      <td className="py-0.5 text-right font-medium tabular-nums" data-testid="new-price">
         {next}
       </td>
     </tr>

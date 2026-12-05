@@ -11,7 +11,6 @@ import {
   getMostRequested,
   getRevenueTrend,
   getSlowMovers,
-  reportAccess,
   type MostRequestedRow,
   type ReportContext,
   type SlowMoverRow,
@@ -25,7 +24,7 @@ import {
  *
  * - Business figures (KPIs, trend, top sellers, not selling, restock): report.revenue
  *   — Sales Staff never get them; they see only their own sales today.
- * - Gross profit: report.profit + product.cost.view (reports.ts strips it).
+ * - No cost, profit or margin anywhere (client decision, Dec 2026).
  * - Most requested: request.view. Recent sales: sale.viewAll.
  * - Links/buttons: Stock page from Low stock (stock.in), Log request (request.create),
  *   New sale (sale.create). Viewers get none.
@@ -34,7 +33,6 @@ import {
 export type DashboardAccess = {
   /** Owner/Manager/Viewer dashboard (report.revenue); otherwise the simplified Sales one. */
   business: boolean;
-  profit: boolean;
   requests: boolean;
   recentSales: boolean;
   newSale: boolean;
@@ -45,7 +43,6 @@ export type DashboardAccess = {
 export function dashboardAccess(access: Access): DashboardAccess {
   return {
     business: can(access, "report.revenue"),
-    profit: reportAccess(access).profit,
     requests: can(access, "request.view"),
     recentSales: can(access, "sale.viewAll"),
     newSale: can(access, "sale.create"),

@@ -138,7 +138,7 @@ async function main() {
       name: `Perf product ${String(i + 1).padStart(3, "0")} ${pick(["lamp", "kettle", "dress", "rice", "fan", "phone case", "pan", "shirt"])}`,
       categoryId: pick(categories).id,
       sellingPrice: Math.round((cost * (1.2 + random() * 0.8)) / 50) * 50,
-      costPrice: cost,
+      costPrice: 0, // no cost price (client decision, Dec 2026)
       createdById: owner!.id,
       createdAt: new Date(start - DAY_MS),
       // Popularity: a long tail, a few best sellers; some seasonal.

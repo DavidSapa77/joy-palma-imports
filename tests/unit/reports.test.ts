@@ -94,16 +94,18 @@ describe("parseReportParams", () => {
     expect(
       parseReportParams(
         best,
-        { sort: "profit", category: "cmx123abc", status: "NOT_AVAILABLE", action: "SEASONAL" },
+        { sort: "revenue", category: "cmx123abc", status: "NOT_AVAILABLE", action: "SEASONAL" },
         today,
       ),
     ).toMatchObject({
-      sort: "profit",
+      sort: "revenue",
       category: "cmx123abc",
       status: "NOT_AVAILABLE",
       action: "SEASONAL",
     });
     expect(parseReportParams(requested, { status: "ALL" }, today).status).toBe("ALL");
+    // "By profit" was removed (no cost price, Dec 2026): old links rank by quantity.
+    expect(parseReportParams(best, { sort: "profit" }, today).sort).toBe("quantity");
   });
 
   it("reads the day the period is built around: date, month or year; never the future", () => {

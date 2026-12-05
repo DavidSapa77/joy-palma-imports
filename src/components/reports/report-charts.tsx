@@ -4,10 +4,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  ComposedChart,
   LabelList,
-  Legend,
-  Line,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -19,9 +16,8 @@ import { trendKeyLabel } from "@/lib/dashboard";
 
 /**
  * Report charts (UI spec §4.13). Single-series charts use the brand colour
- * (--chart-1) and need no legend; the Monthly Summary's revenue / COGS /
- * profit use the validated --viz-1…3 with a legend. Every chart has a hover
- * tooltip with exact values and a "Show as table" alternative.
+ * (--chart-1) and need no legend. Every chart has a hover tooltip with exact
+ * values; bar charts also have a "Show as table" alternative.
  */
 
 const axisTick = { fill: "var(--muted-foreground)", fontSize: 12 };
@@ -156,36 +152,20 @@ export function HorizontalBarChart({
   );
 }
 
-export type MonthlyDatum = {
-  month: string;
-  revenue: number;
-  cogs?: number;
-  grossProfit?: number;
-};
+export type MonthlyDatum = { month: string; revenue: number };
 
-/** Monthly Summary: revenue vs COGS bars + gross profit line (after discounts). */
-export function MonthlyChart({ data, showProfit }: { data: MonthlyDatum[]; showProfit: boolean }) {
+/** Monthly Summary: money from sales per month (after discounts). */
+export function MonthlyChart({ data }: { data: MonthlyDatum[] }) {
   const format = useFormatters();
   const symbol = useSettings().currencySymbol;
-  type Series = { key: "revenue" | "cogs" | "grossProfit"; name: string; color: string };
-  const profitSeries: Series[] = [
-    { key: "cogs", name: "Cost of goods (COGS)", color: "var(--viz-2)" },
-    { key: "grossProfit", name: "Gross profit", color: "var(--viz-3)" },
-  ];
-  const series: Series[] = [
-    { key: "revenue", name: "Revenue", color: "var(--viz-1)" },
-    ...(showProfit ? profitSeries : []),
-  ];
   const total = data.reduce((sum, d) => sum + d.revenue, 0);
-  const summary = showProfit
-    ? `Revenue, cost of goods and gross profit per month, after discounts: ${format.money(total)} revenue in total.`
-    : `Revenue per month, after discounts: ${format.money(total)} in total.`;
+  const summary = `Money from sales per month, after discounts: ${format.money(total)} in total.`;
 
   return (
     <div className="flex flex-col gap-3">
       <div className="h-64 w-full sm:h-72" role="img" aria-label={summary} data-chart="monthly">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -4 }}>
+          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -4 }}>
             <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
               dataKey="month"
@@ -211,58 +191,20 @@ export function MonthlyChart({ data, showProfit }: { data: MonthlyDatum[]; showP
                 return (
                   <div className="rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-sm">
                     <p className="font-medium">{trendKeyLabel(d.month)} · after discounts</p>
-                    {series.map((s) => (
-                      <p key={s.key} className="flex items-center gap-1.5 tabular-nums">
-                        <span
-                          aria-hidden="true"
-                          className="inline-block size-2 rounded-full"
-                          style={{ background: s.color }}
-                        />
-                        {s.name}: {format.money(d[s.key] ?? 0)}
-                      </p>
-                    ))}
+                    <p className="tabular-nums">Money from sales: {format.money(d.revenue)}</p>
                   </div>
                 );
               }}
             />
-            {showProfit && (
-              <Legend
-                verticalAlign="top"
-                height={28}
-                iconType="circle"
-                iconSize={8}
-                wrapperStyle={{ fontSize: 12, color: "var(--foreground)" }}
-              />
-            )}
             <Bar
               dataKey="revenue"
-              name="Revenue"
-              fill="var(--viz-1)"
+              name="Money from sales"
+              fill="var(--chart-1)"
               radius={[4, 4, 0, 0]}
-              maxBarSize={18}
+              maxBarSize={24}
               isAnimationActive={false}
             />
-            {showProfit && (
-              <Bar
-                dataKey="cogs"
-                name="Cost of goods (COGS)"
-                fill="var(--viz-2)"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={18}
-                isAnimationActive={false}
-              />
-            )}
-            {showProfit && (
-              <Line
-                dataKey="grossProfit"
-                name="Gross profit"
-                stroke="var(--viz-3)"
-                strokeWidth={2}
-                dot={{ r: 4, fill: "var(--viz-3)", stroke: "var(--card)", strokeWidth: 2 }}
-                isAnimationActive={false}
-              />
-            )}
-          </ComposedChart>
+          </BarChart>
         </ResponsiveContainer>
       </div>
     </div>

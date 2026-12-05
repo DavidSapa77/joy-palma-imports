@@ -10,7 +10,7 @@ import {
   type DateRange,
 } from "@/lib/dates";
 import { prisma } from "@/lib/db";
-import { type Access, assertCan, can, ForbiddenError, roleCan, ROLES } from "@/lib/permissions";
+import { type Access, assertCan, roleCan, ROLES } from "@/lib/permissions";
 import {
   bucketKey,
   bucketKeys,
@@ -18,7 +18,6 @@ import {
   detectSeason,
   detectYearlyPeak,
   compareRestock,
-  marginPct,
   percentChange,
   percentOf,
   RESTOCK_WINDOW_DAYS,
@@ -49,13 +48,12 @@ import { loadRequestGroups } from "@/server/queries/requests";
  * - takes a half-open UTC range [start, end) built from business-time-zone
  *   periods (lib/dates getPeriodRange), and buckets by day/month in the
  *   business time zone;
- * - checks the viewer's role on the server, and removes cost, COGS, profit
- *   and margin from the result unless the role may see them, so they never
- *   reach the browser.
+ * - checks the viewer's permissions on the server.
  *
- * Profit labels (PRD F8, UI spec §4.13): per-product and per-category profit
- * comes from line totals — BEFORE the sale-level discount. KPIs, the revenue
- * trend and the monthly summary use sale totals — AFTER discounts.
+ * Money only: there is no cost price, so no profit, cost of goods or margin
+ * (client decision, Dec 2026). Per-product and per-category money comes from
+ * line totals — BEFORE the sale-level discount; KPIs, the trend and the
+ * monthly summary use sale totals — AFTER discounts.
  */
 
 /** Who is asking (role + effective permissions) and where/when. */
@@ -65,18 +63,6 @@ export type ReportContext = Access & {
   /** Reference "now" (tests, the dev-data check); defaults to the current time. */
   now?: Date;
 };
-
-export type ReportAccess = {
-  /** Profit, COGS and margin: report.profit and product.cost.view. */
-  profit: boolean;
-  /** Values at cost (stock value): product.cost.view. */
-  cost: boolean;
-};
-
-export function reportAccess(access: Access): ReportAccess {
-  const cost = can(access, "product.cost.view");
-  return { cost, profit: cost && can(access, "report.profit") };
-}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_LIMIT = 500;
@@ -110,12 +96,11 @@ const local = (column: Prisma.Sql, timeZone: string) =>
 const categoryFilter = (categoryId: string | undefined) =>
   categoryId ? Prisma.sql`AND p."categoryId" = ${categoryId}` : Prisma.empty;
 
-/** Units, revenue (line totals) and profit (line totals − line costs) per product in a range. */
+/** Units and revenue (line totals) per product in a range. */
 const productLinesCte = (range: DateRange) => Prisma.sql`
   SELECT si."productId",
-         SUM(si.quantity)                    AS units,
-         SUM(si."lineTotal")                 AS revenue,
-         SUM(si."lineTotal" - si."lineCost") AS profit
+         SUM(si.quantity)    AS units,
+         SUM(si."lineTotal") AS revenue
   FROM "SaleItem" si
   JOIN "Sale" s ON s.id = si."saleId"
   WHERE s.status = 'COMPLETED' AND s."soldAt" >= ${utc(range.start)} AND s."soldAt" < ${utc(range.end)}
@@ -133,30 +118,27 @@ export type Kpis = {
   revenue: Kpi;
   salesCount: Kpi;
   itemsSold: Kpi;
-  /** Pesewas, after discounts. Only with profit access. */
-  grossProfit?: Kpi;
-  /** Gross profit ÷ revenue for the period. Only with profit access. */
-  grossMarginPct?: number | null;
+  /**
+   * The product with the most units sold in the period (ties: more money, then
+   * name), compared with its own units in the previous period. Null without sales.
+   */
+  bestSeller: (Kpi & { productId: string; name: string }) | null;
 };
 
-type Totals = { salesCount: number; revenue: number; profit: number; items: number };
+type Totals = { salesCount: number; revenue: number; items: number };
 
 async function periodTotals(range: DateRange): Promise<Totals> {
-  const [row] = await prisma.$queryRaw<
-    { sales_count: DbInt; revenue: DbInt; profit: DbInt; items: DbInt }[]
-  >`
+  const [row] = await prisma.$queryRaw<{ sales_count: DbInt; revenue: DbInt; items: DbInt }[]>`
     WITH s AS (
-      SELECT id, total, "totalCost" FROM "Sale"
+      SELECT id, total FROM "Sale"
       WHERE status = 'COMPLETED' AND "soldAt" >= ${utc(range.start)} AND "soldAt" < ${utc(range.end)}
     )
     SELECT (SELECT COUNT(*) FROM s)                          AS sales_count,
            (SELECT SUM(total) FROM s)                        AS revenue,
-           (SELECT SUM(total - "totalCost") FROM s)          AS profit,
            (SELECT SUM(si.quantity) FROM "SaleItem" si JOIN s ON s.id = si."saleId") AS items`;
   return {
     salesCount: int(row?.sales_count ?? null),
     revenue: int(row?.revenue ?? null),
-    profit: int(row?.profit ?? null),
     items: int(row?.items ?? null),
   };
 }
@@ -167,23 +149,47 @@ const kpi = (value: number, previous: number): Kpi => ({
   changePct: percentChange(value, previous),
 });
 
-/** Revenue, sales, items and gross profit for `range`, each compared with the previous equivalent period. */
+/** The best seller of `range` (units, then money, then name) and its units in `previousRange`. */
+async function bestSellerOf(range: DateRange, previousRange: DateRange) {
+  const [row] = await prisma.$queryRaw<
+    { productId: string; name: string; units: DbInt; previous: DbInt }[]
+  >`
+    WITH l AS (${productLinesCte(range)}),
+    best AS (
+      SELECT p.id, p.name, l.units FROM l JOIN "Product" p ON p.id = l."productId"
+      ORDER BY l.units DESC, l.revenue DESC, p.name ASC, p.id ASC
+      LIMIT 1
+    )
+    SELECT best.id AS "productId", best.name, best.units,
+           (SELECT SUM(si.quantity) FROM "SaleItem" si JOIN "Sale" s ON s.id = si."saleId"
+            WHERE si."productId" = best.id AND s.status = 'COMPLETED'
+              AND s."soldAt" >= ${utc(previousRange.start)} AND s."soldAt" < ${utc(previousRange.end)}
+           ) AS previous
+    FROM best`;
+  if (!row) return null;
+  return { productId: row.productId, name: row.name, ...kpi(int(row.units), int(row.previous)) };
+}
+
+/**
+ * Money from sales, number of sales, items sold and the best-selling product
+ * for `range`, each compared with the previous equivalent period.
+ */
 export async function getKpis(range: DateRange, ctx: ReportContext): Promise<Kpis> {
   assertCan(ctx, "report.revenue");
   const previousRange = getPreviousPeriod(range, ctx.timeZone);
-  const [current, previous] = await Promise.all([periodTotals(range), periodTotals(previousRange)]);
-  const kpis: Kpis = {
+  const [current, previous, bestSeller] = await Promise.all([
+    periodTotals(range),
+    periodTotals(previousRange),
+    bestSellerOf(range, previousRange),
+  ]);
+  return {
     range,
     previousRange,
     revenue: kpi(current.revenue, previous.revenue),
     salesCount: kpi(current.salesCount, previous.salesCount),
     itemsSold: kpi(current.items, previous.items),
+    bestSeller,
   };
-  if (reportAccess(ctx).profit) {
-    kpis.grossProfit = kpi(current.profit, previous.profit);
-    kpis.grossMarginPct = marginPct(current.profit, current.revenue);
-  }
-  return kpis;
 }
 
 // ===========================================================================
@@ -223,7 +229,7 @@ export async function getRevenueTrend(
 // ===========================================================================
 // Best sellers
 
-export const BEST_SELLER_SORTS = ["quantity", "revenue", "profit"] as const;
+export const BEST_SELLER_SORTS = ["quantity", "revenue"] as const;
 export type BestSellerSort = (typeof BEST_SELLER_SORTS)[number];
 
 export type BestSellerRow = {
@@ -237,9 +243,6 @@ export type BestSellerRow = {
   revenue: number;
   /** Share of the revenue of all products in the report (same period and category filter). */
   sharePct: number | null;
-  /** Pesewas, before discounts. Only with profit access. */
-  profit?: number;
-  marginPct?: number | null;
 };
 
 export type BestSellerOptions = {
@@ -252,7 +255,6 @@ export type BestSellerOptions = {
 const BEST_SELLER_ORDER: Record<BestSellerSort, Prisma.Sql> = {
   quantity: Prisma.sql`l.units DESC, l.revenue DESC`,
   revenue: Prisma.sql`l.revenue DESC, l.units DESC`,
-  profit: Prisma.sql`l.profit DESC, l.revenue DESC`,
 };
 
 export async function getBestSellers(
@@ -261,10 +263,7 @@ export async function getBestSellers(
   ctx: ReportContext,
 ): Promise<BestSellerRow[]> {
   assertCan(ctx, "report.revenue");
-  const access = reportAccess(ctx);
   const sortBy = options.sortBy ?? "quantity";
-  // Even the order would reveal which products earn most.
-  if (sortBy === "profit" && !access.profit) throw new ForbiddenError("report.profit");
 
   const rows = await prisma.$queryRaw<
     {
@@ -274,13 +273,12 @@ export async function getBestSellers(
       categoryName: string | null;
       units: DbInt;
       revenue: DbInt;
-      profit: DbInt;
       totalRevenue: DbInt;
     }[]
   >`
     WITH l AS (${productLinesCte(range)})
     SELECT p.id AS "productId", p.name, p.sku, c.name AS "categoryName",
-           l.units, l.revenue, l.profit,
+           l.units, l.revenue,
            (SUM(l.revenue) OVER ())::bigint AS "totalRevenue"
     FROM l
     JOIN "Product" p ON p.id = l."productId"
@@ -289,24 +287,16 @@ export async function getBestSellers(
     ORDER BY ${BEST_SELLER_ORDER[sortBy]}, p.name ASC, p.id ASC
     LIMIT ${clampLimit(options.limit, 10)}`;
 
-  return rows.map((r, index) => {
-    const revenue = int(r.revenue);
-    const row: BestSellerRow = {
-      rank: index + 1,
-      productId: r.productId,
-      name: r.name,
-      sku: r.sku,
-      categoryName: r.categoryName,
-      units: int(r.units),
-      revenue,
-      sharePct: percentOf(revenue, int(r.totalRevenue)),
-    };
-    if (access.profit) {
-      row.profit = int(r.profit);
-      row.marginPct = marginPct(row.profit, revenue);
-    }
-    return row;
-  });
+  return rows.map((r, index) => ({
+    rank: index + 1,
+    productId: r.productId,
+    name: r.name,
+    sku: r.sku,
+    categoryName: r.categoryName,
+    units: int(r.units),
+    revenue: int(r.revenue),
+    sharePct: percentOf(int(r.revenue), int(r.totalRevenue)),
+  }));
 }
 
 // ===========================================================================
@@ -329,8 +319,6 @@ export type SlowMoverRow = {
    * sold, since it was first received (or created, if never received).
    */
   daysSince: number;
-  /** Pesewas: stock × current cost price. Only with cost access. */
-  stockValueAtCost?: number;
 };
 
 export type SlowMoverOptions = {
@@ -348,7 +336,6 @@ export async function getSlowMovers(
   ctx: ReportContext,
 ): Promise<SlowMoverRow[]> {
   assertCan(ctx, "report.revenue");
-  const access = reportAccess(ctx);
   const now = ctx.now ?? new Date();
   const maxUnits = Math.max(0, Math.trunc(options.maxUnits ?? SLOW_MOVER_MAX_UNITS));
 
@@ -359,7 +346,6 @@ export async function getSlowMovers(
       sku: string;
       categoryName: string | null;
       inStock: number;
-      costPrice: number;
       units: DbInt;
       lastSoldAt: Date | null;
       firstReceivedAt: Date | null;
@@ -379,7 +365,7 @@ export async function getSlowMovers(
       GROUP BY sii."productId"
     )
     SELECT p.id AS "productId", p.name, p.sku, c.name AS "categoryName",
-           p."quantityInStock" AS "inStock", p."costPrice",
+           p."quantityInStock" AS "inStock",
            l.units, last_sale.at AS "lastSoldAt", first_in.at AS "firstReceivedAt",
            p."createdAt"
     FROM "Product" p
@@ -392,9 +378,9 @@ export async function getSlowMovers(
       ${categoryFilter(options.categoryId)}`;
 
   return rows
-    .map((r) => {
+    .map((r): SlowMoverRow => {
       const since = r.lastSoldAt ?? r.firstReceivedAt ?? r.createdAt;
-      const row: SlowMoverRow = {
+      return {
         productId: r.productId,
         name: r.name,
         sku: r.sku,
@@ -404,8 +390,6 @@ export async function getSlowMovers(
         lastSoldAt: r.lastSoldAt,
         daysSince: Math.max(0, calendarDaysBetween(since, now, ctx.timeZone)),
       };
-      if (access.cost) row.stockValueAtCost = r.inStock * r.costPrice;
-      return row;
     })
     .sort(
       (a, b) =>
@@ -510,11 +494,6 @@ export type MonthlySummaryRow = {
   /** Pesewas, after discounts (Σ sale totals). */
   revenue: number;
   discounts: number;
-  /** Pesewas. Only with profit access. */
-  cogs?: number;
-  /** Pesewas, after discounts. Only with profit access. */
-  grossProfit?: number;
-  marginPct?: number | null;
 };
 
 export type MonthlySummary = {
@@ -527,7 +506,6 @@ export async function getMonthlySummary(
   ctx: ReportContext,
 ): Promise<MonthlySummary> {
   assertCan(ctx, "report.revenue");
-  const access = reportAccess(ctx);
   const keys = bucketKeys(range, ctx.timeZone, "month");
   const rows = await prisma.$queryRaw<
     {
@@ -536,11 +514,10 @@ export async function getMonthlySummary(
       units: DbInt;
       revenue: DbInt;
       discounts: DbInt;
-      cogs: DbInt;
     }[]
   >`
     WITH s AS (
-      SELECT id, total, discount, "totalCost",
+      SELECT id, total, discount,
              to_char(${local(Prisma.sql`"soldAt"`, ctx.timeZone)}, 'YYYY-MM') AS month
       FROM "Sale"
       WHERE status = 'COMPLETED' AND "soldAt" >= ${utc(range.start)} AND "soldAt" < ${utc(range.end)}
@@ -551,28 +528,12 @@ export async function getMonthlySummary(
       GROUP BY si."saleId"
     )
     SELECT s.month, COUNT(*) AS sales_count, SUM(u.units)::bigint AS units,
-           SUM(s.total) AS revenue, SUM(s.discount) AS discounts, SUM(s."totalCost") AS cogs
+           SUM(s.total) AS revenue, SUM(s.discount) AS discounts
     FROM s LEFT JOIN u ON u."saleId" = s.id
     GROUP BY s.month`;
   const byMonth = new Map(rows.map((r) => [r.month, r]));
 
-  const build = (
-    salesCount: number,
-    units: number,
-    revenue: number,
-    discounts: number,
-    cogs: number,
-  ): Omit<MonthlySummaryRow, "month"> => {
-    const row: Omit<MonthlySummaryRow, "month"> = { salesCount, units, revenue, discounts };
-    if (access.profit) {
-      row.cogs = cogs;
-      row.grossProfit = revenue - cogs;
-      row.marginPct = marginPct(revenue - cogs, revenue);
-    }
-    return row;
-  };
-
-  const sums = { salesCount: 0, units: 0, revenue: 0, discounts: 0, cogs: 0 };
+  const sums = { salesCount: 0, units: 0, revenue: 0, discounts: 0 };
   const months = keys.map((month) => {
     const r = byMonth.get(month);
     const values = {
@@ -580,18 +541,11 @@ export async function getMonthlySummary(
       units: int(r?.units ?? null),
       revenue: int(r?.revenue ?? null),
       discounts: int(r?.discounts ?? null),
-      cogs: int(r?.cogs ?? null),
     };
     for (const k of Object.keys(sums) as (keyof typeof sums)[]) sums[k] += values[k];
-    return {
-      month,
-      ...build(values.salesCount, values.units, values.revenue, values.discounts, values.cogs),
-    };
+    return { month, ...values };
   });
-  return {
-    months,
-    totals: build(sums.salesCount, sums.units, sums.revenue, sums.discounts, sums.cogs),
-  };
+  return { months, totals: sums };
 }
 
 // ===========================================================================
@@ -683,9 +637,6 @@ export type CategoryPerformanceRow = {
   /** Pesewas, line totals (before discounts). */
   revenue: number;
   sharePct: number | null;
-  /** Pesewas, before discounts. Only with profit access. */
-  profit?: number;
-  marginPct?: number | null;
 };
 
 export const UNCATEGORISED_LABEL = "Uncategorised";
@@ -696,15 +647,13 @@ export async function getCategoryPerformance(
   ctx: ReportContext,
 ): Promise<CategoryPerformanceRow[]> {
   assertCan(ctx, "report.revenue");
-  const access = reportAccess(ctx);
   const [rows, categories] = await Promise.all([
     prisma.$queryRaw<
-      { categoryId: string | null; products: DbInt; units: DbInt; revenue: DbInt; profit: DbInt }[]
+      { categoryId: string | null; products: DbInt; units: DbInt; revenue: DbInt }[]
     >`
       WITH l AS (${productLinesCte(range)})
       SELECT p."categoryId", COUNT(*) AS products,
-             SUM(l.units)::bigint AS units, SUM(l.revenue)::bigint AS revenue,
-             SUM(l.profit)::bigint AS profit
+             SUM(l.units)::bigint AS units, SUM(l.revenue)::bigint AS revenue
       FROM l JOIN "Product" p ON p.id = l."productId"
       GROUP BY p."categoryId"`,
     prisma.category.findMany({ select: { id: true, name: true, isActive: true } }),
@@ -718,10 +667,10 @@ export async function getCategoryPerformance(
   if (sold.has(null)) entries.push({ categoryId: null, name: UNCATEGORISED_LABEL });
 
   return entries
-    .map(({ categoryId, name }) => {
+    .map(({ categoryId, name }): CategoryPerformanceRow => {
       const r = sold.get(categoryId);
       const revenue = int(r?.revenue ?? null);
-      const row: CategoryPerformanceRow = {
+      return {
         categoryId,
         name,
         productsSold: int(r?.products ?? null),
@@ -729,11 +678,6 @@ export async function getCategoryPerformance(
         revenue,
         sharePct: percentOf(revenue, totalRevenue),
       };
-      if (access.profit) {
-        row.profit = int(r?.profit ?? null);
-        row.marginPct = marginPct(row.profit, revenue);
-      }
-      return row;
     })
     .sort((a, b) => b.revenue - a.revenue || b.units - a.units || a.name.localeCompare(b.name));
 }

@@ -8,7 +8,6 @@ import {
   detectSeason,
   detectYearlyPeak,
   expectedUnits,
-  marginPct,
   monthSpanLabel,
   monthSpanWithYears,
   percentChange,
@@ -43,13 +42,6 @@ describe("percentages", () => {
     expect(percentChange(500, 0)).toBeNull(); // nothing to compare with
     expect(percentChange(0, 500)).toBe(-100);
     expect(percentChange(-50, -100)).toBe(50); // a loss halved
-  });
-
-  it("marginPct is profit ÷ revenue", () => {
-    expect(marginPct(46500, 123000)).toBe(37.8);
-    expect(marginPct(40000, 99000)).toBe(40.4);
-    expect(marginPct(-1000, 4000)).toBe(-25);
-    expect(marginPct(0, 0)).toBeNull();
   });
 
   it("sellThroughPct is sold ÷ (opening + received)", () => {

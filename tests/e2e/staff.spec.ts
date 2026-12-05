@@ -51,13 +51,11 @@ test("a sale shows up on the Staff page; the person's report prints", async ({
       name,
       sku: `STF-${tag}`,
       sellingPrice: 7_500,
-      costPrice: 4_000,
       createdById: owner.id,
     });
     productId = product.id;
     await receiveStock(tx, {
-      items: [{ productId, quantity: 10, unitCost: 4_000 }],
-      updateCostPrice: false,
+      items: [{ productId, quantity: 10 }],
       receivedById: owner.id,
     });
   });

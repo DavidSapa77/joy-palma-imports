@@ -79,7 +79,7 @@ const restock = (productId: string, options?: Parameters<typeof values>[1]) =>
   restockSchema.parse(values(productId, options));
 
 let counter = 0;
-/** A product priced ₵20 (cost ₵12) with `stock` units received through a real stock-in. */
+/** A product priced ₵20 with `stock` units received through a real stock-in. */
 async function product(stock = 0, lowStockThreshold: number | null = null, name?: string) {
   counter += 1;
   const created = await prisma.product.create({
@@ -87,7 +87,6 @@ async function product(stock = 0, lowStockThreshold: number | null = null, name?
       name: name ?? `RST ${run} item ${counter}`,
       sku: `RST-${run}-${counter}`,
       sellingPrice: 2_000,
-      costPrice: 1_200,
       lowStockThreshold,
       createdById: users.OWNER,
     },
@@ -95,8 +94,7 @@ async function product(stock = 0, lowStockThreshold: number | null = null, name?
   if (stock > 0) {
     await prisma.$transaction((tx) =>
       receiveStock(tx, {
-        items: [{ productId: created.id, quantity: stock, unitCost: 1_200 }],
-        updateCostPrice: false,
+        items: [{ productId: created.id, quantity: stock }],
         receivedById: users.OWNER,
       }),
     );
@@ -181,7 +179,7 @@ describe("needs-restock list", () => {
 });
 
 describe("restock", () => {
-  it("adds the quantity: stock-in at cost (no supplier), STOCK_IN movement, audit row", async () => {
+  it("adds the quantity: stock-in without cost (no supplier), STOCK_IN movement, audit row", async () => {
     const p = await product(2);
     const { product: after, priceChanged } = await restockAs(
       prisma,
@@ -202,18 +200,21 @@ describe("restock", () => {
     expect(stockIn).toMatchObject({
       supplier: null,
       note: "December shipment",
-      totalCost: 12_000,
+      totalCost: 0,
       receivedById: users.MANAGER,
     });
-    expect(stockIn.items).toMatchObject([{ productId: p.id, quantity: 10, unitCost: 1_200 }]);
+    expect(stockIn.items).toMatchObject([
+      { productId: p.id, quantity: 10, unitCost: 0, lineCost: 0 },
+    ]);
     const audit = await prisma.auditLog.findFirstOrThrow({
       where: { entityType: "StockIn", entityId: stockIn.id },
     });
     expect(audit).toMatchObject({ action: "CREATE", userId: users.MANAGER });
     expect(audit.after).toMatchObject({ restock: true, reference: stockIn.reference });
+    expect(JSON.stringify(audit.after)).not.toMatch(/cost/i);
     // Unchanged price: no price history.
     expect(await prisma.priceHistory.count({ where: { productId: p.id } })).toBe(0);
-    expect((await prisma.product.findUniqueOrThrow({ where: { id: p.id } })).costPrice).toBe(1_200);
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: p.id } })).costPrice).toBe(0);
   });
 
   it("Owner may change the selling price: price history and a Product audit row", async () => {
@@ -225,14 +226,14 @@ describe("restock", () => {
     );
     expect(priceChanged).toBe(true);
     const stored = await prisma.product.findUniqueOrThrow({ where: { id: p.id } });
-    expect(stored).toMatchObject({ quantityInStock: 5, sellingPrice: 2_550, costPrice: 1_200 });
+    expect(stored).toMatchObject({ quantityInStock: 5, sellingPrice: 2_550 });
     expect(
       await prisma.priceHistory.findFirstOrThrow({ where: { productId: p.id } }),
     ).toMatchObject({
       oldSellingPrice: 2_000,
       newSellingPrice: 2_550,
-      oldCostPrice: 1_200,
-      newCostPrice: 1_200,
+      oldCostPrice: 0,
+      newCostPrice: 0,
     });
     const audit = await prisma.auditLog.findFirstOrThrow({
       where: { entityType: "Product", entityId: p.id, action: "UPDATE" },
@@ -329,10 +330,9 @@ describe("ledger and rebuildStock", () => {
     await prisma.$transaction(async (tx) => {
       await receiveStock(tx, {
         items: [
-          { productId: a.id, quantity: 30, unitCost: 1_000 },
-          { productId: b.id, quantity: 12, unitCost: 500 },
+          { productId: a.id, quantity: 30 },
+          { productId: b.id, quantity: 12 },
         ],
-        updateCostPrice: false,
         receivedById: users.OWNER,
       });
     });

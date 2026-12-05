@@ -42,13 +42,11 @@ async function makeProduct(name: string, stock: number) {
     const p = await createProduct(tx, {
       name,
       sellingPrice: 5_000,
-      costPrice: 2_500,
       createdById: owner.id,
     });
     if (stock > 0) {
       await receiveStock(tx, {
-        items: [{ productId: p.id, quantity: stock, unitCost: p.costPrice }],
-        updateCostPrice: false,
+        items: [{ productId: p.id, quantity: stock }],
         receivedById: owner.id,
       });
     }

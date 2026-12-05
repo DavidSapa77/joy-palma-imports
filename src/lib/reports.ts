@@ -60,7 +60,7 @@ export const REPORTS: readonly ReportDefinition[] = [
   {
     slug: "best-sellers",
     title: "Best Sellers",
-    description: "What sells most — by units, revenue or profit.",
+    description: "What sells most — by units or money.",
     icon: "trophy",
     permission: "report.revenue",
     periodKind: "range",
@@ -78,7 +78,7 @@ export const REPORTS: readonly ReportDefinition[] = [
   {
     slug: "monthly-summary",
     title: "Monthly Summary",
-    description: "Revenue, cost of goods and gross profit, month by month.",
+    description: "Money from sales, number of sales and discounts, month by month.",
     icon: "calendar",
     permission: "report.revenue",
     periodKind: "range",
@@ -96,7 +96,7 @@ export const REPORTS: readonly ReportDefinition[] = [
   {
     slug: "categories",
     title: "Categories",
-    description: "Units, revenue and profit for each category.",
+    description: "Units and money from sales for each category.",
     icon: "shapes",
     permission: "report.revenue",
     periodKind: "range",
@@ -288,7 +288,7 @@ export function periodPhrase(
   }
 }
 
-export const BEST_SELLER_SORT_PARAMS = ["quantity", "revenue", "profit"] as const;
+export const BEST_SELLER_SORT_PARAMS = ["quantity", "revenue"] as const;
 export type BestSellerSortParam = (typeof BEST_SELLER_SORT_PARAMS)[number];
 
 export type ReportParams = {

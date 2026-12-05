@@ -26,13 +26,13 @@ export const e2eProducts = {
   kitchenCategory: "E2E Kitchen",
   bulkCategory: "E2E Bulk",
   /** 20 received, 3 sold → "17 in stock", Sold (30 days) 3. */
-  riceCooker: { name: "E2E Rice cooker", price: 45000, cost: 30000, received: 20, sold: 3 },
+  riceCooker: { name: "E2E Rice cooker", price: 45000, received: 20, sold: 3 },
   /** 3 received, default threshold 5 → "3 left". */
-  blender: { name: "E2E Blender", price: 32000, cost: 21000, received: 3 },
+  blender: { name: "E2E Blender", price: 32000, received: 3 },
   /** Never received → "Out of stock". */
-  kettle: { name: "E2E Kettle", price: 15000, cost: 9000 },
+  kettle: { name: "E2E Kettle", price: 15000 },
   /** Archived. */
-  radio: { name: "E2E Old radio", price: 9000, cost: 4000 },
+  radio: { name: "E2E Old radio", price: 9000 },
   /**
    * Sales history for the product page (Task 4.3), no category. 40 received
    * 200 days ago; completed sales of 6 (150 days ago), 4 (60), 2 (10, by the
@@ -43,9 +43,7 @@ export const e2eProducts = {
   toaster: {
     name: "E2E Toaster",
     price: 25000,
-    cost: 16000,
     newPrice: 27500,
-    newCost: 17000,
     received: 40,
     inStock: 26,
     priceNote: "Supplier raised prices",

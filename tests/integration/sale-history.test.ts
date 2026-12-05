@@ -11,8 +11,8 @@ import { roleAccess } from "@/lib/permissions";
 /**
  * Sales history, sale detail and void (Task 6.3, UI spec §4.5,
  * DATABASE_MODEL §6.2) against the test database: Sales Staff only see their
- * own sales from today (enforced on the server), cost only with
- * product.cost.view, footer totals leave voided sales out, voiding returns
+ * own sales from today (enforced on the server), never any cost or
+ * profit, footer totals leave voided sales out, voiding returns
  * stock with SALE_VOID movements and an audit row, a sale can't be voided
  * twice, and only Owner/Manager can void.
  */
@@ -72,14 +72,13 @@ function actAs(role: Role) {
 
 let counter = 0;
 /** A product with `stock` units received through a real STOCK_IN movement. */
-async function product(stock = 10, price = 5_000, cost = 3_000) {
+async function product(stock = 10, price = 5_000) {
   counter += 1;
   const p = await prisma.product.create({
     data: {
       name: `SH ${run} item ${counter}`,
       sku: `SH-${run}-${counter}`,
       sellingPrice: price,
-      costPrice: cost,
       quantityInStock: stock,
       createdById: users.OWNER,
     },
@@ -191,21 +190,14 @@ describe("who sees which sales (server-enforced)", () => {
     }
   });
 
-  it("cost and profit only reach roles with product.cost.view", async () => {
-    const p = await product(5, 5_000, 3_000);
+  it("no role gets cost or profit for a sale", async () => {
+    const p = await product(5, 5_000);
     const sale = await sell(users.SALES, [{ productId: p.id, quantity: 2 }]);
-
-    const forSales = await getSaleDetail(sale.id, viewer("SALES"), { timeZone: TZ });
-    expect(forSales).not.toBeNull();
-    expect(forSales!.showCost).toBe(false);
-    expect(forSales).not.toHaveProperty("totalCost");
-    expect(forSales).not.toHaveProperty("profit");
-    expect(forSales!.lines[0]).not.toHaveProperty("lineCost");
-
-    for (const role of ["OWNER", "MANAGER", "VIEWER"] as const) {
+    for (const role of ["OWNER", "MANAGER", "SALES", "VIEWER"] as const) {
       const detail = await getSaleDetail(sale.id, viewer(role), { timeZone: TZ });
-      expect(detail).toMatchObject({ totalCost: 6_000, profit: 4_000, showCost: true });
-      expect(detail!.lines[0]).toMatchObject({ lineCost: 6_000, lineProfit: 4_000 });
+      expect(detail).not.toBeNull();
+      expect(detail!.lines[0]).toMatchObject({ quantity: 2, lineTotal: 10_000 });
+      expect(JSON.stringify(detail)).not.toMatch(/cost|profit|margin/i);
     }
   });
 });

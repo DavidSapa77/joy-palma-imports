@@ -85,7 +85,6 @@ beforeAll(async () => {
         sku: `AUD-${run}`,
         name: productName,
         sellingPrice: 35000,
-        costPrice: 25000,
         createdById: users.OWNER,
       },
     })
@@ -114,7 +113,7 @@ describe("a price change", () => {
     await changeProductPrices(
       prisma,
       { id: users.OWNER, ...roleAccess("OWNER"), ipAddress: "203.0.113.20" },
-      { productId, sellingPrice: 38000, costPrice: 25000, note: "New supplier" },
+      { productId, sellingPrice: 38000, note: "New supplier" },
     );
     const { rows, total } = await list("OWNER", { q: productName, entity: "Product" });
     expect(total).toBe(1);

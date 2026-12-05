@@ -68,15 +68,14 @@ async function main() {
   const kpis = await reports.getKpis(year, ctx);
   console.log(
     `\nLast 12 months: revenue ${money(kpis.revenue.value)}, ${kpis.salesCount.value} sales, ` +
-      `${kpis.itemsSold.value} items, gross profit ${money(kpis.grossProfit?.value ?? 0)} ` +
-      `(${kpis.grossMarginPct ?? "—"}%) after discounts`,
+      `${kpis.itemsSold.value} items after discounts; best seller ${kpis.bestSeller?.name ?? "—"}`,
   );
 
   console.log("\nTop 5 sellers, last 12 months (by units):");
   for (const r of await reports.getBestSellers(year, { sortBy: "quantity", limit: 5 }, ctx)) {
     console.log(
       `  ${r.rank}. ${r.name} — ${r.units} units, ${money(r.revenue)}, ` +
-        `profit ${money(r.profit ?? 0)} (${r.marginPct}%) before discounts, ${r.sharePct}% of revenue`,
+        `before discounts, ${r.sharePct}% of revenue`,
     );
   }
 
@@ -84,8 +83,7 @@ async function main() {
   for (const r of (await reports.getSlowMovers(last90, {}, ctx)).slice(0, 3)) {
     console.log(
       `  ${r.name} — ${r.inStock} in stock, ${r.unitsSold} sold, ` +
-        `${r.lastSoldAt ? `last sold ${r.daysSince} days ago` : `never sold (${r.daysSince} days in stock)`}, ` +
-        `${money(r.stockValueAtCost ?? 0)} at cost`,
+        `${r.lastSoldAt ? `last sold ${r.daysSince} days ago` : `never sold (${r.daysSince} days in stock)`}`,
     );
   }
 

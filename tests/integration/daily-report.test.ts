@@ -69,7 +69,6 @@ beforeAll(async () => {
         await createProduct(tx, {
           name: `DAY ${run} Blender`,
           sellingPrice: 10000,
-          costPrice: 6000,
           createdById: users.owner,
         })
       ).id;
@@ -77,16 +76,14 @@ beforeAll(async () => {
         await createProduct(tx, {
           name: `DAY ${run} Kettle`,
           sellingPrice: 5000,
-          costPrice: 3000,
           createdById: users.owner,
         })
       ).id;
       await receiveStock(tx, {
         items: [
-          { productId: ids.blender, quantity: 20, unitCost: 6000 },
-          { productId: ids.kettle, quantity: 20, unitCost: 3000 },
+          { productId: ids.blender, quantity: 20 },
+          { productId: ids.kettle, quantity: 20 },
         ],
-        updateCostPrice: false,
         receivedById: users.owner,
         receivedAt: new Date("2018-06-01T09:00:00Z"),
       });

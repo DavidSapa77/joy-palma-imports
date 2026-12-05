@@ -41,9 +41,6 @@ const MATRIX: Record<Permission, [boolean, boolean, boolean, boolean]> = {
   "product.archive":                 [Y,     Y,      N,     N],
   "product.price.setInitial":        [Y,     Y,      N,     N],
   "product.price.change":            [Y,     Y,      N,     N],
-  "product.cost.view":               [Y,     Y,      N,     Y],
-  "product.cost.setInitial":         [Y,     Y,      N,     N],
-  "product.cost.change":             [Y,     N,      N,     N],
   "category.manage":                 [Y,     N,      N,     N],
   "stock.view":                      [Y,     Y,      N,     Y],
   "stock.in":                        [Y,     Y,      N,     N],
@@ -57,7 +54,6 @@ const MATRIX: Record<Permission, [boolean, boolean, boolean, boolean]> = {
   "request.view":                    [Y,     Y,      N,     Y],
   "request.manage":                  [Y,     Y,      N,     N],
   "report.revenue":                  [Y,     Y,      N,     Y],
-  "report.profit":                   [Y,     Y,      N,     Y],
   "report.export":                   [Y,     Y,      N,     Y],
   "report.staff":                    [Y,     Y,      N,     N],
   "user.manage":                     [Y,     N,      N,     N],
@@ -102,34 +98,25 @@ describe("key business rules", () => {
     ]);
   });
 
-  it("Managers record cost at creation; only the Owner edits it directly", () => {
-    expect(ROLES.filter((r) => roleCan(r, "product.cost.setInitial"))).toEqual([
-      "OWNER",
-      "MANAGER",
-    ]);
-    expect(ROLES.filter((r) => roleCan(r, "product.cost.change"))).toEqual(["OWNER"]);
+  it("there are no cost or profit permissions (client decision, Dec 2026: selling price only)", () => {
+    expect(PERMISSIONS.filter((p) => /cost|profit|margin/i.test(p))).toEqual([]);
   });
 
-  it("Sales Staff never see cost or profit", () => {
-    for (const p of [
-      "product.cost.view",
-      "product.cost.setInitial",
-      "product.cost.change",
-      "report.profit",
-    ] as const) {
-      expect(roleCan("SALES", p)).toBe(false);
-    }
+  it("saved overrides naming the removed cost/profit permissions are ignored", () => {
+    const old = [
+      { permission: "product.cost.view", effect: "GRANT", expiresAt: null },
+      { permission: "report.profit", effect: "GRANT", expiresAt: null },
+    ] as const;
+    expect(effectivePermissions("SALES", old)).toEqual(effectivePermissions("SALES", []));
   });
 
   it("Viewer is read-only: no create/edit/void/adjust/manage permission", () => {
     const readOnly = new Set<Permission>([
       "product.view",
-      "product.cost.view",
       "stock.view",
       "sale.viewAll",
       "request.view",
       "report.revenue",
-      "report.profit",
       "report.export",
     ]);
     expect([...ROLE_PERMISSIONS.VIEWER].every((p) => readOnly.has(p))).toBe(true);
@@ -213,7 +200,7 @@ describe("<Can> and useCan", () => {
 
   it("renders children only when the role has the permission", () => {
     expect(render("OWNER", "product.price.change")).toBe("yes");
-    expect(render("MANAGER", "product.cost.change")).toBe("no");
+    expect(render("MANAGER", "category.manage")).toBe("no");
     expect(render("SALES", "sale.create")).toBe("yes");
     expect(render("VIEWER", "sale.create")).toBe("no");
   });
@@ -266,7 +253,7 @@ describe("effective permissions: role + per-user overrides (Task 9.3)", () => {
     expect(can(ama, "sale.create")).toBe(true); // the role's own stay
     const kofi = access("VIEWER", [revoke("report.revenue")]);
     expect(can(kofi, "report.revenue")).toBe(false);
-    expect(can(kofi, "report.profit")).toBe(true);
+    expect(can(kofi, "report.export")).toBe(true);
   });
 
   it("expired overrides are ignored; a future expiry still counts", () => {

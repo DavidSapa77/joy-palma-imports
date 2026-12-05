@@ -17,7 +17,7 @@ import type { Granularity } from "@/lib/report-math";
 export type TrendChartPoint = { key: string; revenue: number; salesCount: number };
 
 /**
- * Revenue trend (UI spec §4.3): one series, so no legend — the card title
+ * Sales over time (UI spec §4.3): one series, so no legend — the card title
  * names it. Brand colour (--chart-1), 2px line over a light fill, recessive
  * grid, crosshair tooltip with exact ₵ values, and the same numbers as a table.
  */
@@ -34,8 +34,8 @@ export function RevenueTrendChart({
   const last = points.at(-1);
   const summary =
     first && last
-      ? `Revenue per ${granularity} from ${trendKeyLabel(first.key)} to ${trendKeyLabel(last.key)}: ${format.money(total)} in total.`
-      : "Revenue trend.";
+      ? `Money from sales per ${granularity} from ${trendKeyLabel(first.key)} to ${trendKeyLabel(last.key)}: ${format.money(total)} in total.`
+      : "Sales over time.";
   // Compact axis ticks: whole cedis with k/M suffixes.
   const tick = (pesewas: number) => {
     const cedis = pesewas / 100;
@@ -93,7 +93,7 @@ export function RevenueTrendChart({
                   return (
                     <div className="rounded-md border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-sm">
                       <p className="font-medium">{trendKeyLabel(point.key)}</p>
-                      <p className="tabular-nums">{format.money(point.revenue)} revenue</p>
+                      <p className="tabular-nums">{format.money(point.revenue)} from sales</p>
                       <p className="text-muted-foreground tabular-nums">
                         {point.salesCount} {point.salesCount === 1 ? "sale" : "sales"}
                       </p>
@@ -104,7 +104,7 @@ export function RevenueTrendChart({
               <Area
                 type="monotone"
                 dataKey="revenue"
-                name="Revenue"
+                name="Money from sales"
                 stroke="var(--chart-1)"
                 strokeWidth={2}
                 fill="var(--chart-1)"
@@ -132,7 +132,7 @@ export function RevenueTrendChart({
                   Sales
                 </th>
                 <th scope="col" className="py-1 text-right font-medium">
-                  Revenue
+                  Money
                 </th>
               </tr>
             </thead>

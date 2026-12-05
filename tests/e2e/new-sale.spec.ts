@@ -46,7 +46,6 @@ async function stockedProducts(items: { name: string; price: number; stock: numb
         await createProduct(tx, {
           name: item.name,
           sellingPrice: item.price,
-          costPrice: Math.round(item.price / 2),
           createdById: owner.id,
         }),
       );
@@ -55,9 +54,7 @@ async function stockedProducts(items: { name: string; price: number; stock: numb
       items: products.map((p, i) => ({
         productId: p.id,
         quantity: items[i]!.stock,
-        unitCost: p.costPrice,
       })),
-      updateCostPrice: false,
       receivedById: owner.id,
     });
     created.push(...products.map((p) => p.id));

@@ -126,7 +126,6 @@ test("a request gets replies, the item is registered, and Sales Staff can sell i
   const register = page.getByRole("dialog", { name: "Register product" });
   await expect(register.getByLabel("Name *")).toHaveValue(item);
   await register.getByLabel("Selling price *").fill("850");
-  await register.getByLabel("Cost price *").fill("600");
   await register.getByLabel("Quantity arriving *").fill("6");
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SCREENSHOTS}/request-register-${project}.png` });

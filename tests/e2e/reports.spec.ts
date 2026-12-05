@@ -112,7 +112,8 @@ test("Owner: the hub, every report as one page, and the period picker", async ({
   );
   await expect(page.getByTestId("report-summary")).toContainText(/In \w+ \d{4} you sold/);
   await expect(page.getByTestId("report-chart").locator("[data-chart]")).toBeVisible();
-  await expect(page.getByTestId("report-table")).toContainText("Profit");
+  await expect(page.getByTestId("report-table")).toContainText("Money (before discounts)");
+  await expect(page.locator("main")).not.toContainText(/profit|margin|cost/i);
   await screenshot(page, "best-sellers");
 
   // Previous month: the day it is built around goes in the URL (Monthly is the default).
@@ -121,7 +122,7 @@ test("Owner: the hub, every report as one page, and the period picker", async ({
   await waitForData(page);
   await expect(page.getByRole("link", { name: "Next month" })).toBeVisible();
 
-  // Weekly, then Yearly, ranked by profit (from this month: switching keeps the day shown).
+  // Weekly, then Yearly, ranked by money (from this month: switching keeps the day shown).
   await openReport(page, "best-sellers", "Best Sellers");
   await periods.getByRole("link", { name: "Weekly" }).click();
   await expect(page).toHaveURL(/\/reports\/best-sellers\?period=weekly$/);
@@ -132,9 +133,9 @@ test("Owner: the hub, every report as one page, and the period picker", async ({
   await waitForData(page);
   await page
     .getByRole("navigation", { name: "Rank by" })
-    .getByRole("link", { name: "By profit" })
+    .getByRole("link", { name: "By money" })
     .click();
-  await expect(page).toHaveURL(/period=yearly&sort=profit$/);
+  await expect(page).toHaveURL(/period=yearly&sort=revenue$/);
   await waitForData(page);
 
   // Custom range through the shared date parser; the other choices are kept.
@@ -151,7 +152,7 @@ test("Owner: the hub, every report as one page, and the period picker", async ({
     period: "custom",
     from: "2026-01-01",
     to: "2026-06-30",
-    sort: "profit",
+    sort: "revenue",
   });
   await expect(page.getByTestId("report-range")).toHaveText("1 Jan 2026 – 30 Jun 2026");
 
@@ -164,7 +165,7 @@ test("Owner: the hub, every report as one page, and the period picker", async ({
   const csv = (await readFile((await download.path())!, "utf8")).replace("﻿", "");
   const lines = csv.trimEnd().split("\r\n");
   expect(lines[0]).toBe(
-    'Rank,Product,SKU,Category,Units sold,"Revenue (GHS, before discounts)","Profit (GHS, before discounts)",Margin %,Share of revenue %',
+    'Rank,Product,SKU,Category,Units sold,"Revenue (GHS, before discounts)",Share of revenue %',
   );
   expect(lines[1]).toMatch(/^1,/);
 
@@ -205,12 +206,10 @@ test("Owner: the Daily report for today after a sale, printed on one page", asyn
       const p = await createProduct(tx, {
         name,
         sellingPrice: 4_500,
-        costPrice: 2_000,
         createdById: owner.id,
       });
       await receiveStock(tx, {
-        items: [{ productId: p.id, quantity: 8, unitCost: 2_000 }],
-        updateCostPrice: false,
+        items: [{ productId: p.id, quantity: 8 }],
         receivedById: owner.id,
       });
       return p;

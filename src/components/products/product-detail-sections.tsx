@@ -6,7 +6,6 @@ import { Pager, ResponsiveList, type Column } from "@/components/ui/responsive-l
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import type { Formatters } from "@/lib/formatters";
-import { formatMarginPercent, marginPercent } from "@/lib/product-rules";
 import { MOVEMENT_LABELS } from "@/lib/stock-adjustment-rules";
 import { REQUEST_STATUS_LABELS, REQUEST_STATUS_VARIANT } from "@/lib/request-rules";
 import { cn } from "@/lib/utils";
@@ -39,22 +38,13 @@ export function ProductStatCards({
   format: Formatters;
 }) {
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" data-testid="stat-cards">
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" data-testid="stat-cards">
       <Stat label="In stock" testId="stat-stock">
         <StockBadge row={product} />
       </Stat>
       <Stat label="Selling price" testId="stat-price">
         {format.money(product.sellingPrice)}
       </Stat>
-      {product.costPrice !== undefined && (
-        <Stat
-          label="Cost & margin"
-          testId="stat-cost"
-          note={`Margin ${formatMarginPercent(marginPercent(product.sellingPrice, product.costPrice))}`}
-        >
-          {format.money(product.costPrice)}
-        </Stat>
-      )}
       <Stat label="Units sold (30 days)" testId="stat-sold">
         {stats.unitsSold30d.toLocaleString("en-GB")}
       </Stat>
@@ -151,16 +141,6 @@ export function RecentSalesList({
           },
         ]
       : []),
-    ...(access.profit
-      ? [
-          {
-            id: "profit",
-            header: "Profit",
-            cell: (r: SaleLineRow) => money(r.lineProfit),
-            align: "right" as const,
-          },
-        ]
-      : []),
     ...(access.saleDetails
       ? [{ id: "soldBy", header: "Sold by", cell: (r: SaleLineRow) => r.soldByName ?? "" }]
       : []),
@@ -169,11 +149,6 @@ export function RecentSalesList({
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-semibold">Recent sales</h3>
       <ResponsiveList rows={rows} columns={columns} empty="No sales yet." testId="sale-line" />
-      {access.profit && rows.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          Profit per line is before any discount on the whole sale.
-        </p>
-      )}
     </div>
   );
 }
@@ -233,11 +208,9 @@ export function MovementsList({
 
 export function PriceHistoryList({
   rows,
-  showCost,
   format,
 }: {
   rows: PriceHistoryRow[];
-  showCost: boolean;
   format: Formatters;
 }) {
   const change = (from: number, to: number) => (
@@ -250,29 +223,8 @@ export function PriceHistoryList({
     {
       id: "selling",
       header: "Selling price",
-      cell: (r) =>
-        r.oldSellingPrice === r.newSellingPrice ? (
-          <span className="text-muted-foreground">{format.money(r.newSellingPrice)}</span>
-        ) : (
-          change(r.oldSellingPrice, r.newSellingPrice)
-        ),
+      cell: (r) => change(r.oldSellingPrice, r.newSellingPrice),
     },
-    ...(showCost
-      ? [
-          {
-            id: "cost",
-            header: "Cost price",
-            cell: (r: PriceHistoryRow) =>
-              r.oldCostPrice === undefined || r.newCostPrice === undefined ? (
-                ""
-              ) : r.oldCostPrice === r.newCostPrice ? (
-                <span className="text-muted-foreground">{format.money(r.newCostPrice)}</span>
-              ) : (
-                change(r.oldCostPrice, r.newCostPrice)
-              ),
-          },
-        ]
-      : []),
     { id: "by", header: "Changed by", cell: (r) => r.changedByName },
     {
       id: "note",

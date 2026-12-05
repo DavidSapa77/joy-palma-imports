@@ -157,7 +157,6 @@ describe("logging a request", () => {
         name: `Kettle ${run}`,
         sku: `RQ-${run}-1`,
         sellingPrice: 15_000,
-        costPrice: 9_000,
         isArchived: true,
         createdById: users.OWNER,
       },
@@ -175,7 +174,6 @@ describe("logging a request", () => {
         name: `Iron ${run}`,
         sku: `RQ-${run}-2`,
         sellingPrice: 20_000,
-        costPrice: 12_000,
         quantityInStock: 7,
         createdById: users.OWNER,
       },
@@ -251,7 +249,6 @@ describe("grouped list", () => {
         name: `Blender ${run}`,
         sku: `RQ-${run}-3`,
         sellingPrice: 32_000,
-        costPrice: 21_000,
         createdById: users.OWNER,
       },
     });
@@ -355,7 +352,6 @@ describe("replies", () => {
         name: `Fan model ${run}`,
         sku: `RQ-${run}-F`,
         sellingPrice: 30_000,
-        costPrice: 18_000,
         createdById: users.OWNER,
       },
     });
@@ -469,7 +465,7 @@ describe("now in stock", () => {
     expect(result.message).toBe(message);
 
     const product = await prisma.product.findUniqueOrThrow({ where: { id: result.productId } });
-    expect(product).toMatchObject({ quantityInStock: 6, sellingPrice: 85_000, costPrice: 60_000 });
+    expect(product).toMatchObject({ quantityInStock: 6, sellingPrice: 85_000 });
     for (const id of [a.requestId, b.requestId]) {
       expect(await stored(id)).toMatchObject({ status: "IN_STOCK", productId: product.id });
     }
@@ -515,7 +511,6 @@ describe("now in stock", () => {
         name: `Toaster ${run}`,
         sku: `RQ-${run}-T`,
         sellingPrice: 20_000,
-        costPrice: 12_000,
         createdById: users.OWNER,
       },
     });

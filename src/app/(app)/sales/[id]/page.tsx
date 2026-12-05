@@ -31,7 +31,7 @@ const PAGE_CSS: Record<ReceiptPaper, string> = {
 /**
  * Sale detail in receipt layout + printable receipt (UI spec §4.5, §4.6).
  * Sales Staff only reach their own sales from today (server/queries/sales.ts);
- * any other id is a 404. Cost and profit only with product.cost.view; Void
+ * any other id is a 404. No cost or profit for anyone; Void
  * only with sale.void on a completed sale.
  */
 export default async function SaleReceiptPage({
@@ -113,61 +113,21 @@ export default async function SaleReceiptPage({
       <div
         className={cn(
           "grid items-start gap-4",
-          (sale.showCost || sale.note) && "lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]",
+          sale.note && "lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]",
         )}
       >
         <SaleReceipt sale={sale} settings={settings} format={format} paper={paper} />
 
-        {(sale.showCost || sale.note) && (
+        {sale.note && (
           <div className="flex flex-col gap-4 print:hidden">
-            {sale.note && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Note</CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm break-words whitespace-pre-line">
-                  {sale.note}
-                </CardContent>
-              </Card>
-            )}
-            {sale.showCost && sale.totalCost !== undefined && sale.profit !== undefined && (
-              <Card data-testid="sale-profit">
-                <CardHeader>
-                  <CardTitle className="text-base">Cost &amp; profit</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-3 text-sm">
-                  <dl className="flex flex-col gap-1 tabular-nums">
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-muted-foreground">Cost of goods</dt>
-                      <dd data-testid="sale-cost">{format.money(sale.totalCost)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-3 font-semibold">
-                      <dt>Gross profit (after discount)</dt>
-                      <dd
-                        data-testid="sale-gross-profit"
-                        className={sale.profit < 0 ? "text-danger" : undefined}
-                      >
-                        {format.money(sale.profit)}
-                      </dd>
-                    </div>
-                  </dl>
-                  <ul className="flex flex-col gap-1 border-t pt-2" aria-label="Profit per line">
-                    {sale.lines.map((line) => (
-                      <li key={line.id} className="flex justify-between gap-3 tabular-nums">
-                        <span className="min-w-0 break-words">{line.productName}</span>
-                        <span>
-                          {line.lineProfit === undefined ? "" : format.money(line.lineProfit)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="text-xs text-muted-foreground">
-                    Profit per line is before the discount on the whole sale.
-                    {sale.void && " This sale is void, so it doesn't count in reports."}
-                  </p>
-                </CardContent>
-              </Card>
-            )}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Note</CardTitle>
+              </CardHeader>
+              <CardContent className="text-sm break-words whitespace-pre-line">
+                {sale.note}
+              </CardContent>
+            </Card>
           </div>
         )}
       </div>

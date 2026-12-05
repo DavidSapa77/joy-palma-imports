@@ -63,13 +63,13 @@ export async function recordSale(tx: TransactionClient, input: RecordSaleInput) 
     }
   }
 
-  // 2. Snapshot price and cost from the locked rows.
+  // 2. Snapshot the price from the locked rows (no cost price: written as 0).
   let totals;
   try {
     totals = calculateSaleTotals(
       items.map(({ productId, quantity }) => {
         const product = products.get(productId)!;
-        return { quantity, unitPrice: product.sellingPrice, unitCost: product.costPrice };
+        return { quantity, unitPrice: product.sellingPrice, unitCost: 0 };
       }),
       input.discount ?? 0,
     );

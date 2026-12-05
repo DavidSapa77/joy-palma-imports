@@ -77,7 +77,7 @@ const SORTABLE: Partial<Record<string, ProductSortKey>> = {
   stock: "stock",
 };
 
-const ALIGN_RIGHT = new Set(["price", "cost", "sold", "actions"]);
+const ALIGN_RIGHT = new Set(["price", "sold", "actions"]);
 
 const productHref = (id: string) => `/products/${encodeURIComponent(id)}`;
 
@@ -95,7 +95,7 @@ function ProductThumb({ row }: { row: ProductListRow }) {
   );
 }
 
-function useColumns(showCost: boolean, showActions: boolean, money: (pesewas: number) => string) {
+function useColumns(showActions: boolean, money: (pesewas: number) => string) {
   return useMemo(
     () =>
       column.columns([
@@ -140,18 +140,6 @@ function useColumns(showCost: boolean, showActions: boolean, money: (pesewas: nu
           header: "Price",
           cell: ({ getValue }) => money(getValue()),
         }),
-        ...(showCost
-          ? [
-              column.accessor("costPrice", {
-                id: "cost",
-                header: "Cost",
-                cell: ({ getValue }) => {
-                  const cost = getValue();
-                  return cost === undefined ? "" : money(cost);
-                },
-              }),
-            ]
-          : []),
         column.accessor("quantityInStock", {
           id: "stock",
           header: "In stock",
@@ -172,7 +160,7 @@ function useColumns(showCost: boolean, showActions: boolean, money: (pesewas: nu
             ]
           : []),
       ]),
-    [showCost, showActions, money],
+    [showActions, money],
   );
 }
 
@@ -195,11 +183,7 @@ export function ProductList({
   const canEdit = useCan("product.edit");
   const canChangePrice = useCan("product.price.change");
   const canArchive = useCan("product.archive");
-  const columns = useColumns(
-    result.showCost,
-    canEdit || canChangePrice || canArchive,
-    format.money,
-  );
+  const columns = useColumns(canEdit || canChangePrice || canArchive, format.money);
 
   // `target` is what the list was last asked to show. It runs ahead of `params` while a
   // navigation is in flight, so quick successive changes (type, then pick a filter) build
@@ -484,11 +468,6 @@ export function ProductList({
                         <p className="font-semibold tabular-nums" data-testid="product-price">
                           {format.money(row.sellingPrice)}
                         </p>
-                        {row.costPrice !== undefined && (
-                          <p className="text-xs text-muted-foreground tabular-nums">
-                            Cost {format.money(row.costPrice)}
-                          </p>
-                        )}
                         <p className="text-xs text-muted-foreground tabular-nums">
                           {row.soldLast30Days} sold · 30d
                         </p>

@@ -45,9 +45,7 @@ import type { LoadedReport } from "@/server/reports/load-report";
  * one-page document — (1) a plain-English summary, (2) one chart, (3) one
  * short table (top 10, "Show all" for the rest), (4) 2–3 suggestions
  * (lib/report-insights.ts). Filters sit above and are hidden when printing.
- * Profit and cost columns are rendered only when the loaded rows carry them
- * (server/queries/reports.ts strips them for roles without report.profit /
- * product.cost.view).
+ * Money only: no cost, profit or margin (client decision, Dec 2026).
  */
 
 export type ViewProps = {
@@ -127,13 +125,8 @@ function Body(props: ViewProps) {
 }
 
 export function ReportView(props: ViewProps) {
-  const { data, access, advice } = props.loaded;
-  const summary = reportSummary(data, {
-    phrase: props.phrase,
-    money: props.format.money,
-    profit: access.profit,
-    cost: access.cost,
-  });
+  const { data, advice } = props.loaded;
+  const summary = reportSummary(data, { phrase: props.phrase, money: props.format.money });
   const suggestions = advice ? reportSuggestions(data, advice) : [];
   return (
     <>
@@ -204,17 +197,14 @@ function BestSellers({
   report,
   params,
   path,
-  loaded,
   format,
   categories,
   rows,
 }: ViewProps & { rows: DataOf<"best-sellers">["rows"] }) {
-  const profit = loaded.access.profit;
-  const sort = params.sort === "profit" && !profit ? "quantity" : params.sort;
+  const sort = params.sort;
   const sorts: { key: BestSellerSortParam; label: string }[] = [
     { key: "quantity", label: "By quantity" },
-    { key: "revenue", label: "By revenue" },
-    ...(profit ? [{ key: "profit" as const, label: "By profit" }] : []),
+    { key: "revenue", label: "By money" },
   ];
   const top = rows.slice(0, 10);
   const { shown } = previewRows(rows, params.showAll);
@@ -225,14 +215,9 @@ function BestSellers({
       value: (r: (typeof rows)[0]) => r.units,
     },
     revenue: {
-      label: "Revenue (before discounts)",
+      label: "Money from sales (before discounts)",
       kind: "money" as const,
       value: (r: (typeof rows)[0]) => r.revenue,
-    },
-    profit: {
-      label: "Profit (before discounts)",
-      kind: "money" as const,
-      value: (r: (typeof rows)[0]) => r.profit ?? 0,
     },
   }[sort];
 
@@ -274,15 +259,9 @@ function BestSellers({
                 <th className={th}>Category</th>
                 <th className={thNum}>Units</th>
                 <th className={thNum}>
-                  Revenue <Note>before discounts</Note>
+                  Money <Note>before discounts</Note>
                 </th>
-                {profit && (
-                  <th className={thNum}>
-                    Profit <Note>before discounts</Note>
-                  </th>
-                )}
-                {profit && <th className={thNum}>Margin</th>}
-                <th className={thNum}>Share of revenue</th>
+                <th className={thNum}>Share of sales</th>
               </tr>
             </thead>
             <tbody>
@@ -296,8 +275,6 @@ function BestSellers({
                   <td className={td}>{r.categoryName ?? "—"}</td>
                   <td className={tdNum}>{r.units.toLocaleString("en-GB")}</td>
                   <td className={tdNum}>{format.money(r.revenue)}</td>
-                  {profit && <td className={tdNum}>{format.money(r.profit ?? 0)}</td>}
-                  {profit && <td className={tdNum}>{percent(r.marginPct)}</td>}
                   <td className={tdNum}>{percent(r.sharePct)}</td>
                 </tr>
               ))}
@@ -316,13 +293,10 @@ function SlowMovers({
   report,
   params,
   path,
-  loaded,
   format,
   categories,
   rows,
 }: ViewProps & { rows: DataOf<"slow-movers">["rows"] }) {
-  const cost = loaded.access.cost;
-  const tiedUp = rows.reduce((sum, r) => sum + (r.stockValueAtCost ?? 0), 0);
   const { shown } = previewRows(rows, params.showAll);
   const top = rows.slice(0, 10);
   return (
@@ -347,16 +321,6 @@ function SlowMovers({
         <p className="text-sm text-muted-foreground">
           Longest without a sale first. For a product never sold, &quot;days since&quot; counts from
           when it was first received.
-          {cost && rows.length > 0 && (
-            <>
-              {" "}
-              Money tied up at cost:{" "}
-              <strong className="text-foreground tabular-nums" data-testid="tied-up">
-                {format.money(tiedUp)}
-              </strong>
-              .
-            </>
-          )}
         </p>
         {rows.length === 0 ? (
           <Empty>Everything in stock is selling.</Empty>
@@ -370,7 +334,6 @@ function SlowMovers({
                 <th className={thNum}>Units sold (period)</th>
                 <th className={th}>Last sold</th>
                 <th className={thNum}>Days since</th>
-                {cost && <th className={thNum}>Stock value at cost</th>}
               </tr>
             </thead>
             <tbody>
@@ -384,7 +347,6 @@ function SlowMovers({
                   <td className={tdNum}>{r.unitsSold}</td>
                   <td className={td}>{r.lastSoldAt ? format.date(r.lastSoldAt) : "Never"}</td>
                   <td className={tdNum}>{r.daysSince}</td>
-                  {cost && <td className={tdNum}>{format.money(r.stockValueAtCost ?? 0)}</td>}
                 </tr>
               ))}
             </tbody>
@@ -399,11 +361,9 @@ function SlowMovers({
 // ---------------------------------------------------------------------------
 
 function MonthlySummaryView({
-  loaded,
   format,
   summary,
 }: ViewProps & { summary: DataOf<"monthly-summary">["summary"] }) {
-  const profit = loaded.access.profit;
   const any = summary.totals.salesCount > 0;
   const row = (label: ReactNode, m: (typeof summary)["totals"], total = false) => (
     <>
@@ -417,9 +377,6 @@ function MonthlySummaryView({
       <td className={tdNum}>{m.units.toLocaleString("en-GB")}</td>
       <td className={tdNum}>{format.money(m.revenue)}</td>
       <td className={tdNum}>{format.money(m.discounts)}</td>
-      {profit && <td className={tdNum}>{format.money(m.cogs ?? 0)}</td>}
-      {profit && <td className={tdNum}>{format.money(m.grossProfit ?? 0)}</td>}
-      {profit && <td className={tdNum}>{percent(m.marginPct)}</td>}
     </>
   );
   return (
@@ -428,20 +385,13 @@ function MonthlySummaryView({
         testId="report-chart"
         title={
           <>
-            {profit ? "Revenue vs cost of goods, with gross profit" : "Revenue per month"}{" "}
-            <Note>after discounts</Note>
+            Money from sales per month <Note>after discounts</Note>
           </>
         }
       >
         {any ? (
           <MonthlyChart
-            showProfit={profit}
-            data={summary.months.map((m) => ({
-              month: m.month,
-              revenue: m.revenue,
-              cogs: m.cogs,
-              grossProfit: m.grossProfit,
-            }))}
+            data={summary.months.map((m) => ({ month: m.month, revenue: m.revenue }))}
           />
         ) : (
           <Empty>No sales in this period.</Empty>
@@ -455,16 +405,9 @@ function MonthlySummaryView({
               <th className={thNum}>Sales</th>
               <th className={thNum}>Units</th>
               <th className={thNum}>
-                Revenue <Note>after discounts</Note>
+                Money from sales <Note>after discounts</Note>
               </th>
               <th className={thNum}>Discounts</th>
-              {profit && <th className={thNum}>COGS</th>}
-              {profit && (
-                <th className={thNum}>
-                  Gross profit <Note>after discounts</Note>
-                </th>
-              )}
-              {profit && <th className={thNum}>Margin</th>}
             </tr>
           </thead>
           <tbody>
@@ -602,11 +545,9 @@ function Categories({
   report,
   params,
   path,
-  loaded,
   format,
   rows,
 }: ViewProps & { rows: DataOf<"categories">["rows"] }) {
-  const profit = loaded.access.profit;
   const withSales = rows.filter((r) => r.revenue > 0).slice(0, 10);
   const { shown } = previewRows(rows, params.showAll);
   return (
@@ -615,7 +556,7 @@ function Categories({
         testId="report-chart"
         title={
           <>
-            Revenue by category <Note>before discounts</Note>
+            Money from sales by category <Note>before discounts</Note>
           </>
         }
       >
@@ -629,8 +570,8 @@ function Categories({
               value: r.revenue,
             }))}
             kind="money"
-            valueLabel="Revenue (before discounts)"
-            summary={`Revenue by category: ${withSales[0]!.name} sold most.`}
+            valueLabel="Money from sales (before discounts)"
+            summary={`Money from sales by category: ${withSales[0]!.name} sold most.`}
           />
         )}
       </Section>
@@ -642,15 +583,9 @@ function Categories({
               <th className={thNum}>Products sold</th>
               <th className={thNum}>Units</th>
               <th className={thNum}>
-                Revenue <Note>before discounts</Note>
+                Money <Note>before discounts</Note>
               </th>
-              {profit && (
-                <th className={thNum}>
-                  Profit <Note>before discounts</Note>
-                </th>
-              )}
-              {profit && <th className={thNum}>Margin</th>}
-              <th className={thNum}>Share of revenue</th>
+              <th className={thNum}>Share of sales</th>
             </tr>
           </thead>
           <tbody>
@@ -660,8 +595,6 @@ function Categories({
                 <td className={tdNum}>{r.productsSold}</td>
                 <td className={tdNum}>{r.units.toLocaleString("en-GB")}</td>
                 <td className={tdNum}>{format.money(r.revenue)}</td>
-                {profit && <td className={tdNum}>{format.money(r.profit ?? 0)}</td>}
-                {profit && <td className={tdNum}>{percent(r.marginPct)}</td>}
                 <td className={tdNum}>{percent(r.sharePct)}</td>
               </tr>
             ))}

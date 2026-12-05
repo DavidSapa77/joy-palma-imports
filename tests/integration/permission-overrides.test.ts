@@ -167,7 +167,7 @@ describe("giving and removing permissions", () => {
       settings,
     );
     expect(can(await accessOf("viewer"), "report.revenue")).toBe(false);
-    expect(can(await accessOf("viewer"), "report.profit")).toBe(true);
+    expect(can(await accessOf("viewer"), "report.export")).toBe(true);
 
     await overrides.savePermissionChanges(
       prisma,
@@ -342,15 +342,13 @@ describe("effective permissions everywhere", () => {
         sku: `PO-${run}`,
         name: `Override kettle ${run}`,
         sellingPrice: 5_000,
-        costPrice: 3_000,
         createdById: users.owner.id,
       },
     });
     // Stock arrives through a real stock-in, so the ledger matches (other tests check every product).
     await prisma.$transaction((tx) =>
       receiveStock(tx, {
-        items: [{ productId: product.id, quantity: 5, unitCost: 3_000 }],
-        updateCostPrice: false,
+        items: [{ productId: product.id, quantity: 5 }],
         receivedById: users.owner.id,
       }),
     );
@@ -394,8 +392,8 @@ describe("effective permissions everywhere", () => {
     );
     const rows = await getBestSellers(range, {}, await ctx());
     expect(Array.isArray(rows)).toBe(true);
-    // Profit stays hidden: report.profit and cost view weren't given.
-    expect(rows.every((r) => !("profit" in r) || r.profit === undefined)).toBe(true);
+    // No profit or cost on any row, whatever the permissions.
+    expect(rows.every((r) => !("profit" in r) && !("costPrice" in r))).toBe(true);
     const voided = await voidSaleAs(prisma, await amaActor(), {
       saleId,
       reason: "Customer changed mind",

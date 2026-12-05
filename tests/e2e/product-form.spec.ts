@@ -53,13 +53,14 @@ test("Owner registers a product with its starting quantity, then changes its pri
   await page.getByRole("button", { name: "Add product" }).click();
   await expect(page.getByText("Enter the product name")).toBeVisible();
   await expect(page.getByText("Enter the selling price")).toBeVisible();
-  await expect(page.getByText("Enter the cost price")).toBeVisible(); // required for the Owner too
+  // Only the selling price: no cost field at all.
+  await expect(page.getByText(/cost/i)).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: /cost/i })).toHaveCount(0);
 
   await page.getByLabel("Name *").fill(name);
   await chooseOption(page, "Category", e2eProducts.kitchenCategory);
   await chooseOption(page, "Unit *", "Carton");
   await page.getByLabel("Selling price *").fill("1,250.50");
-  await page.getByLabel("Cost price *").fill("800");
   await page.getByLabel("Description").fill("Six per carton");
   await page.getByLabel("Starting quantity").fill("-3");
   await page.getByRole("button", { name: "Add product" }).click();
@@ -93,18 +94,17 @@ test("Owner registers a product with its starting quantity, then changes its pri
   await expect(page).toHaveURL(/\/products\/[^/?]+$/);
   await expect(page.getByTestId("product-title")).toHaveText(name);
   await expect(page.getByTestId("stat-price-value")).toHaveText("₵1,250.50");
-  await expect(page.getByTestId("stat-cost-value")).toHaveText("₵800.00");
+  await expect(page.getByTestId("stat-cost-value")).toHaveCount(0);
 
-  // Change price: current values, a no-change save is refused, margin preview, then save.
+  // Change price: current price, a no-change save is refused, new-price preview, then save.
   await productMenu(page, name, "Change price");
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByTestId("price-preview")).toContainText("₵1,250.50");
-  await expect(dialog.getByTestId("new-margin")).toHaveText("36.0%");
+  await expect(dialog).not.toContainText(/cost|margin/i);
   await dialog.getByRole("button", { name: "Save new price" }).click();
-  await expect(dialog.getByText("The new prices are the same as the current ones")).toBeVisible();
+  await expect(dialog.getByText("The new price is the same as the current one")).toBeVisible();
   await dialog.getByLabel("New selling price").fill("1400");
-  await dialog.getByLabel("New cost price").fill("840");
-  await expect(dialog.getByTestId("new-margin")).toHaveText("40.0%");
+  await expect(dialog.getByTestId("new-price")).toHaveText("₵1,400.00");
   await dialog.getByLabel("Note (optional)").fill("New supplier price");
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SCREENSHOTS}/change-price-${project}.png` });
@@ -112,12 +112,11 @@ test("Owner registers a product with its starting quantity, then changes its pri
   await expect(page.getByText(`New price saved for ${name}`)).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("stat-price-value")).toHaveText("₵1,400.00");
-  await expect(page.getByTestId("stat-cost-value")).toHaveText("₵840.00");
 
   await archiveFromProductPage(page, name);
 });
 
-test("Manager creates a product (cost required), then changes its selling price on edit", async ({
+test("Manager creates a product (selling price only), then changes its price on edit", async ({
   page,
 }, testInfo) => {
   test.setTimeout(60_000);
@@ -129,9 +128,6 @@ test("Manager creates a product (cost required), then changes its selling price 
   await page.goto("/products/new");
   await page.getByLabel("Name *").fill(name);
   await page.getByLabel("Selling price *").fill("99");
-  await page.getByRole("button", { name: "Add product" }).click();
-  await expect(page.getByText("Enter the cost price")).toBeVisible(); // required for the Manager
-  await page.getByLabel("Cost price *").fill("60");
   await page.getByLabel("Low-stock threshold").fill("2");
   await page.getByRole("button", { name: "Add product" }).click();
 
@@ -139,20 +135,17 @@ test("Manager creates a product (cost required), then changes its selling price 
     timeout: SERVER_ACTION_TIMEOUT,
   });
   await expect(page.getByTestId("stat-stock-value")).toHaveText("Out of stock");
-  // Managers may change the selling price (client decision), not the cost.
+  // Managers may change the selling price (client decision).
   await page.getByRole("button", { name: `Actions for ${name}` }).click();
   await expect(page.getByRole("menuitem", { name: "Change price" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Edit" }).click();
 
-  // Edit: the selling price is editable for the Manager, the cost read-only.
+  // Edit: the selling price is editable for the Manager; there is no cost.
   await expect(page).toHaveURL(/\/products\/[^/]+\/edit$/);
   const price = page.getByLabel("Selling price *");
   await expect(price).toHaveValue("99.00");
   await expect(price).toBeEditable();
-  // The cost is plain text, not a locked box.
-  await expect(page.getByTestId("product-costPrice-value")).toHaveText("₵60.00");
-  await expect(page.getByRole("textbox", { name: /Cost price/ })).toHaveCount(0);
-  await expect(page.getByText("Only the owner can change the cost price")).toBeVisible();
+  await expect(page.getByText(/cost/i)).toHaveCount(0);
   await price.fill("105");
   await page.getByLabel("Name *").fill(`${name} (renamed)`);
   await chooseOption(page, "Unit *", "Pack");
@@ -165,7 +158,6 @@ test("Manager creates a product (cost required), then changes its selling price 
 
   await expect(page.getByTestId("product-title")).toHaveText(`${name} (renamed)`);
   await expect(page.getByTestId("stat-price-value")).toHaveText("₵105.00");
-  await expect(page.getByTestId("stat-cost-value")).toHaveText("₵60.00");
 
   await archiveFromProductPage(page, `${name} (renamed)`);
 });

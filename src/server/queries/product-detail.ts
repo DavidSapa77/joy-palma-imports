@@ -19,7 +19,6 @@ import { getProduct, type ProductDetail } from "@/server/queries/products";
  * server — what a role may not see is never selected, so it can't reach the
  * browser in any form:
  *
- * - cost, margin, profit: product.cost.view (+ report.profit for profit)
  * - sale amounts (unit price, line total): report.revenue
  * - who sold and the receipt number: sale.viewAll
  * - stock movements: stock.view
@@ -36,8 +35,6 @@ const REQUESTS_LIMIT = 50;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type ProductPageAccess = {
-  cost: boolean;
-  profit: boolean;
   saleAmounts: boolean;
   saleDetails: boolean;
   movements: boolean;
@@ -45,10 +42,7 @@ export type ProductPageAccess = {
 };
 
 export function productPageAccess(access: Access): ProductPageAccess {
-  const cost = can(access, "product.cost.view");
   return {
-    cost,
-    profit: cost && can(access, "report.profit"),
     saleAmounts: can(access, "report.revenue"),
     saleDetails: can(access, "sale.viewAll"),
     movements: can(access, "stock.view"),
@@ -74,8 +68,6 @@ export type SaleLineRow = {
   /** Pesewas; only with report.revenue. */
   unitPrice?: number;
   lineTotal?: number;
-  /** Pesewas, before the sale's discount; only with product.cost.view + report.profit. */
-  lineProfit?: number;
 };
 
 export type MovementRow = {
@@ -105,9 +97,6 @@ export type PriceHistoryRow = {
   changedAt: Date;
   oldSellingPrice: number;
   newSellingPrice: number;
-  /** Only with product.cost.view. */
-  oldCostPrice?: number;
-  newCostPrice?: number;
   changedByName: string;
   note: string | null;
 };
@@ -190,8 +179,7 @@ async function loadSales(productId: string, access: ProductPageAccess): Promise<
       id: true,
       quantity: true,
       unitPrice: access.saleAmounts,
-      lineTotal: access.saleAmounts || access.profit,
-      lineCost: access.profit,
+      lineTotal: access.saleAmounts,
       sale: {
         select: {
           id: true,
@@ -212,9 +200,6 @@ async function loadSales(productId: string, access: ProductPageAccess): Promise<
     if (access.saleAmounts) {
       row.unitPrice = l.unitPrice;
       row.lineTotal = l.lineTotal;
-    }
-    if (access.profit && typeof l.lineTotal === "number" && typeof l.lineCost === "number") {
-      row.lineProfit = l.lineTotal - l.lineCost;
     }
     return row;
   });
@@ -285,10 +270,7 @@ async function loadMovements(productId: string, requestedPage: number): Promise<
   return { rows, total, page, pageCount };
 }
 
-async function loadPriceHistory(
-  productId: string,
-  access: ProductPageAccess,
-): Promise<PriceHistoryRow[]> {
+async function loadPriceHistory(productId: string): Promise<PriceHistoryRow[]> {
   const rows = await prisma.priceHistory.findMany({
     where: { productId },
     orderBy: [{ changedAt: "desc" }, { id: "desc" }],
@@ -298,27 +280,21 @@ async function loadPriceHistory(
       changedAt: true,
       oldSellingPrice: true,
       newSellingPrice: true,
-      oldCostPrice: access.cost,
-      newCostPrice: access.cost,
       note: true,
       changedBy: { select: { name: true } },
     },
   });
-  return rows.map((r) => {
-    const row: PriceHistoryRow = {
+  // Older rows that only changed the (no longer used) cost price are left out.
+  return rows
+    .filter((r) => r.oldSellingPrice !== r.newSellingPrice)
+    .map((r) => ({
       id: r.id,
       changedAt: r.changedAt,
       oldSellingPrice: r.oldSellingPrice,
       newSellingPrice: r.newSellingPrice,
       changedByName: r.changedBy.name,
       note: r.note,
-    };
-    if (access.cost && typeof r.oldCostPrice === "number" && typeof r.newCostPrice === "number") {
-      row.oldCostPrice = r.oldCostPrice;
-      row.newCostPrice = r.newCostPrice;
-    }
-    return row;
-  });
+    }));
 }
 
 async function loadRequests(productId: string): Promise<RequestRow[]> {
@@ -356,7 +332,7 @@ export async function getProductPage(
     loadMonthly(product.id, now, context.timeZone),
     loadSales(product.id, access),
     access.movements ? loadMovements(product.id, context.movementsPage ?? 1) : null,
-    loadPriceHistory(product.id, access),
+    loadPriceHistory(product.id),
     access.requests ? loadRequests(product.id) : null,
   ]);
   return { product, access, stats, monthly, sales, movements, priceHistory, requests };

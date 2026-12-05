@@ -108,8 +108,7 @@ export async function restockInTransaction(
   }
 
   const stockIn = await receiveStock(tx, {
-    items: [{ productId: product.id, quantity: data.quantity, unitCost: product.costPrice }],
-    updateCostPrice: false,
+    items: [{ productId: product.id, quantity: data.quantity }],
     receivedById: actor.id,
     receivedAt: now,
     note: data.note,
@@ -128,15 +127,7 @@ export async function restockInTransaction(
       restock: true,
       productName: product.name,
       note: stockIn.note,
-      totalCost: stockIn.totalCost,
-      lines: [
-        {
-          productId: product.id,
-          quantity: data.quantity,
-          unitCost: product.costPrice,
-          lineCost: data.quantity * product.costPrice,
-        },
-      ],
+      lines: [{ productId: product.id, quantity: data.quantity }],
     },
     ipAddress: actor.ipAddress,
   });

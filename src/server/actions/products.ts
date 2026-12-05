@@ -82,7 +82,7 @@ export async function changeProductPriceAction(input: ChangePriceInput) {
     revalidate: revalidateProducts,
     body: async (actor, data) => {
       const history = await changeProductPrices(prisma, actor, data);
-      return { sellingPrice: history.newSellingPrice, costPrice: history.newCostPrice };
+      return { sellingPrice: history.newSellingPrice };
     },
   });
 }
