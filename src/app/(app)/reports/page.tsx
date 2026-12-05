@@ -3,6 +3,7 @@ import {
   Hourglass,
   MessageSquareText,
   PackageSearch,
+  ReceiptText,
   Shapes,
   Sun,
   Trophy,
@@ -19,6 +20,7 @@ import { guardRoute } from "@/lib/route-guard.server";
 export const metadata: Metadata = { title: "Reports · Joy Palma Imports" };
 
 const ICONS: Record<ReportIcon, LucideIcon> = {
+  receipt: ReceiptText,
   trophy: Trophy,
   hourglass: Hourglass,
   calendar: CalendarDays,
@@ -41,7 +43,8 @@ export default async function ReportsPage() {
       <div>
         <h2 className="text-lg font-semibold">Reports</h2>
         <p className="text-sm text-muted-foreground">
-          Answers to &quot;what sells?&quot; for any period — with charts, CSV export and print.
+          Short one-page reports for a day, week, month or year — a summary, a chart, the top 10 and
+          suggestions. Print any of them, or export the full data as CSV.
         </p>
       </div>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Reports">

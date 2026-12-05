@@ -1,6 +1,6 @@
 import "server-only";
 
-import { Prisma, type RequestStatus, type Role } from "@prisma/client";
+import { type PaymentMethod, Prisma, type RequestStatus, type Role } from "@prisma/client";
 
 import {
   getPeriodRange,
@@ -597,8 +597,8 @@ export async function getMonthlySummary(
 // ===========================================================================
 // Seasonality (heatmap)
 
-/** A calendar year, or the current month and the 11 before it. */
-export type SeasonalityPeriod = { year: number } | "last12Months";
+/** A calendar year, the current month and the 11 before it, or any range (the report's period). */
+export type SeasonalityPeriod = { year: number } | "last12Months" | DateRange;
 
 export type SeasonalityRow = {
   productId: string;
@@ -617,6 +617,7 @@ export function seasonalityRange(
   now?: Date,
 ): DateRange {
   if (period === "last12Months") return getPeriodRange("last12Months", timeZone, { now });
+  if ("start" in period) return period;
   const year = String(period.year).padStart(4, "0");
   return getPeriodRange("custom", timeZone, { from: `${year}-01-01`, to: `${year}-12-31` });
 }
@@ -1125,4 +1126,97 @@ export async function getStaffActivity(
       (a, b) =>
         b.revenue - a.revenue || b.salesCount - a.salesCount || a.name.localeCompare(b.name),
     );
+}
+
+// ===========================================================================
+// Daily report (client decision, Dec 2026): the end-of-day closing sheet
+
+export type DailyReport = {
+  /** Completed sales only. Money is after discounts (what was taken). */
+  totals: { money: number; salesCount: number; items: number; discounts: number };
+  payments: { method: PaymentMethod; salesCount: number; money: number }[];
+  staff: { userId: string; name: string; salesCount: number; items: number; money: number }[];
+  /** Line totals (before any sale-level discount), most money first. */
+  products: { productId: string; name: string; quantity: number; money: number }[];
+  /** Voided sales recorded in the period — listed, never in the totals. */
+  voided: {
+    id: string;
+    receiptNumber: string;
+    soldAt: Date;
+    soldByName: string;
+    total: number;
+    voidReason: string | null;
+  }[];
+};
+
+/** Owner and Manager (report.staff — it splits the money by person). */
+export async function getDailyReport(range: DateRange, ctx: ReportContext): Promise<DailyReport> {
+  assertCan(ctx, "report.revenue");
+  assertCan(ctx, "report.staff");
+  const inRange = Prisma.sql`s."soldAt" >= ${utc(range.start)} AND s."soldAt" < ${utc(range.end)}`;
+  const [totals, payments, staff, products, voided] = await Promise.all([
+    prisma.$queryRaw<{ money: DbInt; sales: DbInt; discounts: DbInt; items: DbInt }[]>`
+      SELECT SUM(s.total) AS money, COUNT(*) AS sales, SUM(s.discount) AS discounts,
+             (SELECT SUM(si.quantity) FROM "SaleItem" si JOIN "Sale" s ON s.id = si."saleId"
+              WHERE s.status = 'COMPLETED' AND ${inRange}) AS items
+      FROM "Sale" s WHERE s.status = 'COMPLETED' AND ${inRange}`,
+    prisma.$queryRaw<{ method: PaymentMethod; sales: DbInt; money: DbInt }[]>`
+      SELECT s."paymentMethod" AS method, COUNT(*) AS sales, SUM(s.total) AS money
+      FROM "Sale" s WHERE s.status = 'COMPLETED' AND ${inRange}
+      GROUP BY 1 ORDER BY 3 DESC, 1`,
+    prisma.$queryRaw<{ userId: string; name: string; sales: DbInt; items: DbInt; money: DbInt }[]>`
+      WITH s AS (SELECT s.id, s."soldById", s.total FROM "Sale" s
+                 WHERE s.status = 'COMPLETED' AND ${inRange}),
+           i AS (SELECT si."saleId", SUM(si.quantity) AS items FROM "SaleItem" si
+                 JOIN s ON s.id = si."saleId" GROUP BY si."saleId")
+      SELECT u.id AS "userId", u.name, COUNT(*) AS sales, SUM(i.items) AS items, SUM(s.total) AS money
+      FROM s JOIN "User" u ON u.id = s."soldById" LEFT JOIN i ON i."saleId" = s.id
+      GROUP BY u.id, u.name ORDER BY 5 DESC, 2`,
+    prisma.$queryRaw<{ productId: string; name: string; quantity: DbInt; money: DbInt }[]>`
+      SELECT p.id AS "productId", p.name, SUM(si.quantity) AS quantity, SUM(si."lineTotal") AS money
+      FROM "SaleItem" si JOIN "Sale" s ON s.id = si."saleId" JOIN "Product" p ON p.id = si."productId"
+      WHERE s.status = 'COMPLETED' AND ${inRange}
+      GROUP BY p.id, p.name ORDER BY 4 DESC, 3 DESC, 2`,
+    prisma.sale.findMany({
+      where: { status: "VOIDED", soldAt: { gte: range.start, lt: range.end } },
+      orderBy: [{ soldAt: "asc" }, { id: "asc" }],
+      take: MAX_LIMIT,
+      select: {
+        id: true,
+        receiptNumber: true,
+        soldAt: true,
+        total: true,
+        voidReason: true,
+        soldBy: { select: { name: true } },
+      },
+    }),
+  ]);
+  const t = totals[0];
+  return {
+    totals: {
+      money: int(t?.money ?? null),
+      salesCount: int(t?.sales ?? null),
+      items: int(t?.items ?? null),
+      discounts: int(t?.discounts ?? null),
+    },
+    payments: payments.map((r) => ({
+      method: r.method,
+      salesCount: int(r.sales),
+      money: int(r.money),
+    })),
+    staff: staff.map((r) => ({
+      userId: r.userId,
+      name: r.name,
+      salesCount: int(r.sales),
+      items: int(r.items),
+      money: int(r.money),
+    })),
+    products: products.map((r) => ({
+      productId: r.productId,
+      name: r.name,
+      quantity: int(r.quantity),
+      money: int(r.money),
+    })),
+    voided: voided.map(({ soldBy, ...v }) => ({ ...v, soldByName: soldBy.name })),
+  };
 }

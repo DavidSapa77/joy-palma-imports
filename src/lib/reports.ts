@@ -1,6 +1,5 @@
-
-import { dateRangeWhere, parseDateRange } from "@/lib/date-filter";
-import { getPeriodRange, toBusinessDate, type DateRange, type PeriodPreset } from "@/lib/dates";
+import { dateRangeWhere, isIsoDate, parseDateRange } from "@/lib/date-filter";
+import { getPeriodRange, toBusinessDate, type DateRange } from "@/lib/dates";
 import { type Access, can, type Permission } from "@/lib/permissions";
 import { RESTOCK_ACTIONS, type RestockAction } from "@/lib/report-math";
 import { REQUEST_STATUS_FILTERS, type RequestStatusFilter } from "@/lib/request-rules";
@@ -12,6 +11,7 @@ import { REQUEST_STATUS_FILTERS, type RequestStatusFilter } from "@/lib/request-
  */
 
 export const REPORT_SLUGS = [
+  "daily",
   "best-sellers",
   "slow-movers",
   "monthly-summary",
@@ -24,7 +24,15 @@ export const REPORT_SLUGS = [
 export type ReportSlug = (typeof REPORT_SLUGS)[number];
 
 export type ReportIcon =
-  "trophy" | "hourglass" | "calendar" | "sun" | "shapes" | "message" | "package" | "users";
+  | "receipt"
+  | "trophy"
+  | "hourglass"
+  | "calendar"
+  | "sun"
+  | "shapes"
+  | "message"
+  | "package"
+  | "users";
 
 export type ReportDefinition = {
   slug: ReportSlug;
@@ -33,12 +41,22 @@ export type ReportDefinition = {
   icon: ReportIcon;
   /** Needed on top of report.revenue (the /reports guard). */
   permission: Permission;
-  /** Which period control the page shows. */
-  periodKind: "range" | "year" | "none";
+  /** "range": the shared period choice; "none": Restock Suggestions (always the last 60 days). */
+  periodKind: "range" | "none";
   defaultPeriod: ReportPeriod;
 };
 
 export const REPORTS: readonly ReportDefinition[] = [
+  {
+    // Client decision (Dec 2026): the end-of-day closing sheet, Owner and Manager.
+    slug: "daily",
+    title: "Daily report",
+    description: "The closing sheet: money, sales, payment methods, staff and products sold.",
+    icon: "receipt",
+    permission: "report.staff",
+    periodKind: "range",
+    defaultPeriod: "daily",
+  },
   {
     slug: "best-sellers",
     title: "Best Sellers",
@@ -46,7 +64,7 @@ export const REPORTS: readonly ReportDefinition[] = [
     icon: "trophy",
     permission: "report.revenue",
     periodKind: "range",
-    defaultPeriod: "thisMonth",
+    defaultPeriod: "monthly",
   },
   {
     slug: "slow-movers",
@@ -55,7 +73,7 @@ export const REPORTS: readonly ReportDefinition[] = [
     icon: "hourglass",
     permission: "report.revenue",
     periodKind: "range",
-    defaultPeriod: "last90Days",
+    defaultPeriod: "monthly",
   },
   {
     slug: "monthly-summary",
@@ -64,7 +82,7 @@ export const REPORTS: readonly ReportDefinition[] = [
     icon: "calendar",
     permission: "report.revenue",
     periodKind: "range",
-    defaultPeriod: "last12Months",
+    defaultPeriod: "yearly",
   },
   {
     slug: "seasonality",
@@ -72,8 +90,8 @@ export const REPORTS: readonly ReportDefinition[] = [
     description: "Which months each product sells in.",
     icon: "sun",
     permission: "report.revenue",
-    periodKind: "year",
-    defaultPeriod: "last12Months",
+    periodKind: "range",
+    defaultPeriod: "yearly",
   },
   {
     slug: "categories",
@@ -82,7 +100,7 @@ export const REPORTS: readonly ReportDefinition[] = [
     icon: "shapes",
     permission: "report.revenue",
     periodKind: "range",
-    defaultPeriod: "thisMonth",
+    defaultPeriod: "monthly",
   },
   {
     slug: "most-requested",
@@ -91,7 +109,7 @@ export const REPORTS: readonly ReportDefinition[] = [
     icon: "message",
     permission: "request.view",
     periodKind: "range",
-    defaultPeriod: "last90Days",
+    defaultPeriod: "monthly",
   },
   {
     slug: "restock-suggestions",
@@ -100,7 +118,7 @@ export const REPORTS: readonly ReportDefinition[] = [
     icon: "package",
     permission: "report.revenue",
     periodKind: "none",
-    defaultPeriod: "thisMonth",
+    defaultPeriod: "monthly",
   },
   {
     slug: "staff-activity",
@@ -109,7 +127,7 @@ export const REPORTS: readonly ReportDefinition[] = [
     icon: "users",
     permission: "report.staff",
     periodKind: "range",
-    defaultPeriod: "thisMonth",
+    defaultPeriod: "monthly",
   },
 ];
 
@@ -128,36 +146,158 @@ export function reportsFor(role: Access | null | undefined): ReportDefinition[] 
 }
 
 // ---------------------------------------------------------------------------
-// Period picker (UI spec §4.13)
+// Period (client decision, Dec 2026): the same simple choice on every report.
 
-export const REPORT_PERIODS = [
-  "thisWeek",
-  "thisMonth",
-  "lastMonth",
-  "thisQuarter",
-  "thisYear",
-  "last12Months",
-  "last90Days",
-  "custom",
-] as const;
+export const REPORT_PERIODS = ["daily", "weekly", "monthly", "yearly", "custom"] as const;
 export type ReportPeriod = (typeof REPORT_PERIODS)[number];
 
 export const REPORT_PERIOD_LABELS: Readonly<Record<ReportPeriod, string>> = {
-  thisWeek: "This week",
-  thisMonth: "This month",
-  lastMonth: "Last month",
-  thisQuarter: "This quarter",
-  thisYear: "This year",
-  last12Months: "Last 12 months",
-  last90Days: "Last 90 days",
+  daily: "Daily",
+  weekly: "Weekly",
+  monthly: "Monthly",
+  yearly: "Yearly",
   custom: "Custom",
 };
+
+const MONTHS_LONG = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+type Ymd = { y: number; m: number; d: number };
+const ymd = (iso: string): Ymd => {
+  const [y, m, d] = iso.split("-").map(Number);
+  return { y: y!, m: m!, d: d! };
+};
+/** Calendar arithmetic on plain dates (overflow rolls over: month 13 → next January). */
+const isoOf = (y: number, m: number, d: number) =>
+  new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+const shortDay = (iso: string, withYear = true) => {
+  const { y, m, d } = ymd(iso);
+  return `${d} ${MONTHS_LONG[m - 1]!.slice(0, 3)}${withYear ? ` ${y}` : ""}`;
+};
+
+/**
+ * The calendar days a period covers, inclusive ("yyyy-MM-dd"): the day, the
+ * Monday–Sunday week, the month or the year that contains `date`.
+ */
+export function periodBounds(
+  period: Exclude<ReportPeriod, "custom">,
+  date: string,
+): { from: string; to: string } {
+  const { y, m, d } = ymd(date);
+  switch (period) {
+    case "daily":
+      return { from: date, to: date };
+    case "weekly": {
+      const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); // 0 = Sunday
+      const back = (weekday + 6) % 7; // days since Monday
+      return { from: isoOf(y, m, d - back), to: isoOf(y, m, d - back + 6) };
+    }
+    case "monthly":
+      return { from: isoOf(y, m, 1), to: isoOf(y, m + 1, 0) };
+    case "yearly":
+      return { from: isoOf(y, 1, 1), to: isoOf(y, 12, 31) };
+  }
+}
+
+/** The same period one step earlier (-1) or later (+1): previous day, week, month or year. */
+export function shiftPeriodDate(
+  period: Exclude<ReportPeriod, "custom">,
+  date: string,
+  step: -1 | 1,
+): string {
+  const { y, m, d } = ymd(date);
+  switch (period) {
+    case "daily":
+      return isoOf(y, m, d + step);
+    case "weekly":
+      return isoOf(y, m, d + 7 * step);
+    case "monthly":
+      return isoOf(y, m + step, 1);
+    case "yearly":
+      return isoOf(y + step, 1, 1);
+  }
+}
+
+/** The days a report's choices cover (custom: the typed range). */
+export function reportBounds(
+  params: Pick<ReportParams, "period" | "date" | "from" | "to">,
+  today: string,
+): { from: string; to: string } {
+  if (params.period === "custom") return { from: params.from, to: params.to || today };
+  return periodBounds(params.period, params.date || today);
+}
+
+/**
+ * The heading for a period: "Friday 5 December 2026", "Week of 30 Nov – 6 Dec 2026",
+ * "December 2026", "2026", "1 Nov – 15 Nov 2026".
+ */
+export function periodLabel(
+  params: Pick<ReportParams, "period" | "date" | "from" | "to">,
+  today: string,
+): string {
+  const { from, to } = reportBounds(params, today);
+  const f = ymd(from);
+  switch (params.period) {
+    case "daily":
+      return `${WEEKDAYS[new Date(Date.UTC(f.y, f.m - 1, f.d)).getUTCDay()]} ${f.d} ${MONTHS_LONG[f.m - 1]} ${f.y}`;
+    case "weekly":
+      return `Week of ${shortDay(from, false)} – ${shortDay(to)}`;
+    case "monthly":
+      return `${MONTHS_LONG[f.m - 1]} ${f.y}`;
+    case "yearly":
+      return String(f.y);
+    case "custom":
+      return from === to ? shortDay(from) : `${shortDay(from)} – ${shortDay(to)}`;
+  }
+}
+
+/**
+ * The period as the start of a sentence: "On 5 December 2026", "In the week of
+ * 30 Nov – 6 Dec 2026", "In November 2026", "In 2026", "From 1 Nov to 15 Nov 2026".
+ */
+export function periodPhrase(
+  params: Pick<ReportParams, "period" | "date" | "from" | "to">,
+  today: string,
+): string {
+  const { from, to } = reportBounds(params, today);
+  const f = ymd(from);
+  switch (params.period) {
+    case "daily":
+      return `On ${f.d} ${MONTHS_LONG[f.m - 1]} ${f.y}`;
+    case "weekly":
+      return `In the week of ${shortDay(from, false)} – ${shortDay(to)}`;
+    case "monthly":
+      return `In ${MONTHS_LONG[f.m - 1]} ${f.y}`;
+    case "yearly":
+      return `In ${f.y}`;
+    case "custom":
+      return from === to ? `On ${shortDay(from)}` : `From ${shortDay(from)} to ${shortDay(to)}`;
+  }
+}
 
 export const BEST_SELLER_SORT_PARAMS = ["quantity", "revenue", "profit"] as const;
 export type BestSellerSortParam = (typeof BEST_SELLER_SORT_PARAMS)[number];
 
 export type ReportParams = {
   period: ReportPeriod;
+  /**
+   * Daily / Weekly / Monthly / Yearly: a day in the period ("yyyy-MM-dd"), or
+   * "" for today (the default, left out of the URL).
+   */
+  date: string;
   /** Custom range, inclusive "yyyy-MM-dd" (lib/date-filter.ts); "" otherwise. */
   from: string;
   to: string;
@@ -167,9 +307,7 @@ export type ReportParams = {
   sort: BestSellerSortParam;
   status: RequestStatusFilter | "ALL";
   action: RestockAction | "";
-  /** Seasonality: a calendar year, or 0 for the last 12 months. */
-  year: number;
-  /** "Show all" rows of a long report (`?show=all`); otherwise only the top ones (REPORT_PREVIEW_ROWS). */
+  /** "Show all" rows (`?show=all`); otherwise only the top ones (REPORT_PREVIEW_ROWS). */
   showAll: boolean;
 };
 
@@ -209,14 +347,9 @@ export function parseReportParams(
     }
   }
   const category = text(input.category);
-  const yearText = text(input.year);
-  const thisYear = Number(today.slice(0, 4));
-  const year =
-    /^\d{4}$/.test(yearText) && Number(yearText) >= 2000 && Number(yearText) <= thisYear
-      ? Number(yearText)
-      : 0;
   return {
     period,
+    date: period === "custom" ? "" : anchorDate(input, today),
     from,
     to,
     reset,
@@ -224,25 +357,37 @@ export function parseReportParams(
     sort: oneOf(BEST_SELLER_SORT_PARAMS, input.sort, "quantity"),
     status: oneOf([...REQUEST_STATUS_FILTERS, "ALL"] as const, input.status, "OPEN"),
     action: oneOf([...RESTOCK_ACTIONS, ""] as const, input.action, ""),
-    year,
-    showAll: hasRowPreview(report) && text(input.show) === "all",
+    showAll: text(input.show) === "all",
   };
 }
 
+/**
+ * The day the period is built around: ?date=yyyy-MM-dd, or (from the month and
+ * year pickers) ?month=yyyy-MM / ?year=yyyy. Unusable or future dates mean
+ * today, written "" so the URL stays short.
+ */
+function anchorDate(input: Record<string, unknown>, today: string): string {
+  const date = text(input.date);
+  const month = text(input.month);
+  const year = text(input.year);
+  const candidate = isIsoDate(date)
+    ? date
+    : /^\d{4}-\d{2}$/.test(month) && isIsoDate(`${month}-01`)
+      ? `${month}-01`
+      : /^\d{4}$/.test(year) && Number(year) >= 2000
+        ? `${year}-01-01`
+        : "";
+  return candidate && candidate < today ? candidate : "";
+}
+
 // ---------------------------------------------------------------------------
-// Long lists on slow connections (Task 10.3)
+// Short tables (client decision, Dec 2026)
 
 /**
- * Restock Suggestions and Most Requested can list hundreds of rows (every
- * product, every requested item). On a slow phone connection the page shows
- * only the top rows unless the user picks "Show all" (kept in the URL as
- * `?show=all`). The CSV export always has every row.
+ * Every report page shows a short table — the top 10 — with "Show all"
+ * (kept in the URL as `?show=all`). The CSV export always has every row.
  */
-export const REPORT_PREVIEW_ROWS = 50;
-
-export function hasRowPreview(report: Pick<ReportDefinition, "slug">): boolean {
-  return report.slug === "restock-suggestions" || report.slug === "most-requested";
-}
+export const REPORT_PREVIEW_ROWS = 10;
 
 /** The rows to render: all of them, or the first REPORT_PREVIEW_ROWS; `hidden` = how many were left out. */
 export function previewRows<T>(rows: T[], showAll: boolean): { shown: T[]; hidden: number } {
@@ -254,25 +399,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The UTC range a report covers (business time zone). */
 export function reportRange(
-  params: Pick<ReportParams, "period" | "from" | "to">,
+  params: Pick<ReportParams, "period" | "date" | "from" | "to">,
   timeZone: string,
-  { now = new Date(), today }: { now?: Date; today: string },
+  { today }: { now?: Date; today: string },
 ): DateRange {
   if (params.period === "custom") {
     const where = dateRangeWhere(params, { timeZone, today });
     if (where) return { start: where.gte, end: where.lt };
-    return getPeriodRange("thisMonth", timeZone, { now });
   }
-  if (params.period === "last90Days") {
-    // The 90 business days up to and including today.
-    const d = toBusinessDate(now, timeZone);
-    const iso = (x: Date) => x.toISOString().slice(0, 10);
-    return getPeriodRange("custom", timeZone, {
-      from: iso(new Date(Date.UTC(d.year, d.month - 1, d.day - 89))),
-      to: iso(new Date(Date.UTC(d.year, d.month - 1, d.day))),
-    });
-  }
-  return getPeriodRange(params.period satisfies PeriodPreset, timeZone, { now });
+  const { from, to } =
+    params.period === "custom"
+      ? periodBounds("monthly", today)
+      : periodBounds(params.period, params.date || today);
+  return getPeriodRange("custom", timeZone, { from, to });
 }
 
 /** Last day of a half-open range, for labels ("1 Nov 2026 – 30 Nov 2026"). */
@@ -298,12 +437,14 @@ export function reportQuery(
     if (next.from) query.set("from", next.from);
     if (next.to) query.set("to", next.to);
   }
-  if (report.periodKind === "year" && next.year) query.set("year", String(next.year));
+  if (report.periodKind === "range" && next.period !== "custom" && next.date) {
+    query.set("date", next.date);
+  }
   if (next.category) query.set("category", next.category);
   if (report.slug === "best-sellers" && next.sort !== "quantity") query.set("sort", next.sort);
   if (report.slug === "most-requested" && next.status !== "OPEN") query.set("status", next.status);
   if (report.slug === "restock-suggestions" && next.action) query.set("action", next.action);
-  if (hasRowPreview(report) && next.showAll) query.set("show", "all");
+  if (next.showAll) query.set("show", "all");
   const textQuery = query.toString();
   return textQuery ? `?${textQuery}` : "";
 }

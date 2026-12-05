@@ -34,13 +34,18 @@ export async function GET(
   const today = businessToday(now, settings.timeZone);
   const searchParams = Object.fromEntries(new URL(request.url).searchParams);
   const choices = parseReportParams(report, searchParams, { today });
-  const { data, range, access } = await loadReport(report, choices, {
-    ...viewer,
-    timeZone: settings.timeZone,
-    now,
-    today,
-    leadTimeDays: settings.importLeadTimeDays,
-  });
+  const { data, range, access } = await loadReport(
+    report,
+    choices,
+    {
+      ...viewer,
+      timeZone: settings.timeZone,
+      now,
+      today,
+      leadTimeDays: settings.importLeadTimeDays,
+    },
+    { withAdvice: false },
+  );
 
   const csv = reportCsv(data, access, {
     currencyCode: settings.currencyCode,

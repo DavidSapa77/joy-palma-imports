@@ -146,7 +146,7 @@ test("a day in the shop: product, staff, restock, sale, request, void, reports, 
   const viewer = await asUser(browser, e2eUsers.role("VIEWER"), E2E_PASSWORD);
   await expect(viewer).toHaveURL("/dashboard");
   const bestSellers = async () => {
-    await viewer.goto("/reports/best-sellers?period=thisWeek");
+    await viewer.goto("/reports/best-sellers?period=weekly");
     await expect(viewer.getByTestId("report-skeleton")).toHaveCount(0, { timeout: 15_000 });
     return viewer.getByTestId("report-table-card").getByRole("link", { name: product });
   };
@@ -164,7 +164,7 @@ test("a day in the shop: product, staff, restock, sale, request, void, reports, 
 
   // --- 6. Viewer: the report leaves the voided sale out; the request counts ---
   await expect(await bestSellers()).toHaveCount(0);
-  await viewer.goto("/reports/most-requested?period=thisWeek");
+  await viewer.goto("/reports/most-requested?period=weekly");
   await expect(viewer.getByTestId("report-skeleton")).toHaveCount(0, { timeout: 15_000 });
   await expect(viewer.getByTestId("report-table-card")).toContainText(missingItem);
 

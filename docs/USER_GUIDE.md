@@ -383,9 +383,26 @@ The Dashboard opens when you sign in.
 
 Go to **Reports** and tap a report. At the top of every report:
 
-- **Period picker:** This week, This month, Last month, This quarter, This year, Last 12 months, Last 90 days, or **Custom** (choose your own dates).
-- **Export CSV:** downloads the full list as a file that opens in Excel or Google Sheets.
-- **Print:** prints the report, or saves it as a PDF.
+- **Period:** **Daily**, **Weekly**, **Monthly**, **Yearly** or **Custom** (choose your own dates). Use **← Previous** and **Next →**, or pick a day, month or year and tap **Show**.
+- **Export CSV:** downloads the full data as a file that opens in Excel or Google Sheets.
+- **Print:** prints the report on one page, or saves it as a PDF.
+
+Every report reads the same way, top to bottom:
+
+1. **Summary:** two or three sentences, for example *"In November 2026 you sold 412 items for ₵48,300.00. Braiding hair was your best seller with 68 sold."*
+2. **One chart.**
+3. **One table** with the top 10. Tap **Show all** to see every row.
+4. **Suggestions:** two or three things to do, for example *"Bring more Braiding hair — best seller and only 3 left."* They come from simple rules on your own figures. Use them as advice, and decide yourself.
+
+#### Daily report (closing the day)
+
+Owner and managers. The first report on the Reports page. It opens on **today**; pick another day with **← Previous** or the date box.
+
+- **Money from sales**, **number of sales** and **items sold** for the day.
+- Totals **by payment method** (cash, mobile money…) and **by staff member**: count the cash drawer against the Cash line.
+- **Products sold**, with quantity and money.
+- **Voided sales** are listed separately and are **not** in the totals.
+- Tap **Print** at closing time: it fits on one page.
 
 ![Reports page](images/user-guide/reports.png)
 
@@ -430,7 +447,7 @@ It also looks ahead by your **Import lead time** for busy seasons.
 
 **Always read the reason line** under each product's name, for example *"Sold 18 in the last 60 days, 4 in stock (~13 days), 2 open requests"*. It tells you **why** the app suggests the action. You know things the app doesn't: a supplier problem, a price change, a one-off big order. Use the suggestion as advice, and decide yourself.
 
-Use **Suggested action** at the top to show only one kind, for example only **Import more**. Long lists show the **top 50**; tap **Show all** to see every product. Export CSV always includes every product.
+Use **Suggested action** at the top to show only one kind, for example only **Import more**. Long lists show the **top 10**; tap **Show all** to see every product. Export CSV always includes every product.
 
 ![Restock Suggestions report](images/user-guide/restock.png)
 
@@ -438,7 +455,7 @@ Use **Suggested action** at the top to show only one kind, for example only **Im
 
 #### Seasonality
 
-A colour grid: products down the side, months across the top. **Darker means more sold.** Choose **Last 12 months** or a year.
+A colour grid: products down the side, months across the top. **Darker means more sold.** It shows the year by default; use the period choice for another year.
 
 - **Use it to:** see which months each product sells in, for example school items in August or fans in the hot season. Order early so goods arrive before the busy month.
 
@@ -466,7 +483,7 @@ Owner and managers: tap **Staff** in the menu.
 
 ### A simple routine
 
-- **Every day:** look at the Dashboard: today's sales, low stock, and requests.
+- **Every day:** look at the Dashboard: today's sales, low stock, and requests. At closing, print the **Daily report**.
 - **Every week:** check **Restock Suggestions** (and read the reasons) and **Most Requested**.
 - **Before placing an order:** check **Best Sellers** and **Seasonality** for the coming months, and **Slow Movers** for what to stop buying.
 - **Every month:** **Monthly Summary**, exported for your records.

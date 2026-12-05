@@ -156,7 +156,9 @@ test("Viewer: cost and profit allowed, staff activity never sent", async ({ page
     }
   }
   expect(sawCost).toBe(true); // the check itself works: Viewers do get cost figures
-  expect((await page.request.get("/reports/staff-activity")).status()).toBe(403);
-  expect((await page.request.get("/reports/staff-activity/export")).status()).toBe(403);
+  for (const slug of ["staff-activity", "daily"]) {
+    expect((await page.request.get(`/reports/${slug}`)).status(), slug).toBe(403);
+    expect((await page.request.get(`/reports/${slug}/export`)).status(), slug).toBe(403);
+  }
   expect((await page.request.get("/admin/users")).status()).toBe(403);
 });

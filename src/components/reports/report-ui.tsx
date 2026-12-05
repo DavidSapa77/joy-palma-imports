@@ -4,9 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  periodBounds,
   REPORT_PERIOD_LABELS,
   REPORT_PERIODS,
   reportQuery,
+  shiftPeriodDate,
   type ReportDefinition,
   type ReportParams,
 } from "@/lib/reports";
@@ -53,55 +55,155 @@ function KeepChoices({ query, except }: { query: string; except: string[] }) {
   return entries.map(([key, value]) => <input key={key} type="hidden" name={key} value={value} />);
 }
 
-/** Presets (This week … Last 12 months) plus a custom date range. */
+/**
+ * The period choice on every report (client decision, Dec 2026): Daily ·
+ * Weekly · Monthly · Yearly · Custom, then the day / month / year to show
+ * (default: the current one) with Previous / Next, or a From–To range.
+ */
 export function PeriodPicker({
   report,
   params,
   path,
+  today,
 }: {
   report: ReportDefinition;
   params: ReportParams;
   path: string;
+  today: string;
 }) {
-  const presets = REPORT_PERIODS.filter((p) => p !== "custom");
-  const options = presets.map((p) => ({
+  const href = (changes: Partial<ReportParams>) =>
+    `${path}${reportQuery(report, params, { showAll: false, ...changes })}`;
+  const options = REPORT_PERIODS.map((p) => ({
     key: p,
     label: REPORT_PERIOD_LABELS[p],
-    href: `${path}${reportQuery(report, params, { period: p, from: "", to: "" })}`,
+    href:
+      p === "custom"
+        ? href({ period: p, date: "", ...periodBounds("monthly", params.date || today) })
+        : href({ period: p, from: "", to: "" }),
     current: params.period === p,
   }));
-  const custom = params.period === "custom";
-  return (
-    <div className="flex flex-col gap-2 print:hidden">
-      <OptionPills label="Period" options={options} />
-      <details open={custom} className="text-sm">
-        <summary
-          className={cn(
-            "flex min-h-11 w-fit cursor-pointer items-center sm:min-h-0",
-            custom ? "font-medium text-primary" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          Custom range{custom ? " (chosen)" : ""}
-        </summary>
+  const keep = (
+    <KeepChoices
+      query={reportQuery(report, params)}
+      except={["period", "date", "month", "year", "from", "to", "show"]}
+    />
+  );
+  const link =
+    "inline-flex min-h-11 items-center rounded-md border bg-card px-3 text-sm font-medium hover:text-foreground sm:min-h-8";
+
+  if (params.period === "custom") {
+    return (
+      <div className="flex flex-col gap-2 print:hidden" data-testid="period-picker">
+        <OptionPills label="Period" options={options} />
         <form
           method="get"
           action={path}
           aria-label="Custom date range"
-          className="mt-2 flex flex-wrap items-end gap-2"
+          className="flex flex-wrap items-end gap-2"
         >
           <input type="hidden" name="period" value="custom" />
-          <KeepChoices query={reportQuery(report, params)} except={["period", "from", "to"]} />
+          {keep}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="report-from">From</Label>
-            <Input id="report-from" name="from" type="date" defaultValue={params.from} required />
+            <Input
+              id="report-from"
+              name="from"
+              type="date"
+              max={today}
+              defaultValue={params.from}
+              required
+            />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="report-to">To</Label>
-            <Input id="report-to" name="to" type="date" defaultValue={params.to} required />
+            <Input
+              id="report-to"
+              name="to"
+              type="date"
+              max={today}
+              defaultValue={params.to}
+              required
+            />
           </div>
-          <Button type="submit">Apply</Button>
+          <Button type="submit">Show</Button>
         </form>
-      </details>
+      </div>
+    );
+  }
+
+  const period = params.period;
+  const date = params.date || today;
+  const previous = shiftPeriodDate(period, date, -1);
+  const next = shiftPeriodDate(period, date, 1);
+  const hasNext = periodBounds(period, next).from <= today;
+  const unit = { daily: "day", weekly: "week", monthly: "month", yearly: "year" }[period];
+  const thisYear = Number(today.slice(0, 4));
+  return (
+    <div className="flex flex-col gap-2 print:hidden" data-testid="period-picker">
+      <OptionPills label="Period" options={options} />
+      <div className="flex flex-wrap items-end gap-2">
+        <a href={href({ date: previous })} className={link} aria-label={`Previous ${unit}`}>
+          ← Previous
+        </a>
+        <form
+          method="get"
+          action={path}
+          aria-label={`Choose the ${unit}`}
+          className="flex flex-wrap items-end gap-2"
+        >
+          <input type="hidden" name="period" value={period} />
+          {keep}
+          <div className="flex flex-col gap-1.5">
+            {period === "monthly" ? (
+              <>
+                <Label htmlFor="report-month">Month</Label>
+                <Input
+                  id="report-month"
+                  name="month"
+                  type="month"
+                  max={today.slice(0, 7)}
+                  defaultValue={date.slice(0, 7)}
+                />
+              </>
+            ) : period === "yearly" ? (
+              <>
+                <Label htmlFor="report-year">Year</Label>
+                <select
+                  id="report-year"
+                  name="year"
+                  defaultValue={date.slice(0, 4)}
+                  className="h-11 rounded-md border border-input bg-background px-2.5 text-base sm:h-8 sm:text-sm"
+                >
+                  {Array.from({ length: 6 }, (_, i) => thisYear - i).map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : (
+              <>
+                <Label htmlFor="report-date">
+                  {period === "daily" ? "Day" : "A day in the week"}
+                </Label>
+                <Input id="report-date" name="date" type="date" max={today} defaultValue={date} />
+              </>
+            )}
+          </div>
+          <Button type="submit" variant="outline">
+            Show
+          </Button>
+        </form>
+        {hasNext && (
+          <a
+            href={href({ date: next >= today ? "" : next })}
+            className={link}
+            aria-label={`Next ${unit}`}
+          >
+            Next →
+          </a>
+        )}
+      </div>
     </div>
   );
 }

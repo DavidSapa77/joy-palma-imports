@@ -300,6 +300,17 @@
   .report-print [data-slot="card"] {
     box-shadow: none;
     break-inside: avoid;
+    /* One page (client decision, Dec 2026): tighter cards, smaller charts. */
+    gap: 0.25rem;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+  .report-print,
+  .report-print > div {
+    gap: 0.5rem !important;
+  }
+  .report-print [data-chart="bar"] {
+    max-height: 13rem;
   }
   .report-print .report-scroll {
     overflow: visible !important;

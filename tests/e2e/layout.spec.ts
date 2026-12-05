@@ -15,6 +15,7 @@ import { signIn } from "./helpers";
 
 const WIDTHS = [360, 390, 768, 1280] as const;
 const REPORTS = [
+  "daily",
   "best-sellers",
   "slow-movers",
   "monthly-summary",

@@ -154,7 +154,9 @@ Every user still has a role (required when the user is created), and the matrix 
 - Revenue trend chart (last 30 days, last 12 months).
 
 **F8 — Reports & insights**
-- **Best sellers:** ranked by quantity sold and by revenue for a chosen period (this week, this month, last month, this quarter, this year, custom range).
+- **Simple one-page reports (client decision, Dec 2026):** every report has the period choice **Daily** (pick a day, default today), **Weekly** (Monday–Sunday), **Monthly**, **Yearly** or **Custom**, in the business time zone and in the URL. Each report is one page: a 2–3 sentence plain-English summary from the data, one chart, one short table (top 10 + "Show all") and 2–3 rule-based suggestions (no AI; from the report queries and restock logic, e.g. "Bring more X — best seller and only 3 left", "X hasn't sold in 120 days — consider a discount", "X was asked for 7 times — think about stocking it"). No long lists of every sale; CSV export has the full data. Prints as one clean page. Restock Suggestions has no period (always the last 60 days).
+- **Daily report** (first in the hub; Owner/Manager, `report.staff`): the end-of-day closing sheet — business name and date; money from sales, number of sales, items sold; totals by payment method and by staff member; products sold (quantity, money); voided sales listed separately and not in the totals.
+- **Best sellers:** ranked by quantity sold, revenue or profit for the chosen period.
 - **Slow movers / dead stock:** products with high stock and few or no sales in the period; days since last sale.
 - **Sell-through rate:** units sold ÷ units received in the period.
 - **Monthly summary:** revenue, cost of goods sold, gross profit, margin %, per month and per product. Per-month totals are **after discounts**; per-product profit is **before discounts** (discounts apply to the whole sale) — the UI labels each figure accordingly.
@@ -163,6 +165,7 @@ Every user still has a role (required when the user is created), and the matrix 
 - **Most requested:** customer requests ranked by count.
 - **Restock suggestions:** products ranked by a simple score combining sales velocity, stock remaining (days of stock left) and request count.
 - **Staff activity:** sales recorded per staff member (Owner/Manager). Names link to the Staff page (F11).
+- Defaults: Daily report → today; Monthly Summary and Seasonality → this year; every other report → this month.
 
 **F11 — Staff page (client decision, Dec 2026; Owner/Manager, `report.staff`)**
 - Lists every user (name, role, active/deactivated) with today's number of sales and sales total, refreshed automatically every 30 seconds while open and when the window gets focus.

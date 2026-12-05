@@ -229,6 +229,9 @@ describe("report CSV export", () => {
     for (const report of ["best-sellers", "restock-suggestions", "most-requested"]) {
       expect((await exportCsv(report)).status).toBe(403);
     }
+    // The Daily report is for the Owner and Manager.
+    signInAs("VIEWER");
+    expect((await exportCsv("daily")).status).toBe(403);
     mocks.session = null;
     expect((await exportCsv("best-sellers")).status).toBe(401);
     signInAs("OWNER");

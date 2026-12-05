@@ -205,3 +205,39 @@ describe("reportCsv", () => {
     ]);
   });
 });
+
+describe("reportCsv daily", () => {
+  it("lists totals, payment methods, staff, products and voided sales in sections", () => {
+    const csv = reportCsv(
+      {
+        slug: "daily",
+        daily: {
+          totals: { money: 125000, salesCount: 3, items: 7, discounts: 500 },
+          payments: [{ method: "MOBILE_MONEY", salesCount: 1, money: 45000 }],
+          staff: [{ name: "Ama", salesCount: 3, items: 7, money: 125000 }],
+          products: [{ name: "Fan", quantity: 3, money: 65500 }],
+          voided: [
+            {
+              receiptNumber: "R-0002",
+              soldAt: new Date("2026-12-02T10:00:00Z"),
+              soldByName: "Kofi",
+              total: 5000,
+              voidReason: "Wrong item",
+            },
+          ],
+        },
+      },
+      FULL,
+      OPTIONS,
+    );
+    expect(lines(csv)).toEqual([
+      "Section,Name,Sales,Items,Money (GHS),Note",
+      "Total,Completed sales,3,7,1250.00,",
+      "Total,Discounts given,,,5.00,",
+      "Payment method,Mobile Money,1,,450.00,",
+      "Staff,Ama,3,7,1250.00,",
+      "Product (before discounts),Fan,,3,655.00,",
+      "Voided (not in totals),R-0002,,,50.00,Kofi — Wrong item",
+    ]);
+  });
+});

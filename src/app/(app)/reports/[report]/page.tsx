@@ -16,6 +16,8 @@ import {
   canOpenReport,
   lastDayOf,
   parseReportParams,
+  periodLabel,
+  periodPhrase,
   reportBySlug,
   reportQuery,
   reportRange,
@@ -25,7 +27,6 @@ import {
 import { guardRoute } from "@/lib/route-guard.server";
 import { businessToday } from "@/lib/dates";
 import { listCategoryOptions } from "@/server/queries/categories";
-import { seasonalityRange } from "@/server/queries/reports";
 import { getFormatters, getSettings } from "@/server/queries/settings";
 import { loadReport, type LoadReportContext } from "@/server/reports/load-report";
 
@@ -39,24 +40,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${report?.title ?? "Report"} · Reports · Joy Palma Imports` };
 }
 
-/** The range the page covers, for its subtitle; null for Restock Suggestions (always 60 days). */
-function coveredRange(
-  report: ReportDefinition,
-  choices: ReportParams,
-  timeZone: string,
-  now: Date,
-  today: string,
-): DateRange | null {
-  if (report.periodKind === "none") return null;
-  if (report.periodKind === "year") {
-    return seasonalityRange(choices.year ? { year: choices.year } : "last12Months", timeZone, now);
-  }
-  return reportRange(choices, timeZone, { now, today });
-}
-
 /**
- * One page per report (UI spec §4.13): period picker (in the URL), chart,
- * table, Export CSV (report.export) and Print. The data streams in its own
+ * One page per report (UI spec §4.13; client decision, Dec 2026): the period
+ * choice (Daily · Weekly · Monthly · Yearly · Custom, in the URL), then a short
+ * one-page document — summary, chart, top-10 table, suggestions — with
+ * Export CSV (report.export, every row) and Print (that one page). The data streams in its own
  * <Suspense>, so the header and controls show at once with a skeleton below.
  * Who may open which report: lib/reports.ts canOpenReport (Staff Activity
  * needs report.staff, Most Requested request.view) — checked here and again
@@ -74,10 +62,12 @@ export default async function ReportPage({ params, searchParams }: Props) {
   const choices = parseReportParams(report, await searchParams, { today });
   const path = `/reports/${report.slug}`;
   const query = reportQuery(report, choices);
-  const range = coveredRange(report, choices, settings.timeZone, now, today);
-  const rangeLabel = range
-    ? `${formatDate(range.start, settings.timeZone)} – ${formatDate(lastDayOf(range), settings.timeZone)}`
-    : "Last 60 days, looking ahead to seasonal peaks";
+  const range: DateRange | null =
+    report.periodKind === "none" ? null : reportRange(choices, settings.timeZone, { now, today });
+  const rangeLabel =
+    report.periodKind === "none"
+      ? "Last 60 days, looking ahead to seasonal peaks (this report always uses the latest figures)"
+      : periodLabel(choices, today);
   const ctx: LoadReportContext = {
     ...accessOf(user),
     timeZone: settings.timeZone,
@@ -98,8 +88,12 @@ export default async function ReportPage({ params, searchParams }: Props) {
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="hidden text-xs text-muted-foreground print:block">
-              {settings.businessName} · printed {formatDate(now, settings.timeZone)}
+            <p className="hidden text-sm font-semibold print:block" data-testid="print-business">
+              {settings.businessName}
+              <span className="font-normal text-muted-foreground">
+                {" "}
+                · printed {formatDate(now, settings.timeZone)}
+              </span>
             </p>
             <h2 className="text-lg font-semibold">{report.title}</h2>
             <p className="text-sm text-muted-foreground">{report.description}</p>
@@ -120,7 +114,7 @@ export default async function ReportPage({ params, searchParams }: Props) {
           </div>
         </div>
         {report.periodKind === "range" && (
-          <PeriodPicker report={report} params={choices} path={path} />
+          <PeriodPicker report={report} params={choices} path={path} today={today} />
         )}
         {choices.reset && (
           <p className="text-sm text-warning-text" role="status" data-testid="period-reset">
@@ -130,7 +124,14 @@ export default async function ReportPage({ params, searchParams }: Props) {
       </div>
 
       <Suspense key={query} fallback={<ReportSkeleton />}>
-        <ReportBody report={report} choices={choices} path={path} ctx={ctx} range={range} />
+        <ReportBody
+          report={report}
+          choices={choices}
+          path={path}
+          ctx={ctx}
+          range={range}
+          phrase={periodPhrase(choices, today)}
+        />
       </Suspense>
     </div>
   );
@@ -142,12 +143,14 @@ async function ReportBody({
   path,
   ctx,
   range,
+  phrase,
 }: {
   report: ReportDefinition;
   choices: ReportParams;
   path: string;
   ctx: LoadReportContext;
   range: DateRange | null;
+  phrase: string;
 }) {
   const needsCategories =
     report.slug === "best-sellers" ||
@@ -171,7 +174,7 @@ async function ReportBody({
         fromDate={range ? iso(range.start) : ""}
         toDate={range ? iso(lastDayOf(range)) : ""}
         leadTimeDays={ctx.leadTimeDays}
-        thisYear={Number(ctx.today.slice(0, 4))}
+        phrase={phrase}
       />
     </div>
   );

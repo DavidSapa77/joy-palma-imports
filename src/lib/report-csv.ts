@@ -1,4 +1,4 @@
-import type { RequestStatus, Role } from "@prisma/client";
+import type { PaymentMethod, RequestStatus, Role } from "@prisma/client";
 
 import { toCsv, type CsvValue } from "@/lib/csv";
 import { toBusinessDate } from "@/lib/dates";
@@ -6,6 +6,7 @@ import { formatDecimal } from "@/lib/money";
 import { ROLE_LABELS } from "@/lib/permissions";
 import { RESTOCK_ACTION_LABELS, type RestockAction } from "@/lib/report-math";
 import { REQUEST_STATUS_LABELS, REQUEST_STATUSES } from "@/lib/request-rules";
+import { PAYMENT_METHOD_LABELS } from "@/lib/sale-rules";
 
 /**
  * Report CSV exports (UI spec §4.13, "Export CSV"). Pure: the export route
@@ -102,7 +103,22 @@ type Staff = {
   voidsPerformed: number;
 };
 
+type Daily = {
+  totals: { money: number; salesCount: number; items: number; discounts: number };
+  payments: readonly { method: PaymentMethod; salesCount: number; money: number }[];
+  staff: readonly { name: string; salesCount: number; items: number; money: number }[];
+  products: readonly { name: string; quantity: number; money: number }[];
+  voided: readonly {
+    receiptNumber: string;
+    soldAt: Date;
+    soldByName: string;
+    total: number;
+    voidReason: string | null;
+  }[];
+};
+
 export type CsvReport =
+  | { slug: "daily"; daily: Daily }
   | { slug: "best-sellers"; rows: readonly BestSeller[] }
   | { slug: "slow-movers"; rows: readonly SlowMover[] }
   | {
@@ -130,6 +146,56 @@ export function reportCsv(report: CsvReport, access: CsvAccess, options: CsvOpti
   const cur = options.currencyCode;
   const profit = access.profit;
   switch (report.slug) {
+    case "daily": {
+      // The whole closing sheet in one table: a "Section" column says which part each row is.
+      const d = report.daily;
+      return toCsv(
+        ["Section", "Name", "Sales", "Items", `Money (${cur})`, "Note"],
+        [
+          [
+            "Total",
+            "Completed sales",
+            d.totals.salesCount,
+            d.totals.items,
+            money(d.totals.money),
+            "",
+          ],
+          ["Total", "Discounts given", "", "", money(d.totals.discounts), ""],
+          ...d.payments.map((p): CsvValue[] => [
+            "Payment method",
+            PAYMENT_METHOD_LABELS[p.method],
+            p.salesCount,
+            "",
+            money(p.money),
+            "",
+          ]),
+          ...d.staff.map((s): CsvValue[] => [
+            "Staff",
+            s.name,
+            s.salesCount,
+            s.items,
+            money(s.money),
+            "",
+          ]),
+          ...d.products.map((p): CsvValue[] => [
+            "Product (before discounts)",
+            p.name,
+            "",
+            p.quantity,
+            money(p.money),
+            "",
+          ]),
+          ...d.voided.map((v): CsvValue[] => [
+            "Voided (not in totals)",
+            v.receiptNumber,
+            "",
+            "",
+            money(v.total),
+            `${v.soldByName}${v.voidReason ? ` — ${v.voidReason}` : ""}`,
+          ]),
+        ],
+      );
+    }
     case "best-sellers":
       return toCsv(
         [

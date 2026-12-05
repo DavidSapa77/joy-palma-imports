@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { trendKeyLabel } from "@/lib/dashboard";
 import type { Formatters } from "@/lib/formatters";
 import { ROLE_LABELS } from "@/lib/permissions";
+import { reportSuggestions, reportSummary } from "@/lib/report-insights";
 import { RESTOCK_ACTION_LABELS, RESTOCK_ACTIONS } from "@/lib/report-math";
 import {
   previewRows,
@@ -28,6 +29,7 @@ import {
   type ReportDefinition,
   type ReportParams,
 } from "@/lib/reports";
+import { PAYMENT_METHOD_LABELS } from "@/lib/sale-rules";
 import {
   groupStatusSummary,
   REQUEST_STATUS_FILTER_LABELS,
@@ -39,10 +41,13 @@ import { SLOW_MOVER_MAX_UNITS } from "@/server/queries/reports";
 import type { LoadedReport } from "@/server/reports/load-report";
 
 /**
- * One view per report (UI spec §4.13): chart (where the spec has one), the
- * full table, empty state. Profit and cost columns are rendered only when
- * the loaded rows carry them (server/queries/reports.ts strips them for
- * roles without report.profit / product.cost.view).
+ * One view per report (UI spec §4.13; client decision, Dec 2026): a short
+ * one-page document — (1) a plain-English summary, (2) one chart, (3) one
+ * short table (top 10, "Show all" for the rest), (4) 2–3 suggestions
+ * (lib/report-insights.ts). Filters sit above and are hidden when printing.
+ * Profit and cost columns are rendered only when the loaded rows carry them
+ * (server/queries/reports.ts strips them for roles without report.profit /
+ * product.cost.view).
  */
 
 export type ViewProps = {
@@ -56,7 +61,8 @@ export type ViewProps = {
   fromDate: string;
   toDate: string;
   leadTimeDays: number;
-  thisYear: number;
+  /** "In November 2026", "On 5 December 2026"… for the summary. */
+  phrase: string;
 };
 
 function Section({
@@ -95,9 +101,12 @@ const ProductLink = ({ id, name }: { id: string; name: string }) => (
   </Link>
 );
 
-export function ReportView(props: ViewProps) {
+/** The report's own part (filters, chart, table) between the summary and the suggestions. */
+function Body(props: ViewProps) {
   const { data } = props.loaded;
   switch (data.slug) {
+    case "daily":
+      return <Daily {...props} daily={data.daily} />;
     case "best-sellers":
       return <BestSellers {...props} rows={data.rows} />;
     case "slow-movers":
@@ -117,6 +126,39 @@ export function ReportView(props: ViewProps) {
   }
 }
 
+export function ReportView(props: ViewProps) {
+  const { data, access, advice } = props.loaded;
+  const summary = reportSummary(data, {
+    phrase: props.phrase,
+    money: props.format.money,
+    profit: access.profit,
+    cost: access.cost,
+  });
+  const suggestions = advice ? reportSuggestions(data, advice) : [];
+  return (
+    <>
+      <Card data-testid="report-summary" className="gap-2 py-4">
+        <CardContent>
+          <h3 className="sr-only">Summary</h3>
+          <p className="text-base leading-relaxed">{summary.join(" ")}</p>
+        </CardContent>
+      </Card>
+      <Body {...props} />
+      {suggestions.length > 0 && (
+        <Section testId="report-suggestions" title="Suggestions">
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
+            {suggestions.map((s) => (
+              <li key={s} data-testid="report-suggestion">
+                {s}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+    </>
+  );
+}
+
 type DataOf<S extends LoadedReport["data"]["slug"]> = Extract<LoadedReport["data"], { slug: S }>;
 
 /**
@@ -131,6 +173,7 @@ function RowPreviewToggle({
   path,
   total,
 }: Pick<ViewProps, "report" | "params" | "path"> & { total: number }) {
+  // "Show all 12" for 11–12 rows still makes sense; nothing when the list fits.
   if (total <= REPORT_PREVIEW_ROWS) return null;
   const link =
     "inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-0";
@@ -174,6 +217,7 @@ function BestSellers({
     ...(profit ? [{ key: "profit" as const, label: "By profit" }] : []),
   ];
   const top = rows.slice(0, 10);
+  const { shown } = previewRows(rows, params.showAll);
   const chart = {
     quantity: {
       label: "Units sold",
@@ -218,7 +262,7 @@ function BestSellers({
           />
         )}
       </Section>
-      <Section testId="report-table-card" title={`All products sold (${rows.length})`}>
+      <Section testId="report-table-card" title={`Products sold (${rows.length})`}>
         {rows.length === 0 ? (
           <Empty>No sales in this period.</Empty>
         ) : (
@@ -242,7 +286,7 @@ function BestSellers({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {shown.map((r) => (
                 <tr key={r.productId} className="border-b last:border-0">
                   <td className={tdNum}>{r.rank}</td>
                   <td className={td}>
@@ -260,6 +304,7 @@ function BestSellers({
             </tbody>
           </ScrollTable>
         )}
+        <RowPreviewToggle report={report} params={params} path={path} total={rows.length} />
       </Section>
     </>
   );
@@ -278,9 +323,23 @@ function SlowMovers({
 }: ViewProps & { rows: DataOf<"slow-movers">["rows"] }) {
   const cost = loaded.access.cost;
   const tiedUp = rows.reduce((sum, r) => sum + (r.stockValueAtCost ?? 0), 0);
+  const { shown } = previewRows(rows, params.showAll);
+  const top = rows.slice(0, 10);
   return (
     <>
       <CategoryFilter report={report} params={params} path={path} categories={categories} />
+      <Section testId="report-chart" title="Days without a sale">
+        {top.length === 0 ? (
+          <Empty>Everything in stock is selling.</Empty>
+        ) : (
+          <HorizontalBarChart
+            data={top.map((r) => ({ key: r.productId, label: r.name, value: r.daysSince }))}
+            kind="number"
+            valueLabel="Days without a sale"
+            summary={`Longest without a sale: ${top[0]!.name}, ${top[0]!.daysSince} days.`}
+          />
+        )}
+      </Section>
       <Section
         testId="report-table-card"
         title={`In stock, ${SLOW_MOVER_MAX_UNITS} or fewer sold in the period (${rows.length})`}
@@ -315,7 +374,7 @@ function SlowMovers({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {shown.map((r) => (
                 <tr key={r.productId} className="border-b last:border-0">
                   <td className={td}>
                     <ProductLink id={r.productId} name={r.name} />
@@ -331,6 +390,7 @@ function SlowMovers({
             </tbody>
           </ScrollTable>
         )}
+        <RowPreviewToggle report={report} params={params} path={path} total={rows.length} />
       </Section>
     </>
   );
@@ -438,26 +498,31 @@ function SeasonalityView({
   params,
   path,
   categories,
-  thisYear,
   seasonality,
 }: ViewProps & { seasonality: DataOf<"seasonality">["seasonality"] }) {
-  const { months, rows } = seasonality;
+  const { months } = seasonality;
+  const { shown: rows } = previewRows(seasonality.rows, params.showAll);
   const max = Math.max(0, ...rows.flatMap((r) => r.units));
-  const years = [0, thisYear, thisYear - 1, thisYear - 2];
+  const perMonth = months.map((m, i) => ({
+    key: m,
+    label: trendKeyLabel(m),
+    value: seasonality.rows.reduce((sum, r) => sum + (r.units[i] ?? 0), 0),
+  }));
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <OptionPills
-          label="Year"
-          options={years.map((y) => ({
-            key: String(y),
-            label: y === 0 ? "Last 12 months" : String(y),
-            href: `${path}${reportQuery(report, params, { year: y })}`,
-            current: params.year === y,
-          }))}
-        />
-        <CategoryFilter report={report} params={params} path={path} categories={categories} />
-      </div>
+      <CategoryFilter report={report} params={params} path={path} categories={categories} />
+      <Section testId="report-chart" title="Items sold per month">
+        {seasonality.rows.length === 0 ? (
+          <Empty>No sales in this period.</Empty>
+        ) : (
+          <HorizontalBarChart
+            data={perMonth}
+            kind="number"
+            valueLabel="Items sold"
+            summary="Items sold per month in the period."
+          />
+        )}
+      </Section>
       <Section testId="report-table-card" title="Units sold per product and month">
         {rows.length === 0 ? (
           <Empty>No sales in this period.</Empty>
@@ -520,6 +585,12 @@ function SeasonalityView({
             </div>
           </>
         )}
+        <RowPreviewToggle
+          report={report}
+          params={params}
+          path={path}
+          total={seasonality.rows.length}
+        />
       </Section>
     </>
   );
@@ -527,9 +598,17 @@ function SeasonalityView({
 
 // ---------------------------------------------------------------------------
 
-function Categories({ loaded, format, rows }: ViewProps & { rows: DataOf<"categories">["rows"] }) {
+function Categories({
+  report,
+  params,
+  path,
+  loaded,
+  format,
+  rows,
+}: ViewProps & { rows: DataOf<"categories">["rows"] }) {
   const profit = loaded.access.profit;
-  const withSales = rows.filter((r) => r.revenue > 0);
+  const withSales = rows.filter((r) => r.revenue > 0).slice(0, 10);
+  const { shown } = previewRows(rows, params.showAll);
   return (
     <>
       <Section
@@ -575,7 +654,7 @@ function Categories({ loaded, format, rows }: ViewProps & { rows: DataOf<"catego
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {shown.map((r) => (
               <tr key={r.categoryId ?? "none"} className="border-b last:border-0">
                 <td className={td}>{r.name}</td>
                 <td className={tdNum}>{r.productsSold}</td>
@@ -588,6 +667,7 @@ function Categories({ loaded, format, rows }: ViewProps & { rows: DataOf<"catego
             ))}
           </tbody>
         </ScrollTable>
+        <RowPreviewToggle report={report} params={params} path={path} total={rows.length} />
       </Section>
     </>
   );
@@ -700,6 +780,7 @@ function Restock({
   rows,
 }: ViewProps & { rows: DataOf<"restock-suggestions">["rows"] }) {
   const { shown } = previewRows(rows, params.showAll);
+  const top = rows.slice(0, 10);
   return (
     <>
       <OptionPills
@@ -714,7 +795,19 @@ function Restock({
           current: params.action === o.value,
         }))}
       />
-      <Section testId="report-table-card" title={`Suggestions (${rows.length})`}>
+      <Section testId="report-chart" title="Top 10 by restock score (0–100)">
+        {top.length === 0 ? (
+          <Empty>No suggestions with this action.</Empty>
+        ) : (
+          <HorizontalBarChart
+            data={top.map((r) => ({ key: r.key, label: r.name, value: r.score }))}
+            kind="number"
+            valueLabel="Restock score"
+            summary={`Highest restock score: ${top[0]!.name}, ${top[0]!.score} of 100.`}
+          />
+        )}
+      </Section>
+      <Section testId="report-table-card" title={`Products (${rows.length})`}>
         <p className="text-sm text-muted-foreground">
           Score 0–100 from sales in the last 60 days (50%), how soon stock runs out (30%) and open
           customer requests (20%), looking {leadTimeDays} days ahead for seasonal peaks (import lead
@@ -799,8 +892,15 @@ function Restock({
 
 // ---------------------------------------------------------------------------
 
-function Staff({ format, rows }: ViewProps & { rows: DataOf<"staff-activity">["rows"] }) {
-  const sold = rows.filter((r) => r.revenue > 0);
+function Staff({
+  report,
+  params,
+  path,
+  format,
+  rows,
+}: ViewProps & { rows: DataOf<"staff-activity">["rows"] }) {
+  const sold = rows.filter((r) => r.revenue > 0).slice(0, 10);
+  const { shown } = previewRows(rows, params.showAll);
   return (
     <>
       <Section
@@ -838,7 +938,7 @@ function Staff({ format, rows }: ViewProps & { rows: DataOf<"staff-activity">["r
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {shown.map((r) => (
               <tr key={r.userId} className="border-b last:border-0">
                 <td className={td}>
                   <Link
@@ -868,7 +968,208 @@ function Staff({ format, rows }: ViewProps & { rows: DataOf<"staff-activity">["r
             ))}
           </tbody>
         </ScrollTable>
+        <RowPreviewToggle report={report} params={params} path={path} total={rows.length} />
       </Section>
     </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Daily report: the end-of-day closing sheet (client decision, Dec 2026)
+
+function Daily({
+  report,
+  params,
+  path,
+  format,
+  daily,
+}: ViewProps & { daily: DataOf<"daily">["daily"] }) {
+  const { totals, payments, staff, products, voided } = daily;
+  const { shown } = previewRows(products, params.showAll);
+  return (
+    <>
+      <section
+        aria-label="Totals"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-3"
+        data-testid="daily-totals"
+      >
+        <Total label="Money from sales" testId="daily-money">
+          {format.money(totals.money)}
+        </Total>
+        <Total label="Number of sales" testId="daily-sales">
+          {totals.salesCount.toLocaleString("en-GB")}
+        </Total>
+        <Total label="Items sold" testId="daily-items">
+          {totals.items.toLocaleString("en-GB")}
+        </Total>
+      </section>
+      {totals.discounts > 0 && (
+        <p className="text-sm text-muted-foreground">
+          After {format.money(totals.discounts)} of discounts. Voided sales are not counted.
+        </p>
+      )}
+
+      <Section testId="report-chart" title="Money by payment method">
+        {payments.length === 0 ? (
+          <Empty>No sales in this period.</Empty>
+        ) : (
+          <HorizontalBarChart
+            data={payments.map((p) => ({
+              key: p.method,
+              label: PAYMENT_METHOD_LABELS[p.method],
+              value: p.money,
+            }))}
+            kind="money"
+            valueLabel="Money (after discounts)"
+            summary={`Most money came by ${PAYMENT_METHOD_LABELS[payments[0]!.method]}.`}
+          />
+        )}
+      </Section>
+
+      {totals.salesCount > 0 && (
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2 print:grid-cols-2">
+          <Section testId="daily-payments" title="By payment method">
+            <ScrollTable label="Totals by payment method">
+              <thead>
+                <tr className="border-b">
+                  <th className={th}>Payment</th>
+                  <th className={thNum}>Sales</th>
+                  <th className={thNum}>Money</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payments.map((p) => (
+                  <tr key={p.method} className="border-b last:border-0" data-testid="daily-payment">
+                    <td className={td}>{PAYMENT_METHOD_LABELS[p.method]}</td>
+                    <td className={tdNum}>{p.salesCount}</td>
+                    <td className={tdNum}>{format.money(p.money)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </ScrollTable>
+          </Section>
+          <Section testId="daily-staff" title="By staff member">
+            <ScrollTable label="Totals by staff member">
+              <thead>
+                <tr className="border-b">
+                  <th className={th}>Staff</th>
+                  <th className={thNum}>Sales</th>
+                  <th className={thNum}>Items</th>
+                  <th className={thNum}>Money</th>
+                </tr>
+              </thead>
+              <tbody>
+                {staff.map((s) => (
+                  <tr
+                    key={s.userId}
+                    className="border-b last:border-0"
+                    data-testid="daily-staff-row"
+                  >
+                    <td className={td}>{s.name}</td>
+                    <td className={tdNum}>{s.salesCount}</td>
+                    <td className={tdNum}>{s.items}</td>
+                    <td className={tdNum}>{format.money(s.money)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </ScrollTable>
+          </Section>
+        </div>
+      )}
+
+      <Section testId="report-table-card" title={`Products sold (${products.length})`}>
+        {products.length === 0 ? (
+          <Empty>No products sold in this period.</Empty>
+        ) : (
+          <ScrollTable label="Products sold">
+            <thead>
+              <tr className="border-b">
+                <th className={th}>Product</th>
+                <th className={thNum}>Quantity</th>
+                <th className={thNum}>
+                  Money <Note>before discounts</Note>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((p) => (
+                <tr
+                  key={p.productId}
+                  className="border-b last:border-0"
+                  data-testid="daily-product"
+                >
+                  <td className={td}>
+                    <ProductLink id={p.productId} name={p.name} />
+                  </td>
+                  <td className={tdNum}>{p.quantity.toLocaleString("en-GB")}</td>
+                  <td className={tdNum}>{format.money(p.money)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </ScrollTable>
+        )}
+        <RowPreviewToggle report={report} params={params} path={path} total={products.length} />
+      </Section>
+
+      {voided.length > 0 && (
+        <Section
+          testId="daily-voided"
+          title={`Voided sales (${voided.length}) — not in the totals`}
+        >
+          <ScrollTable label="Voided sales">
+            <thead>
+              <tr className="border-b">
+                <th className={th}>Receipt</th>
+                <th className={th}>Time</th>
+                <th className={th}>Sold by</th>
+                <th className={thNum}>Total</th>
+                <th className={th}>Reason</th>
+              </tr>
+            </thead>
+            <tbody>
+              {voided.map((v) => (
+                <tr key={v.id} className="border-b last:border-0" data-testid="daily-voided-row">
+                  <td className={td}>
+                    <Link
+                      href={`/sales/${v.id}`}
+                      className="inline-flex min-h-11 items-center hover:underline sm:min-h-0"
+                    >
+                      {v.receiptNumber}
+                    </Link>
+                  </td>
+                  <td className={cn(td, "whitespace-nowrap")}>
+                    {params.period === "daily" ? format.time(v.soldAt) : format.dateTime(v.soldAt)}
+                  </td>
+                  <td className={td}>{v.soldByName}</td>
+                  <td className={tdNum}>{format.money(v.total)}</td>
+                  <td className={td}>{v.voidReason ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </ScrollTable>
+        </Section>
+      )}
+    </>
+  );
+}
+
+function Total({
+  label,
+  testId,
+  children,
+}: {
+  label: string;
+  testId: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card className="gap-1 py-4 print:border print:py-2 print:shadow-none">
+      <CardContent className="flex flex-col gap-1">
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <p className="text-2xl font-semibold tabular-nums print:text-lg" data-testid={testId}>
+          {children}
+        </p>
+      </CardContent>
+    </Card>
   );
 }
