@@ -204,7 +204,7 @@ describe("dashboardAccess", () => {
         requests: true,
         recentSales: true,
         newSale: true,
-        receiveStock: true,
+        restock: true,
         logRequest: true,
       });
     }
@@ -217,7 +217,7 @@ describe("dashboardAccess", () => {
       requests: true,
       recentSales: true,
       newSale: false,
-      receiveStock: false,
+      restock: false,
       logRequest: false,
     });
   });
@@ -229,7 +229,7 @@ describe("dashboardAccess", () => {
       requests: false,
       recentSales: false,
       newSale: true,
-      receiveStock: false,
+      restock: false,
       logRequest: true,
     });
   });

@@ -183,7 +183,7 @@ test("Sales Staff sells and prints the receipt; Manager voids it and the stock c
   expect(await stockOf(product.id)).toBe(6);
   await page.goto(`/products/${product.id}`);
   await expect(page.getByTestId("stat-stock-value")).toHaveText("6 in stock");
-  await page.goto(`/stock/movements?productId=${product.id}`);
+  await page.goto(`/products/${product.id}?tab=movements`);
   const voidLinks = page.getByRole("link", { name: receiptNumber }).filter({ visible: true });
   await expect(voidLinks).toHaveCount(2); // the sale and its void
   await expect(voidLinks.first()).toHaveAttribute("href", saleUrl);

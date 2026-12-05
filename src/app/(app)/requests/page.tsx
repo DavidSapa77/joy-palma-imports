@@ -5,7 +5,7 @@ import { MyRequestsToday } from "@/components/requests/my-requests-today";
 import { RequestGroupsList } from "@/components/requests/request-groups-list";
 import { accessOf, can } from "@/lib/permissions";
 import { guardRoute } from "@/lib/route-guard.server";
-import { businessToday } from "@/lib/stock-in-rules";
+import { businessToday } from "@/lib/dates";
 import { parseRequestListParams } from "@/lib/validators/request";
 import {
   listMyRequestsToday,

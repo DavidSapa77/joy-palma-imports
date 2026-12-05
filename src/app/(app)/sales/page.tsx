@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { SalesList } from "@/components/sales/sales-list";
 import { can } from "@/lib/permissions";
 import { guardRoute } from "@/lib/route-guard.server";
-import { businessToday } from "@/lib/stock-in-rules";
+import { businessToday } from "@/lib/dates";
 import { parseSaleListParams } from "@/lib/validators/sale-history";
 import { listSales, listSellers } from "@/server/queries/sales";
 import { getFormatters, getSettings } from "@/server/queries/settings";

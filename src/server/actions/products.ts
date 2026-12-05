@@ -20,6 +20,7 @@ import {
   type ImageChange,
 } from "@/server/products/manage-products";
 import { PRODUCT_IMAGE_MESSAGES, storeProductImage } from "@/server/products/product-images";
+import { getSettings } from "@/server/queries/settings";
 
 /**
  * Product server actions (UI spec §4.8–4.9) through the shared runner:
@@ -38,6 +39,7 @@ const TEXT_FIELDS = [
   "sellingPrice",
   "costPrice",
   "lowStockThreshold",
+  "startingQuantity",
   "description",
   "removeImage",
 ] as const;
@@ -61,6 +63,7 @@ function withEmptyDefaults(fields: Record<string, string>) {
     sellingPrice: "",
     costPrice: "",
     lowStockThreshold: "",
+    startingQuantity: "",
     description: "",
     ...fields,
   };
@@ -77,8 +80,9 @@ async function uploadedImage(formData: FormData): Promise<string | null> {
   return stored.url;
 }
 
+/** Everything: product changes also move the "Stock" menu badge (low / out of stock). */
 function revalidateProducts() {
-  revalidatePath("/products", "layout");
+  revalidatePath("/", "layout");
 }
 
 export async function createProductAction(formData: FormData) {
@@ -89,7 +93,8 @@ export async function createProductAction(formData: FormData) {
     revalidate: revalidateProducts,
     body: async (actor, data) => {
       const imageUrl = await uploadedImage(formData);
-      const product = await createProductAs(prisma, actor, data, imageUrl);
+      const { timeZone } = await getSettings();
+      const product = await createProductAs(prisma, actor, data, imageUrl, { timeZone });
       return { productId: product.id, sku: product.sku, name: product.name };
     },
   });

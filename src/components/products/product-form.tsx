@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LoaderCircle, Lock, Package, PackagePlus } from "lucide-react";
+import { LoaderCircle, Lock, Package } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
@@ -13,14 +13,6 @@ import { FormAlert } from "@/components/auth/form-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -49,15 +41,6 @@ import { createProductAction, updateProductAction } from "@/server/actions/produ
 import type { CategoryOption } from "@/server/queries/categories";
 import type { ProductDetail } from "@/server/queries/products";
 
-/** A product just created from the form (prices in pesewas, as saved). */
-export type CreatedProduct = {
-  id: string;
-  name: string;
-  sku: string;
-  unit: ProductFormData["unit"];
-  costPrice: number | null;
-};
-
 const NO_CATEGORY = "__none";
 type FieldName = keyof ProductFormValues;
 const FIELD_NAMES = new Set<string>(Object.keys(initialValues(null, "")));
@@ -76,6 +59,7 @@ function initialValues(product: ProductDetail | null, suggestedSku: string): Pro
     sellingPrice: product ? formatDecimal(product.sellingPrice) : "",
     costPrice: product?.costPrice !== undefined ? formatDecimal(product.costPrice) : "",
     lowStockThreshold: product?.ownLowStockThreshold?.toString() ?? "",
+    startingQuantity: "",
     description: product?.description ?? "",
     removeImage: "",
   };
@@ -83,8 +67,9 @@ function initialValues(product: ProductDetail | null, suggestedSku: string): Pro
 
 /**
  * Product form (UI spec §4.9). Price fields follow lib/product-rules.ts for
- * the signed-in role — the server applies the same rules again. There is no
- * quantity field: stock arrives through a stock-in.
+ * the signed-in role — the server applies the same rules again. Creating a
+ * product can include its starting quantity (stock.in); after that, stock
+ * changes only through sales and Restock.
  */
 export function ProductForm({
   mode,
@@ -92,8 +77,6 @@ export function ProductForm({
   categories,
   suggestedSku,
   defaultLowStockThreshold,
-  onCreated,
-  onCancel,
 }: {
   mode: ProductFormMode;
   /** The product being edited (null when creating). */
@@ -102,13 +85,6 @@ export function ProductForm({
   categories: CategoryOption[];
   suggestedSku: string;
   defaultLowStockThreshold: number;
-  /**
-   * Embedded use (e.g. "+ New product" on the stock-in form): called after a
-   * create instead of offering a stock-in and leaving the page.
-   */
-  onCreated?: (product: CreatedProduct) => void;
-  /** Embedded use: Cancel closes the host instead of going back to the products list. */
-  onCancel?: () => void;
 }) {
   const router = useRouter();
   const access = useAccess();
@@ -116,7 +92,6 @@ export function ProductForm({
   const rules = useMemo(() => productPriceRules(access, mode), [access, mode]);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ id: string; name: string; sku: string } | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -131,7 +106,7 @@ export function ProductForm({
   // Free the object URL of a previewed file.
   useEffect(() => () => void (filePreview && URL.revokeObjectURL(filePreview)), [filePreview]);
 
-  const submit = form.handleSubmit((parsed) => {
+  const submit = form.handleSubmit(() => {
     const raw = form.getValues();
     const formData = new FormData();
     for (const [key, value] of Object.entries(raw)) formData.set(key, value ?? "");
@@ -157,22 +132,7 @@ export function ProductForm({
         return;
       }
       setError(null);
-      if ("sku" in result && onCreated) {
-        toast.success(`${result.name} added`);
-        onCreated({
-          id: result.productId,
-          name: result.name,
-          sku: result.sku,
-          unit: parsed.unit,
-          costPrice: isEditable(rules.costPrice) ? parsed.costPrice : null,
-        });
-        return;
-      }
-      if ("sku" in result) {
-        setCreated({ id: result.productId, name: result.name, sku: result.sku });
-        return;
-      }
-      toast.success("Product saved");
+      toast.success("sku" in result ? `${result.name} added` : "Product saved");
       router.push(`/products/${result.productId}`);
     });
   });
@@ -347,14 +307,31 @@ export function ProductForm({
           title="Price & stock alert"
           description={
             mode === "create"
-              ? "Stock isn't entered here: receive it with a stock-in after saving."
-              : "Stock changes only through stock-ins, sales and adjustments."
+              ? "Enter how many you have now. Later deliveries are added with Restock."
+              : "Stock changes only through sales and Restock (on the Stock page)."
           }
         >
           <div className="grid gap-4 md:grid-cols-2">
             {priceInput("sellingPrice", "Selling price")}
             {priceInput("costPrice", "Cost price")}
           </div>
+          {mode === "create" &&
+            canReceiveStock &&
+            field(
+              "startingQuantity",
+              "Starting quantity",
+              <Input
+                id="product-startingQuantity"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="0"
+                className="md:max-w-40"
+                aria-invalid={!!errors.startingQuantity}
+                aria-describedby={describedBy("startingQuantity", true)}
+                {...form.register("startingQuantity")}
+              />,
+              "How many are in the shop now. Leave blank for 0.",
+            )}
           {field(
             "lowStockThreshold",
             "Low-stock threshold",
@@ -419,51 +396,15 @@ export function ProductForm({
         </Section>
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          {onCancel ? (
-            <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
-            </Button>
-          ) : (
-            <Button asChild variant="outline">
-              <Link href={product ? `/products/${product.id}` : "/products"}>Cancel</Link>
-            </Button>
-          )}
+          <Button asChild variant="outline">
+            <Link href={product ? `/products/${product.id}` : "/products"}>Cancel</Link>
+          </Button>
           <Button type="submit" disabled={pending}>
             {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
             {product ? "Save changes" : "Add product"}
           </Button>
         </div>
       </form>
-
-      <Dialog
-        open={created !== null}
-        onOpenChange={(open) => !open && created && router.push(`/products/${created.id}`)}
-      >
-        <DialogContent className="sm:max-w-md" data-testid="receive-stock-prompt">
-          <DialogHeader>
-            <DialogTitle>Product added</DialogTitle>
-            <DialogDescription>
-              {created?.name} ({created?.sku}) has no stock yet. Receive initial stock now?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => created && router.push(`/products/${created.id}`)}
-            >
-              Not now
-            </Button>
-            {canReceiveStock && created && (
-              <Button asChild>
-                <Link href={`/stock/in/new?productId=${encodeURIComponent(created.id)}`}>
-                  <PackagePlus aria-hidden="true" />
-                  Receive stock
-                </Link>
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

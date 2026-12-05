@@ -97,8 +97,13 @@ test("Owner: KPIs with comparison, period and trend switching, every card", asyn
   ]) {
     await expect(page.getByTestId(id)).toBeVisible();
   }
-  const receive = page.getByTestId("low-stock-card").getByRole("link", { name: /Receive stock/ });
-  await expect(receive.first()).toHaveAttribute("href", /^\/stock\/in\/new\?productId=/);
+  // Low stock leads the Owner to the Stock page (Restock there), no per-row stock-in buttons.
+  const lowStock = page.getByTestId("low-stock-card");
+  await expect(lowStock.getByRole("link", { name: "View all →" })).toHaveAttribute(
+    "href",
+    "/stock",
+  );
+  await expect(lowStock.getByRole("link", { name: /Receive stock/ })).toHaveCount(0);
   await expect(
     page.getByTestId("requested-card").getByRole("button", { name: "Log a request" }),
   ).toBeVisible();
@@ -130,7 +135,7 @@ test("Sales Staff: simplified dashboard, no business revenue or profit", async (
   await expect(page.getByTestId("my-sales-count")).toHaveText(/^\d+$/);
   await expect(page.getByTestId("my-sales-total")).toContainText("₵");
   await expect(page.getByTestId("low-stock-card")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Receive stock/ })).toHaveCount(0);
+  await expect(page.locator('a[href="/stock"]')).toHaveCount(0);
   await screenshot(page, "sales");
 
   // Nothing about the business as a whole — not even in the HTML sent to the browser.

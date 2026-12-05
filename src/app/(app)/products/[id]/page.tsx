@@ -1,4 +1,4 @@
-import { Package, PackagePlus, Pencil } from "lucide-react";
+import { Package, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,6 +13,7 @@ import {
   RequestsList,
 } from "@/components/products/product-detail-sections";
 import { ProductTabs, type ProductTab } from "@/components/products/product-tabs";
+import { RestockButton } from "@/components/stock/restock-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -140,15 +141,21 @@ export default async function ProductPage({
                 </Link>
               </Button>
             )}
-            {can(user, "stock.in") && (
-              <Button asChild className="hidden md:inline-flex">
-                <Link href={`/stock/in/new?productId=${encodeURIComponent(product.id)}`}>
-                  <PackagePlus aria-hidden="true" />
-                  Receive stock
-                </Link>
-              </Button>
+            {can(user, "stock.in") && !product.isArchived && (
+              <RestockButton
+                variant="default"
+                size="default"
+                product={{
+                  id: product.id,
+                  name: product.name,
+                  sku: product.sku,
+                  unit: product.unit,
+                  quantityInStock: product.quantityInStock,
+                  sellingPrice: product.sellingPrice,
+                }}
+              />
             )}
-            <ProductActionsMenu product={product} stockActions />
+            <ProductActionsMenu product={product} />
           </div>
         </CardContent>
       </Card>

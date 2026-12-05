@@ -20,6 +20,7 @@ export const PRODUCT_IMAGE_PATH_PREFIX = "/files/products/";
 export const PRODUCT_IMAGE_FILE_NAME = /^product-[a-z0-9]{16,32}\.(png|jpg|webp)$/;
 
 export const MAX_THRESHOLD = 100_000;
+export const MAX_STARTING_QUANTITY = 1_000_000;
 
 const optionalText = (max: number, label: string) =>
   z
@@ -86,6 +87,25 @@ export const productFormSchema = z.object({
         ctx.addIssue({
           code: "custom",
           message: `Enter a whole number from 0 to ${MAX_THRESHOLD.toLocaleString("en-GB")}, or leave it blank`,
+        });
+        return z.NEVER;
+      }
+      return Number(v);
+    }),
+  /**
+   * Create only: units on hand when the product is registered (blank → 0),
+   * recorded internally as its first stock-in. Ignored when editing.
+   */
+  startingQuantity: z
+    .string()
+    .trim()
+    .default("")
+    .transform((v, ctx) => {
+      if (v === "") return 0;
+      if (!/^\d+$/.test(v) || Number(v) > MAX_STARTING_QUANTITY) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Enter a whole number from 0 to ${MAX_STARTING_QUANTITY.toLocaleString("en-GB")}`,
         });
         return z.NEVER;
       }

@@ -37,7 +37,7 @@ vi.mock("next/cache", () => ({
 }));
 
 const { ForbiddenError } = await import("@/lib/permissions");
-const { businessToday } = await import("@/lib/stock-in-rules");
+const { businessToday } = await import("@/lib/dates");
 const { parseSaleListParams: parseParams } = await import("@/lib/validators/sale-history");
 const { ActionError } = await import("@/server/action-runner");
 const { voidSaleAction } = await import("@/server/actions/sales");

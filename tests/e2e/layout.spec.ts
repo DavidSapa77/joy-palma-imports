@@ -154,7 +154,7 @@ async function checkPages(browser: Browser, email: string, paths: string[]) {
   expect(problems, problems.join("\n")).toEqual([]);
 }
 
-let ids: { product: string; sale: string; stockIn: string; salesUser: string };
+let ids: { product: string; sale: string; salesUser: string };
 
 test.beforeAll(async () => {
   const prisma = new PrismaClient({ datasourceUrl: getTestDatabaseUrl() });
@@ -167,15 +167,11 @@ test.beforeAll(async () => {
     orderBy: { soldAt: "desc" },
     select: { id: true },
   });
-  const stockIn = await prisma.stockIn.findFirstOrThrow({
-    where: { items: { some: { productId: product.id } } },
-    select: { id: true },
-  });
   const salesUser = await prisma.user.findUniqueOrThrow({
     where: { email: e2eUsers.role("SALES") },
     select: { id: true },
   });
-  ids = { product: product.id, sale: sale.id, stockIn: stockIn.id, salesUser: salesUser.id };
+  ids = { product: product.id, sale: sale.id, salesUser: salesUser.id };
   await prisma.$disconnect();
 });
 
@@ -194,11 +190,8 @@ test("Owner: every page at 360, 390, 768 and 1280px", async ({ browser }) => {
     `/products/${ids.product}`,
     "/products/new",
     `/products/${ids.product}/edit`,
-    "/stock/in",
-    "/stock/in/new",
-    `/stock/in/${ids.stockIn}`,
-    "/stock/adjustments",
-    "/stock/movements",
+    "/stock",
+    "/stock?view=all",
     "/requests",
     "/reports",
     ...REPORTS.map((r) => `/reports/${r}`),
@@ -221,5 +214,5 @@ test("Sales Staff and Viewer: their pages at every width", async ({ browser }) =
     "/requests",
     "/account",
   ]);
-  await checkPages(browser, e2eUsers.role("VIEWER"), ["/dashboard", "/sales", "/stock/in"]);
+  await checkPages(browser, e2eUsers.role("VIEWER"), ["/dashboard", "/sales", "/reports"]);
 });

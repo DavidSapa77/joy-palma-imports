@@ -41,7 +41,7 @@ test("Owner: stat cards, sales chart and lines, ledger, price history, requests,
   const project = testInfo.project.name;
   await signIn(page, e2eUsers.role("OWNER"), E2E_PASSWORD);
   await expect(page).toHaveURL("/dashboard");
-  const path = await openToaster(page, project);
+  await openToaster(page, project);
 
   // Header.
   await expect(page.getByTestId("product-meta")).toContainText("No category · Piece");
@@ -128,23 +128,24 @@ test("Owner: stat cards, sales chart and lines, ledger, price history, requests,
   await expect(requests.first()).toContainText("Wants the red one");
   await expectNoHorizontalScroll(page);
 
-  // Actions for the Owner, including Receive and Adjust stock.
+  // Actions for the Owner (stock-in and adjustments were removed: Restock replaces them).
   await page.getByRole("button", { name: `Actions for ${toaster.name}` }).click();
-  for (const item of ["Edit", "Change price", "Receive stock", "Adjust stock", "Archive"]) {
+  for (const item of ["Edit", "Change price", "Archive"]) {
     await expect(page.getByRole("menuitem", { name: item })).toBeVisible();
   }
-  // Adjust stock opens the dialog for this product (cancelled: other tests rely on 26 in stock).
-  await page.getByRole("menuitem", { name: "Adjust stock" }).click();
-  const adjust = page.getByRole("dialog", { name: "Adjust stock" });
-  await expect(adjust).toContainText(toaster.name);
-  await expect(adjust.getByLabel("Current stock")).toHaveValue("26 × piece");
-  await adjust.getByRole("button", { name: "Cancel" }).click();
-  await expect(adjust).toBeHidden();
-  await page.goto(path);
-  if (!isMobile(project)) {
-    await page.getByRole("link", { name: "Receive stock" }).click();
-    await expect(page).toHaveURL(/\/stock\/in\/new\?productId=/);
+  for (const item of ["Receive stock", "Adjust stock"]) {
+    await expect(page.getByRole("menuitem", { name: item })).toHaveCount(0);
   }
+  await page.keyboard.press("Escape");
+  // Restock opens the dialog for this product (cancelled: other tests rely on 26 in stock).
+  await page.getByRole("button", { name: `Restock ${toaster.name}` }).click();
+  const restock = page.getByRole("dialog", { name: "Restock" });
+  await expect(restock).toContainText(toaster.name);
+  await expect(restock.getByLabel("Current quantity")).toHaveValue("26 × piece");
+  await expect(restock.getByLabel("Selling price")).toHaveValue("275.00");
+  await expectNoHorizontalScroll(page);
+  await restock.getByRole("button", { name: "Cancel" }).click();
+  await expect(restock).toBeHidden();
 });
 
 test("Sales Staff: units only — no cost, margin, profit, amounts, ledger or requests", async ({
@@ -158,6 +159,7 @@ test("Sales Staff: units only — no cost, margin, profit, amounts, ledger or re
   await expect(page.getByTestId("stat-stock-value")).toHaveText("26 in stock");
   await expect(page.getByTestId("stat-price-value")).toHaveText("₵275.00");
   await expect(page.getByTestId("stat-cost")).toHaveCount(0);
+  await expect(page.getByTestId("restock-button")).toHaveCount(0);
   await expect(page.getByText(/margin/i)).toHaveCount(0);
   await expect(page.getByTestId("stat-sold-value")).toHaveText("3");
   await expect(page.getByTestId("stat-days-left-value")).toHaveText("260");

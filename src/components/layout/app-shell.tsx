@@ -9,7 +9,7 @@ import { Can, useAccess } from "@/components/auth/can";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { ROLE_LABELS } from "@/lib/permissions";
-import { bottomNavFor, navFor, pageTitle, SIDEBAR_COOKIE } from "@/lib/navigation";
+import { bottomNavFor, navFor, pageTitle, SIDEBAR_COOKIE, type NavBadges } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 import { BottomNav } from "./bottom-nav";
@@ -29,11 +29,14 @@ export function AppShell({
   user,
   brand,
   initialCollapsed,
+  badges,
   children,
 }: {
   user: ShellUser;
   brand: Brand;
   initialCollapsed: boolean;
+  /** Counts next to menu items (server-computed in the app layout). */
+  badges?: NavBadges;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -63,7 +66,7 @@ export function AppShell({
           <BusinessBrand brand={brand} showName={!collapsed} />
         </div>
         <nav aria-label="Main" className="flex-1 overflow-y-auto p-3">
-          <NavList items={nav} pathname={pathname} collapsed={collapsed} />
+          <NavList items={nav} pathname={pathname} collapsed={collapsed} badges={badges} />
         </nav>
         <div className={cn("border-t p-3", collapsed && "flex justify-center")}>
           <Button
@@ -130,7 +133,12 @@ export function AppShell({
             <SheetDescription className="sr-only">All sections</SheetDescription>
           </div>
           <nav aria-label="Menu" className="flex-1 overflow-y-auto p-3">
-            <NavList items={nav} pathname={pathname} onNavigate={() => setDrawerOpen(false)} />
+            <NavList
+              items={nav}
+              pathname={pathname}
+              badges={badges}
+              onNavigate={() => setDrawerOpen(false)}
+            />
           </nav>
           <div className="border-t p-4 text-sm">
             <p className="truncate font-medium">{user.name}</p>

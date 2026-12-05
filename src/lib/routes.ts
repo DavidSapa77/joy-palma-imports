@@ -1,4 +1,3 @@
-
 import { type Access, can, type Permission } from "@/lib/permissions";
 
 /**
@@ -29,9 +28,7 @@ export const ROUTE_RULES: readonly RouteRule[] = [
   { prefix: "/products/new", anyOf: ["product.edit"] },
   { prefix: "/products/*/edit", anyOf: ["product.edit"] },
   { prefix: "/products", anyOf: ["product.view"] },
-  { prefix: "/stock/in/new", anyOf: ["stock.in"] },
-  { prefix: "/stock/adjustments/new", anyOf: ["stock.adjust"] },
-  { prefix: "/stock", anyOf: ["stock.view"] },
+  { prefix: "/stock", anyOf: ["stock.in"] },
   { prefix: "/requests", anyOf: ["request.create", "request.view"] },
   { prefix: "/reports/staff-activity", anyOf: ["report.staff"] },
   { prefix: "/reports", anyOf: ["report.revenue"] },

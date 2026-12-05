@@ -60,10 +60,7 @@ Login
     ├── New Sale            ← primary action, always one tap away
     ├── Sales               (history, receipt view, void)
     ├── Products            (list, detail, create/edit)
-    ├── Stock
-    │   ├── Stock-In        (receive shipment)
-    │   ├── Adjustments
-    │   └── Movement history
+    ├── Stock               (what needs restocking; Restock; All products)
     ├── Requests            (customer requests / unmet demand)
     ├── Reports
     │   ├── Best Sellers
@@ -88,7 +85,7 @@ Login
 | New Sale | ✅ | ✅ | ✅ | — |
 | Sales | ✅ | ✅ | own today | ✅ |
 | Products | ✅ edit | ✅ edit (no price) | view | view |
-| Stock | ✅ | ✅ | — | view |
+| Stock (badge: products to restock) | ✅ | ✅ | — | — |
 | Requests | ✅ | ✅ | ✅ log | view |
 | Reports | ✅ | ✅ | — | ✅ |
 | Admin | ✅ | Audit Log only | — | — |
@@ -132,7 +129,7 @@ Layout (desktop, 12-col grid):
 │ Revenue trend (line/area chart, 30 days | 12 months toggle)   │
 ├───────────────────────────────┬──────────────────────────────┤
 │ 🏆 Top sellers this month      │ ⚠ Low stock (n)              │
-│ 1 Product A  · 84 units · ₵…  │ Product X — 2 left [Restock] │
+│ 1 Product A  · 84 units · ₵…  │ Product X — 2 left           │
 │ 2 …  (bar per row)            │ …                            │
 │ [View full report →]          │ [View all →]                 │
 ├───────────────────────────────┼──────────────────────────────┤
@@ -188,20 +185,19 @@ A6/80mm-thermal-friendly layout: logo, business name, address, phone; receipt #,
 - Header: name, SKU, category, archive status, Edit button.
 - Stat cards: In stock, Price, Cost & margin (role-permitting), Units sold (30d), Days of stock left, Last sold.
 - Tabs: **Sales** (chart of units/month for 12 months + recent lines) · **Stock movements** (ledger with running balance) · **Price history** · **Requests**.
-- Actions (Owner/Manager): Receive stock, Adjust stock, Archive/Restore. Owner: Change price (dialog shows old → new, note).
+- Actions (Owner/Manager): **Restock** button (dialog, §4.10), Edit, Archive/Restore. Owner: Change price (dialog shows old → new, note).
 
 ### 4.9 Product form (create/edit)
-Fields: Name*, SKU (auto, editable), Category (select + "new"), Unit*, Selling price* (Owner and Manager can set it when **creating** a product; on **edit** it is editable by the Owner only and read-only for the Manager — later changes go through the Owner's Change price dialog), Cost price, Low-stock threshold, Description, Image upload.
-Initial quantity is **not** on this form — after creating, user is prompted "Receive initial stock now?" → Stock-In.
+Fields: Name*, SKU (auto, editable), Category (select + "new"), Unit*, Selling price* (Owner and Manager can set it when **creating** a product; on **edit** it is editable by the Owner only and read-only for the Manager — later changes go through the Owner's Change price dialog), Cost price, **Starting quantity** (create only, whole number ≥ 0, blank = 0; Owner/Manager), Low-stock threshold, Description, Image upload.
+A product is registered with its quantity and price in one step: the starting quantity is recorded internally as the product's first stock-in (at its cost price), so the stock ledger stays complete. After saving, the product page opens. The quantity is never edited on this form afterwards.
 
-### 4.10 Stock-In (receive shipment)
-- Header fields: Date (default today), Supplier / shipment ref, Note.
-- Lines table: Product (search, or "+ New product" inline sheet), Quantity, Unit cost, Line cost (auto). "Update product cost price to this cost" checkbox (default on).
-- Footer: total units, total cost. "Save stock-in" → toast + go to stock-in detail.
-- Stock-In history list: Ref, date, supplier, # lines, total cost, received by.
-
-### 4.11 Stock adjustment
-Dialog from product or Stock page: product, current stock (read-only), change (+/−) or "set counted quantity", reason (select), note (required if Other). Shows "New stock will be: 18".
+### 4.10 Stock and Restock (client decision, Dec 2026)
+The separate Stock-In, Adjustments and Movements pages were removed to keep stock simple. Past stock-ins, adjustments and movements stay in the database (product pages still show the **Stock movements** tab; the audit log keeps them).
+- **Stock page** (`/stock`, Owner and Manager, permission `stock.in`). The menu item shows a count badge: how many products need restocking.
+  - **Needs restock** (default): every active product that is **out of stock** or **low** (quantity at or below its own low-stock threshold, else the default from Settings), out-of-stock first, then fewest units. Each row: name (links to the product), stock badge, quantity, current selling price, **Restock** button. Empty state: "All products are well stocked."
+  - **All products**: every active product A–Z with quantity and a Restock button, searchable by name/SKU, 50 per page.
+- **Restock dialog** (Stock page rows and the product page): product name, current quantity (read-only), **Quantity arriving*** (whole number > 0), **Selling price** pre-filled with the current price — change it only if the price has changed (Owner only, as with Change price; read-only for the Manager); price changes go to price history and the audit log — and an optional note. Save adds the quantity (recorded internally as a stock-in at the current cost, no supplier), shows a toast ("Added 10 to Kettle — now 12 in stock"), and the product leaves the list once it is no longer low.
+- Sales still write stock movements internally; a void returns the stock.
 
 ### 4.12 Requests (unmet demand)
 - **Log request** (quick dialog, Sales can use): "What did the customer ask for?" — combobox that matches existing products *or* accepts free text; quantity (optional); note. One-tap save. Banner when chosen product is in stock: "This item is in stock (12) — record a sale instead?"
@@ -254,9 +250,9 @@ Web app manifest: name "Joy Palma Imports", short name "Joy Palma", start URL `/
 - **Empty states:** friendly illustration/icon + one-line explanation + primary action (e.g. "No products yet — Add your first product").
 - **Success:** toast bottom-right (desktop) / top (mobile), 4 s.
 - **Errors:** inline under fields for validation; toast for server errors with "Try again". Never lose form data on error.
-- **Confirmations:** AlertDialog for void, archive, deactivate, stock adjustment (the adjustment dialog asks "Adjust stock of X? Stock goes from 10 to 8 (−2)…" before saving; "Go back" keeps the form).
+- **Confirmations:** AlertDialog for void, archive, deactivate.
 - **Offline:** banner "You're offline — changes can't be saved right now." under the top bar while the browser is offline (no offline queue in v1).
-- **Empty lists:** one line plus the primary action the role can take (e.g. "New sale", "Receive stock", "Add product"), or "Clear filters" when filters hide everything.
+- **Empty lists:** one line plus the primary action the role can take (e.g. "New sale", "Add product"), or "Clear filters" when filters hide everything.
 
 ## 6. Accessibility
 - WCAG 2.1 AA contrast; focus rings visible; all inputs labelled; charts have data-table fallback; touch targets ≥ 44 px; works with keyboard only.
@@ -271,7 +267,7 @@ Web app manifest: name "Joy Palma Imports", short name "Joy Palma", start URL `/
 
 ## 8. Microcopy guidelines
 - Plain, friendly, short. "Sale recorded" not "Transaction successfully persisted".
-- Use the business's words: "Receive stock", "Customer asked for", "Best sellers".
+- Use the business's words: "Restock", "Customer asked for", "Best sellers".
 - Money always with currency symbol.
 
 ## 9. Related documents

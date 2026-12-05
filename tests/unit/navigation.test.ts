@@ -32,12 +32,7 @@ const PAGE_ACCESS: Record<string, [boolean, boolean, boolean, boolean]> = {
   "/products/new":                    [Y,     Y,      N,     N],
   "/products/abc123":                 [Y,     Y,      Y,     Y],
   "/products/abc123/edit":            [Y,     Y,      N,     N],
-  "/stock":                           [Y,     Y,      N,     Y],
-  "/stock/in":                        [Y,     Y,      N,     Y],
-  "/stock/in/new":                    [Y,     Y,      N,     N],
-  "/stock/adjustments":               [Y,     Y,      N,     Y],
-  "/stock/adjustments/new":           [Y,     Y,      N,     N],
-  "/stock/movements":                 [Y,     Y,      N,     Y],
+  "/stock":                           [Y,     Y,      N,     N],
   "/requests":                        [Y,     Y,      Y,     Y],
   "/reports":                         [Y,     Y,      N,     Y],
   "/reports/best-sellers":            [Y,     Y,      N,     Y],
@@ -99,9 +94,7 @@ describe("navigation by role (UI spec §3.1)", () => {
       "New Sale",
       "Sales",
       "Products",
-      "Stock-In",
-      "Adjustments",
-      "Movements",
+      "Stock",
       "Requests",
       "Reports",
       "Users",
@@ -117,9 +110,7 @@ describe("navigation by role (UI spec §3.1)", () => {
       "New Sale",
       "Sales",
       "Products",
-      "Stock-In",
-      "Adjustments",
-      "Movements",
+      "Stock",
       "Requests",
       "Reports",
       "Audit Log",
@@ -131,17 +122,8 @@ describe("navigation by role (UI spec §3.1)", () => {
     expect(navFor(acc("SALES")).map((i) => i.key)).not.toContain("stock");
   });
 
-  it("Viewer: read-only areas, no New Sale, no Admin", () => {
-    expect(labels("VIEWER")).toEqual([
-      "Dashboard",
-      "Sales",
-      "Products",
-      "Stock-In",
-      "Adjustments",
-      "Movements",
-      "Requests",
-      "Reports",
-    ]);
+  it("Viewer: read-only areas, no New Sale, no Stock (restocking), no Admin", () => {
+    expect(labels("VIEWER")).toEqual(["Dashboard", "Sales", "Products", "Requests", "Reports"]);
   });
 
   it("every visible link is a page the role may open", () => {
@@ -181,7 +163,7 @@ describe("active link and page title", () => {
   it("picks the most specific link", () => {
     expect(activeLink(all, "/sales/new")?.key).toBe("new-sale");
     expect(activeLink(all, "/sales/r-123")?.key).toBe("sales");
-    expect(activeLink(all, "/stock/in")?.key).toBe("stock-in");
+    expect(activeLink(all, "/stock")?.key).toBe("stock");
     expect(activeLink(all, "/nowhere")).toBeUndefined();
   });
 

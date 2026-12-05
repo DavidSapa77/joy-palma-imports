@@ -9,7 +9,7 @@ import { expectNoHorizontalScroll, signIn } from "./helpers";
  * date filter reset — the page never crashes.
  */
 
-const LISTS = ["/stock/in", "/stock/adjustments", "/stock/movements", "/sales", "/requests"];
+const LISTS = ["/sales", "/requests"];
 
 const BAD_QUERIES = [
   "from=2026-02-30",

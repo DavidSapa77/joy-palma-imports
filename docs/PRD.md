@@ -27,7 +27,7 @@ A simple, professional, web-based system that replaces the physical book. Staff 
 
 | Goal | Success metric |
 |---|---|
-| Replace the physical book | 100% of sales and stock-ins recorded in the system within 30 days of launch |
+| Replace the physical book | 100% of sales and restocks recorded in the system within 30 days of launch |
 | Eliminate manual calculation | Zero hand-calculated totals; every sale total and report computed by the system |
 | Identify best-selling products | Owner can see top 10 products by quantity and by revenue for any period in ≤ 2 clicks |
 | Capture unmet demand | Staff log customer requests for out-of-stock / not-carried items; owner sees most-requested items |
@@ -57,12 +57,10 @@ The system will be used by roughly 4–10 people, each with their own login. Acc
 | **Change selling price** of an existing product | ✅ | ❌ | ❌ | ❌ |
 | View cost price | ✅ | ✅ | ❌ | ✅ |
 | Set cost price when creating a product | ✅ (required) | ✅ (required) | ❌ | ❌ |
-| Update cost price via stock-in ("update cost" option) | ✅ | ✅ | ❌ | ❌ |
 | Edit cost price of an existing product directly | ✅ | ❌ | ❌ | ❌ |
 | Archive a product | ✅ | ✅ | ❌ | ❌ |
-| View stock history (stock-ins, adjustments, movement ledger) | ✅ | ✅ | ❌ | ✅ (read-only) |
-| Record stock-in (new shipment) | ✅ | ✅ | ❌ | ❌ |
-| Manual stock adjustment (damage, loss, recount) | ✅ | ✅ | ❌ | ❌ |
+| View stock history (movements tab on product pages) | ✅ | ✅ | ❌ | ✅ (read-only) |
+| Stock page: restock products, starting quantity on new products | ✅ | ✅ | ❌ | ❌ |
 | **Record a sale** | ✅ | ✅ | ✅ | ❌ |
 | Change price on a sale line | ❌ (price comes from product) | ❌ | ❌ | ❌ |
 | Apply a discount on a sale | ✅ | ✅ | ❌ | ❌ |
@@ -82,10 +80,11 @@ The system will be used by roughly 4–10 people, each with their own login. Acc
 
 **Selling price:** a Manager may set the selling price only once, when creating a product (permission `product.price.setInitial`). Changing the price afterwards is Owner-only (`product.price.change`) and is recorded in price history.
 
-**Stock history:** Viewers can open the Stock pages (stock-in history, adjustments, movement ledger) read-only (`stock.view`); they cannot receive or adjust stock. Sales Staff see stock levels on products only.
+**Stock (client decision, Dec 2026):** stock is kept simple. The Owner and Manager use one **Stock** page (`stock.in`) that lists what needs restocking and a **Restock** button per product (§5.1 F3). The former Stock-In, Adjustments and Movements pages, and manual adjustments, were removed; their records stay in the database. Viewers see the stock movements tab on product pages read-only (`stock.view`). Sales Staff see stock levels on products only.
 
 **Implementation:** the matrix is encoded in `src/lib/permissions.ts` (one permission key per row) and pinned cell by cell in `tests/unit/permissions.test.tsx`. Where this matrix was ambiguous, the stricter reading was chosen:
-- *Cost price* (owner decision): Owner and Manager set the cost price when creating a product (`product.cost.setInitial`; the cost price is required on create for both Owner and Manager, so no product is ever created with a ₵0 cost by accident). A stock-in by an Owner or Manager may update the product's cost price to the shipment's unit cost (`stock.in.updateCost`, the "Update product cost price" option), recorded in price history and the audit log. Editing the cost price of an existing product directly stays Owner-only (`product.cost.change`).
+- *Cost price* (owner decision): Owner and Manager set the cost price when creating a product (`product.cost.setInitial`; the cost price is required on create for both Owner and Manager, so no product is ever created with a ₵0 cost by accident). Restocking never changes the cost price. Editing the cost price of an existing product directly stays Owner-only (`product.cost.change`).
+- *Price on Restock:* the Restock dialog shows the selling price; changing it there follows the matrix (`product.price.change`, Owner only) and is recorded in price history and the audit log. For a Manager the price is read-only.
 - *Categories:* Owner only (`category.manage`) — UI spec §3.1 places Categories under Admin, where the Manager sees only the Audit Log.
 - *Requests list:* Owner, Manager and Viewer can view it (`request.view`); Sales Staff log requests but don't browse the list. Changing request status (`request.manage`) is Owner/Manager.
 - *Sales history:* Sales Staff get `sale.viewOwnToday` only.
@@ -115,14 +114,16 @@ Every user still has a role (required when the user is created), and the matrix 
 
 **F2 — Product catalogue**
 - Fields: name, SKU/code (auto-generated, editable), category, unit of measure (piece, carton, pack, kg…), selling price per unit, cost price per unit, low-stock threshold, optional image and description.
-- Current quantity in stock is shown but **never edited directly** — it changes only through stock-ins, sales, voids and adjustments.
+- A new product is registered with its **starting quantity** and price in one step (Owner/Manager).
+- Current quantity in stock is shown but **never edited directly** afterwards — it changes only through Restock, sales and voids.
 - Products can be archived (hidden from sale screens) but not deleted once they have history.
 - Categories managed by Owner/Manager.
 
-**F3 — Stock-in (receiving imported goods)**
-- Record a shipment/batch: date (defaults to today), supplier/shipment reference (optional), and one or more lines of product + quantity + cost per unit.
-- Stock-in increases product quantity automatically.
-- Option to create a new product directly from the stock-in screen.
+**F3 — Stock and Restock (simplified, client decision Dec 2026)**
+- One **Stock** page (Owner, Manager) automatically lists products that are **out of stock** or **low** (at or below their low-stock threshold, else the default from Settings), out-of-stock first, with name, current quantity and price. The "Stock" menu item shows how many there are. When nothing is low: "All products are well stocked."
+- **Restock** (on each row and on the product page): quantity arriving (required, > 0), selling price pre-filled with the current price (change it only if the price has changed; Owner only; recorded in price history and the audit log), optional note. Saving adds the quantity; the product leaves the list when it is no longer low. Internally this is recorded as a stock-in at the current cost, with no supplier.
+- An **All products** view lists every product with its quantity and a Restock button.
+- Removed: the Stock-In form and history (suppliers, several lines, cost updates, back-dating), the Adjustments page and the Movements ledger page. Existing records are kept.
 
 **F4 — Sales recording**
 - Date and time set automatically to now (Owner/Manager may back-date for entries copied from the old book).
@@ -138,8 +139,7 @@ Every user still has a role (required when the user is created), and the matrix 
 - Fields: date (auto), product or free-text item name, quantity wanted (optional), note.
 - Feeds the "Most requested" report so the owner knows what to import next.
 
-**F6 — Stock adjustments**
-- Owner/Manager can adjust stock for damage, loss, theft, or recount, with a mandatory reason.
+**F6 — Stock adjustments** — removed (client decision, Dec 2026). Past adjustments stay in the database and in product stock history; new corrections are not entered in the app.
 
 **F7 — Dashboard**
 - Today / this month at a glance: revenue, number of sales, items sold, gross profit (role-permitting).
@@ -183,7 +183,7 @@ Every user still has a role (required when the user is created), and the matrix 
 
 1. **Price lock:** the unit price on a sale line is copied from the product at the moment of sale and stored on the sale. Later price changes never alter past sales.
 2. **Cost lock:** the cost per unit is also stored on each sale line at the time of sale, so historical profit stays accurate.
-3. **Stock integrity:** product quantity = sum of stock-ins − sum of (non-voided) sales + sum of adjustments. Quantity can never go below zero.
+3. **Stock integrity:** product quantity = sum of stock-ins (starting quantities and restocks) − sum of (non-voided) sales + sum of past adjustments. Quantity can never go below zero.
 4. **No silent deletes:** sales are voided, products archived, users deactivated. History is permanent.
 5. **Automatic dates:** every record gets the current date/time automatically; only Owner/Manager can set an earlier date.
 6. **Money precision:** all money stored as integers in the smallest unit (pesewas) to avoid rounding errors.

@@ -47,8 +47,6 @@ const MATRIX: Record<Permission, [boolean, boolean, boolean, boolean]> = {
   "category.manage":                 [Y,     N,      N,     N],
   "stock.view":                      [Y,     Y,      N,     Y],
   "stock.in":                        [Y,     Y,      N,     N],
-  "stock.in.updateCost":             [Y,     Y,      N,     N],
-  "stock.adjust":                    [Y,     Y,      N,     N],
   "sale.create":                     [Y,     Y,      Y,     N],
   "sale.discount":                   [Y,     Y,      N,     N],
   "sale.backdate":                   [Y,     Y,      N,     N],
@@ -104,12 +102,11 @@ describe("key business rules", () => {
     ]);
   });
 
-  it("Managers record cost at creation and via stock-in; only the Owner edits it directly", () => {
+  it("Managers record cost at creation; only the Owner edits it directly", () => {
     expect(ROLES.filter((r) => roleCan(r, "product.cost.setInitial"))).toEqual([
       "OWNER",
       "MANAGER",
     ]);
-    expect(ROLES.filter((r) => roleCan(r, "stock.in.updateCost"))).toEqual(["OWNER", "MANAGER"]);
     expect(ROLES.filter((r) => roleCan(r, "product.cost.change"))).toEqual(["OWNER"]);
   });
 
@@ -118,7 +115,6 @@ describe("key business rules", () => {
       "product.cost.view",
       "product.cost.setInitial",
       "product.cost.change",
-      "stock.in.updateCost",
       "report.profit",
     ] as const) {
       expect(roleCan("SALES", p)).toBe(false);

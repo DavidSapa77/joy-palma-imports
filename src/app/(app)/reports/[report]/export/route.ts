@@ -1,4 +1,4 @@
-import { businessToday } from "@/lib/stock-in-rules";
+import { businessToday } from "@/lib/dates";
 import { canOpenReport, parseReportParams, reportBySlug, reportCsvFilename } from "@/lib/reports";
 import { reportCsv } from "@/lib/report-csv";
 import { type Access, accessOf, ForbiddenError, UnauthenticatedError } from "@/lib/permissions";

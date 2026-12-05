@@ -1,17 +1,14 @@
 import {
   ChartColumn,
-  History,
   House,
   LayoutDashboard,
   MessageSquareText,
   Package,
-  PackagePlus,
   Receipt,
   ScrollText,
   Settings,
   Shield,
   ShoppingCart,
-  SlidersHorizontal,
   Tags,
   Users,
   Warehouse,
@@ -32,6 +29,8 @@ import { canAccessPath, matchesPrefix } from "@/lib/routes";
 export const SIDEBAR_COOKIE = "jpi-sidebar";
 
 export type NavLink = { key: string; label: string; href: string; icon: LucideIcon };
+/** Counts shown next to menu items, by key (e.g. products that need restocking on "Stock"). */
+export type NavBadges = Readonly<Partial<Record<string, number>>>;
 export type NavItem = NavLink & { children?: readonly NavLink[] };
 
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -39,22 +38,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: "new-sale", label: "New Sale", href: "/sales/new", icon: ShoppingCart },
   { key: "sales", label: "Sales", href: "/sales", icon: Receipt },
   { key: "products", label: "Products", href: "/products", icon: Package },
-  {
-    key: "stock",
-    label: "Stock",
-    href: "/stock",
-    icon: Warehouse,
-    children: [
-      { key: "stock-in", label: "Stock-In", href: "/stock/in", icon: PackagePlus },
-      {
-        key: "adjustments",
-        label: "Adjustments",
-        href: "/stock/adjustments",
-        icon: SlidersHorizontal,
-      },
-      { key: "movements", label: "Movements", href: "/stock/movements", icon: History },
-    ],
-  },
+  { key: "stock", label: "Stock", href: "/stock", icon: Warehouse },
   { key: "requests", label: "Requests", href: "/requests", icon: MessageSquareText },
   { key: "reports", label: "Reports", href: "/reports", icon: ChartColumn },
   {

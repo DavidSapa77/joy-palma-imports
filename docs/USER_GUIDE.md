@@ -182,49 +182,42 @@ Sales staff can see what they logged today under **My requests today**.
 
 ## 4. For managers: stock, voids and the audit log
 
-### Receiving stock (Stock-In)
+### Adding a new product
 
-Do this every time a shipment or delivery arrives. **Stock only goes up through Stock-In.** Nobody can type a stock number directly.
+1. Go to **Products** → **Add product**.
+2. Type the **Name**, the **Selling price** and the **Cost price** (what one piece costs us). Choose a **Category** and **Unit** if you like.
+3. **Starting quantity:** how many are in the shop right now. Leave it blank if you have none yet.
+4. Tap **Add product**. The product is saved with its price and quantity, and its page opens.
 
-1. Go to **Stock** → **Stock-In** → **Receive stock**.
-2. **Date:** today is filled in. Change it only if the goods arrived on an earlier day.
-3. **Supplier / shipment ref:** optional, for example the supplier's name or the container number.
-4. For each product in the delivery:
-   - choose the **Product**
-   - type the **Quantity** received
-   - type the **Unit cost** (what one piece cost us)
-5. A product we have never sold before? Tap **New product** to add it without leaving the page.
-6. **Update product cost price to this cost** is ticked by default. Leave it ticked if this is the new normal cost.
-7. Check **Total units** and **Total cost** at the bottom.
-8. Tap **Save stock-in**. The stock goes up at once.
+After that, nobody types a stock number directly: stock goes **down** with each sale and **up** with **Restock**.
 
-![Receive stock screen](images/user-guide/stock-in.png)
+### Stock: what needs restocking
 
-*Receiving 20 bags of rice at a unit cost of ₵135.*
+Tap **Stock** in the menu. The number next to it tells you how many products need restocking.
 
-### Adjusting stock (damaged, lost, recount)
+The **Stock** page lists, automatically, every product that is:
 
-Use this when the real stock is different from the app: something broke, went missing, or you counted the shelf.
+- **Out of stock** (red), shown first, or
+- **Low** (orange): at or below its low-stock level. A product without its own level uses the default from **Settings**.
 
-1. Open the product (from **Products**) and tap **⋯** → **Adjust stock**. You can also go to **Stock** → **Adjustments**.
-2. Choose what to do:
-   - **Remove:** for example, 2 broken
-   - **Add:** for example, 1 found
-   - **Set counted quantity:** you counted the shelf; type the number you counted
-3. Choose the **Reason**: Damaged, Lost, Theft, Expired, Recount, Returned by customer, or Other. If you choose **Other**, a note is required.
-4. Check **New stock will be: …**.
-5. Tap **Save adjustment**.
-6. The app asks you to check once more, for example "Stock goes from 23 to 21 (−2), reason: damaged". If it is right, tap **Adjust stock** to save. If not, tap **Go back**: what you typed is kept, so you can fix it.
+Each row shows the product's name, how many are left and its price. When nothing is low, the page says **All products are well stocked.**
 
-Every adjustment is kept in the stock history with your name. It can't be deleted.
+Want to restock something that isn't low? Tap **All products** at the top: it lists every product, with a search box.
 
-![Adjust stock dialog](images/user-guide/adjust.png)
+[Screenshot: the Stock page with two low products and their Restock buttons]
 
-*Removing 2 damaged blenders: the app shows the new stock before you save.*
+### Restocking (a delivery arrived)
 
-![Adjust stock confirmation](images/user-guide/adjust-confirm.png)
+1. On the **Stock** page, tap **Restock** next to the product. (You can also tap **Restock** on the product's own page.)
+2. Check the product name and the **Current quantity**.
+3. Type the **Quantity arriving**, for example 10.
+4. **Selling price** is already filled in. Change it **only if the price has changed** (only the owner can change it; for managers it is locked).
+5. *(Optional)* Add a **Note**, for example "December shipment".
+6. Tap **Save**. The app says, for example, "Added 10 to Rice cooker — now 12 in stock", and the product leaves the list once it is no longer low.
 
-*The check before saving: tap Adjust stock to save, or Go back to change something.*
+Every restock is kept with your name and the date. A price change is also kept in the product's **Price history** and in the audit log.
+
+[Screenshot: the Restock dialog for one product]
 
 ### Voiding a sale
 
@@ -245,11 +238,11 @@ Only the owner and managers can void a sale. Sales staff who make a mistake shou
 
 ### Reading the audit log
 
-**Admin** → **Audit Log** shows everything important that was done in the app, newest first: sales, voids, price changes, stock-ins, adjustments, sign-ins, and changes to staff accounts.
+**Admin** → **Audit Log** shows everything important that was done in the app, newest first: sales, voids, price changes, restocks, sign-ins, and changes to staff accounts.
 
 - Each line says **when**, **who**, and **what**, for example "Changed selling price of Rice cooker from ₵350.00 to ₵380.00".
 - Use the **Filters** to show only one person, one kind of action, or some dates.
-- Search by product, receipt number, stock-in, user or email.
+- Search by product, receipt number, user or email.
 - Tap a line to see exactly what changed, before and after.
 
 ![Audit Log page](images/user-guide/audit-log.png)
@@ -280,7 +273,7 @@ There is **no sign-up page**. You create every account yourself.
 | Role | Who | What they can do |
 |---|---|---|
 | **Owner** | You | Everything, including staff accounts, prices and business settings |
-| **Manager** | Your trusted shop lead | Products, receiving and adjusting stock, sales, discounts, voids, all reports, the audit log. Can set a price when **creating** a product, but can't change it later |
+| **Manager** | Your trusted shop lead | Products, restocking, sales, discounts, voids, all reports, the audit log. Can set a price when **creating** a product, but can't change it later |
 | **Sales Staff** | Shop attendants | Record sales and customer requests, see products and how many are in stock. No prices, stock changes, voids, cost or profit |
 | **Viewer** | Accountant or partner | Look at reports and records only. Can't change anything |
 
@@ -478,7 +471,7 @@ Month by month: **revenue**, **cost of goods**, **discounts**, **gross profit** 
 **It says "Only 5 available" (or another number) when I add a product to a sale.**
 
 - You can't sell more than the app says is in stock. The quantity has been set to the most you can sell.
-- If the shelf really has more, the stock in the app is wrong. Ask a manager to check it: maybe a delivery wasn't received in the app, or the shelf needs a recount (section 4).
+- If the shelf really has more, the stock in the app is wrong. Ask a manager to check it: maybe a delivery wasn't added with **Restock** (section 4).
 - **"Only 1 of "Rice cooker" left now"** means someone else sold it while you were serving. Your cart is kept; change the quantity and tap **Complete sale** again.
 
 **I recorded a sale by mistake.**

@@ -28,10 +28,8 @@ export const PERMISSIONS = [
   "product.cost.change", //     Edit the cost price of an existing product directly (note 1)
   "category.manage", //         Create / rename / archive categories (note 2)
   // Stock
-  "stock.view", //              Stock history: stock-ins, adjustments, movement ledger
-  "stock.in", //                Record a stock-in (new shipment)
-  "stock.in.updateCost", //     Let a stock-in update the product's cost price (note 1)
-  "stock.adjust", //            Manual stock adjustment
+  "stock.view", //              Stock history (movements tab on product pages)
+  "stock.in", //                Stock page: restock products, starting quantity on create
   // Sales
   "sale.create", //             Record a sale
   "sale.discount", //           Apply a discount
@@ -74,9 +72,8 @@ export const ROLE_LABELS: Readonly<Record<Role, string>> = {
  *    - Owner and Manager set the cost price when creating a product
  *      (product.cost.setInitial). The cost is required on create for both
  *      (owner decision 2026-11-29: no product gets a ₵0 cost by accident).
- *    - Owner and Manager may let a stock-in update the product's cost price to
- *      the shipment's unit cost (stock.in.updateCost), recorded in
- *      PriceHistory and the audit log.
+ *    - Restocking (Stock page, client decision Dec 2026) never changes the cost
+ *      price; it records the arriving units at the current cost.
  *    - Editing the cost price of an existing product directly is Owner-only
  *      (product.cost.change).
  * 2. Categories: PRD F2 says "managed by Owner/Manager", but UI spec §3.1 puts
@@ -107,8 +104,6 @@ const MANAGER: readonly Permission[] = [
   "product.cost.setInitial",
   "stock.view",
   "stock.in",
-  "stock.in.updateCost",
-  "stock.adjust",
   "sale.create",
   "sale.discount",
   "sale.backdate",

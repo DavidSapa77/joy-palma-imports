@@ -1,10 +1,10 @@
 import type { AdjustmentReason, MovementType } from "@prisma/client";
 
 /**
- * Stock adjustment rules (UI spec §4.11, DATABASE_MODEL §6.4). Pure, so the
- * dialog's live preview and the server use the very same maths. The server
- * always applies them to the *locked* current stock, never the one the page
- * showed.
+ * Display labels for stock history (adjustment reasons, movement types). The
+ * Adjustments / Movements pages were removed (client decision, Dec 2026), but
+ * past StockAdjustment and StockMovement rows stay and are still shown on
+ * product pages and in the audit log.
  */
 
 export const ADJUSTMENT_REASONS = [
@@ -54,42 +54,6 @@ export const ADJUSTMENT_MODE_LABELS: Readonly<Record<AdjustmentMode, string>> = 
   add: "Add",
   count: "Set counted quantity",
 };
-
-export type AdjustmentResult =
-  | { ok: true; change: number; newQuantity: number }
-  | { ok: false; code: "NO_CHANGE" | "BELOW_ZERO"; message: string };
-
-/** The signed change and resulting stock for an entry, or why it can't be applied. */
-export function computeAdjustment(
-  mode: AdjustmentMode,
-  quantity: number,
-  currentStock: number,
-): AdjustmentResult {
-  if (!Number.isSafeInteger(quantity) || quantity < 0) {
-    throw new RangeError(`Quantity must be a whole number ≥ 0, got ${quantity}`);
-  }
-  const change =
-    mode === "remove" ? -quantity : mode === "add" ? quantity : quantity - currentStock;
-  if (change === 0) {
-    return {
-      ok: false,
-      code: "NO_CHANGE",
-      message:
-        mode === "count"
-          ? `The counted quantity is the same as the current stock (${currentStock}), so there is nothing to adjust`
-          : "Enter a quantity above 0",
-    };
-  }
-  const newQuantity = currentStock + change;
-  if (newQuantity < 0) {
-    return {
-      ok: false,
-      code: "BELOW_ZERO",
-      message: `Can't remove ${-change}: only ${currentStock} in stock`,
-    };
-  }
-  return { ok: true, change, newQuantity };
-}
 
 /** "+3" / "−2" (true minus sign) for display. */
 export function formatChange(change: number): string {

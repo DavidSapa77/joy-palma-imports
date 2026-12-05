@@ -23,7 +23,7 @@ import {
   type ReportParams,
 } from "@/lib/reports";
 import { guardRoute } from "@/lib/route-guard.server";
-import { businessToday } from "@/lib/stock-in-rules";
+import { businessToday } from "@/lib/dates";
 import { listCategoryOptions } from "@/server/queries/categories";
 import { seasonalityRange } from "@/server/queries/reports";
 import { getFormatters, getSettings } from "@/server/queries/settings";

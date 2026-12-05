@@ -32,7 +32,7 @@ export const PERMISSION_INFO: Readonly<Record<Permission, PermissionInfo>> = {
   },
   "sale.backdate": {
     area: "Sales",
-    label: "Back-date sales and stock-ins",
+    label: "Back-date sales",
     description: "Enter an earlier date, e.g. when copying from the old book.",
   },
   "sale.void": {
@@ -53,22 +53,12 @@ export const PERMISSION_INFO: Readonly<Record<Permission, PermissionInfo>> = {
   "stock.view": {
     area: "Stock",
     label: "See stock history",
-    description: "Stock-ins, adjustments and the movement ledger (read-only).",
+    description: "The stock movements tab on product pages (read-only).",
   },
   "stock.in": {
     area: "Stock",
-    label: "Receive stock",
-    description: "Record a new shipment (stock-in).",
-  },
-  "stock.in.updateCost": {
-    area: "Stock",
-    label: "Update cost from a stock-in",
-    description: "Let a stock-in set the product's cost price to the new unit cost.",
-  },
-  "stock.adjust": {
-    area: "Stock",
-    label: "Adjust stock",
-    description: "Correct stock for damage, loss, theft or a recount.",
+    label: "Restock products",
+    description: "The Stock page: add arriving stock, and a starting quantity for new products.",
   },
   "product.view": {
     area: "Products",

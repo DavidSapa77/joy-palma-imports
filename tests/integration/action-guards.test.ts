@@ -36,15 +36,14 @@ vi.mock("next/cache", () => ({
 
 const { roleAccess } = await import("@/lib/permissions");
 const { hashPassword } = await import("@/lib/password");
-const { businessToday } = await import("@/lib/stock-in-rules");
 const { loadUserAccess } = await import("@/server/auth/user-access");
 const { savePermissionChanges } = await import("@/server/users/permission-overrides");
 const { createProduct } = await import("@/server/services/products");
 const { receiveStock } = await import("@/server/services/stock-in");
 const { recordSale } = await import("@/server/services/sales");
 const productActions = await import("@/server/actions/products");
-const { receiveStockAction } = await import("@/server/actions/stock-in");
-const { adjustStockAction } = await import("@/server/actions/stock-adjustment");
+const { restockAction } = await import("@/server/actions/stock");
+const { formatDecimal } = await import("@/lib/money");
 const { voidSaleAction } = await import("@/server/actions/sales");
 const userActions = await import("@/server/actions/users");
 const { saveSettingsAction } = await import("@/server/actions/settings");
@@ -146,28 +145,20 @@ const CALLS: {
     call: () => productActions.updateProductAction(productForm("31.00")),
   },
   {
-    name: "receive stock",
+    name: "restock a product",
     needs: ["stock.in"],
-    call: () =>
-      receiveStockAction({
-        date: businessToday(new Date(), TZ),
-        supplier: "",
-        note: "",
-        updateCostPrice: false,
-        lines: [{ productId: ids.product, quantity: "2", unitCost: "30.00" }],
-      }),
-  },
-  {
-    name: "adjust stock",
-    needs: ["stock.adjust"],
-    call: () =>
-      adjustStockAction({
+    call: async () => {
+      // The current price, so only stock.in is needed (a new price also needs product.price.change).
+      const { sellingPrice } = await prisma.product.findUniqueOrThrow({
+        where: { id: ids.product },
+      });
+      return restockAction({
         productId: ids.product,
-        mode: "add",
-        quantity: "1",
-        reason: "RECOUNT",
+        quantity: "2",
+        sellingPrice: formatDecimal(sellingPrice),
         note: "",
-      }),
+      });
+    },
   },
   {
     name: "void a sale",

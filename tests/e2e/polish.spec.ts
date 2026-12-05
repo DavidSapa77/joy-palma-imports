@@ -153,7 +153,7 @@ test("page titles, a friendly not-found page and no styleguide", async ({ page }
     ["/dashboard", "Dashboard"],
     ["/sales/new", "New Sale"],
     ["/products", "Products"],
-    ["/stock/movements", "Movements"],
+    ["/stock", "Stock"],
     ["/admin/audit", "Audit Log"],
     ["/account", "Account"],
   ] as const) {

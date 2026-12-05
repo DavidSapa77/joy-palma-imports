@@ -535,8 +535,9 @@ describe("links to the record", () => {
   it("links each record type to its page", () => {
     expect(href("Product", "OWNER")).toBe("/products/x1");
     expect(href("Sale", "OWNER")).toBe("/sales/x1");
-    expect(href("StockIn", "OWNER")).toBe("/stock/in/x1");
-    expect(href("StockAdjustment", "OWNER")).toBe("/stock/adjustments?id=x1");
+    // Stock-in and adjustment pages were removed (Dec 2026): their audit rows have no link.
+    expect(href("StockIn", "OWNER")).toBeNull();
+    expect(href("StockAdjustment", "OWNER")).toBeNull();
     expect(href("User", "OWNER")).toBe("/admin/users");
     expect(href("Category", "OWNER")).toBe("/admin/categories");
     expect(href("Setting", "OWNER")).toBe("/admin/settings");

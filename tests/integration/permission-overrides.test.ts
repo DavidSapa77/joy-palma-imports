@@ -429,11 +429,11 @@ describe("effective permissions everywhere", () => {
     );
     const kofi = await accessOf("kofi");
     expect(canAccessPath(kofi, "/reports")).toBe(true);
-    expect(canAccessPath(kofi, "/stock/in/new")).toBe(true);
+    expect(canAccessPath(kofi, "/stock")).toBe(true);
     expect(canAccessPath(kofi, "/admin/audit")).toBe(true);
     expect(canAccessPath(kofi, "/admin/users")).toBe(false);
     const labels = flattenNav(navFor(kofi)).map((l) => l.label);
-    expect(labels).toEqual(expect.arrayContaining(["Reports", "Stock-In", "Audit Log"]));
+    expect(labels).toEqual(expect.arrayContaining(["Reports", "Stock", "Audit Log"]));
 
     await overrides.resetPermissions(prisma, owner(), users.kofi.id);
     const back = await accessOf("kofi");

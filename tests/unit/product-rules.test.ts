@@ -106,6 +106,7 @@ describe("productFormSchema", () => {
       sellingPrice: 125050,
       costPrice: 80000,
       lowStockThreshold: 0,
+      startingQuantity: 0,
       description: null,
       removeImage: true,
     });

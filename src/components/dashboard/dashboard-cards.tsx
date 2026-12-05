@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Minus, PackagePlus } from "lucide-react";
+import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -345,10 +345,11 @@ export async function TopSellersCard({
 
 export async function LowStockCard({
   ctx,
-  canReceive,
+  canRestock,
 }: {
   ctx: DashboardContext;
-  canReceive: boolean;
+  /** Owner/Manager: "View all" opens the Stock page, where each product has a Restock button. */
+  canRestock: boolean;
 }) {
   const { rows, total } = await getLowStock(ctx, 5);
   return (
@@ -376,20 +377,13 @@ export async function LowStockCard({
                   />
                 </span>
               </div>
-              {canReceive && (
-                <Button asChild variant="outline" size="sm" className="shrink-0">
-                  <Link href={`/stock/in/new?productId=${r.productId}`}>
-                    <PackagePlus aria-hidden="true" />
-                    Receive stock
-                    <span className="sr-only"> for {r.name}</span>
-                  </Link>
-                </Button>
-              )}
             </li>
           ))}
         </ul>
       )}
-      {total > 0 && <MoreLink href="/products?stock=low">View all →</MoreLink>}
+      {total > 0 && (
+        <MoreLink href={canRestock ? "/stock" : "/products?stock=low"}>View all →</MoreLink>
+      )}
     </DashCard>
   );
 }

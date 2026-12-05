@@ -161,6 +161,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   imageUrl: "Image",
   isArchived: "Archived",
   quantityInStock: "Stock",
+  startingQuantity: "Starting quantity",
   rebuiltFromLedger: "Rebuilt from the ledger",
   stockInReference: "Stock-in",
   email: "Email",
@@ -528,6 +529,9 @@ function summarizeOther(
       const units = lines.reduce((sum, l) => sum + (num(l, "quantity") ?? 0), 0);
       const supplier = str(after, "supplier");
       const cost = num(after, "totalCost");
+      if (after?.restock === true) {
+        return `Restocked ${str(after, "productName") ?? "a product"} — ${units.toLocaleString("en-GB")} unit${units === 1 ? "" : "s"} (${str(after, "reference") ?? ""})`;
+      }
       return `Received stock-in ${str(after, "reference") ?? ""}${supplier ? ` from ${supplier}` : ""} — ${units.toLocaleString("en-GB")} unit${units === 1 ? "" : "s"}${
         cost === undefined ? "" : `, ${fmt.money(cost)}`
       }`;
@@ -630,10 +634,6 @@ export function auditEntityHref(
         return id && `/products/${id}`;
       case "Sale":
         return id && `/sales/${id}`;
-      case "StockIn":
-        return id && `/stock/in/${id}`;
-      case "StockAdjustment":
-        return id && `/stock/adjustments?id=${id}`;
       case "CustomerRequest":
         return requestGroup ? `/requests?item=${encodeURIComponent(requestGroup)}` : null;
       case "User":

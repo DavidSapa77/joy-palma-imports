@@ -1,6 +1,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 
 import { logAudit } from "@/lib/audit";
+import { DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { nextSku, type TransactionClient } from "@/lib/counters";
 import { type Access, assertCan, ForbiddenError } from "@/lib/permissions";
 import { isEditable, productPriceRules, type PriceFieldRule } from "@/lib/product-rules";
@@ -9,6 +10,7 @@ import { ActionError } from "@/server/action-runner";
 import { InventoryError } from "@/server/services/errors";
 import { changePrices, createProduct } from "@/server/services/products";
 import { lockProducts } from "@/server/services/stock";
+import { receiveStock } from "@/server/services/stock-in";
 
 /**
  * Product create / edit / change price / archive (PLAN 4.2–4.4), each in one
@@ -151,14 +153,21 @@ function changedFields(before: ProductSnapshot, after: ProductSnapshot) {
 
 // ---------------------------------------------------------------------------
 
-/** Creates a product with zero stock (stock arrives through a stock-in). */
+/**
+ * Creates a product. A starting quantity (needs stock.in) is recorded in the
+ * same transaction as the product's first stock-in at its cost price, so the
+ * stock ledger stays complete.
+ */
 export async function createProductAs(
   db: PrismaClient,
   actor: ProductActor,
   data: ProductFormData,
   imageUrl: string | null = null,
+  { timeZone = DEFAULT_TIME_ZONE }: { timeZone?: string } = {},
 ) {
   assertCan(actor, "product.edit");
+  const startingQuantity = data.startingQuantity ?? 0;
+  if (startingQuantity > 0) assertCan(actor, "stock.in");
   const rules = productPriceRules(actor, "create");
   const sellingPrice = createPrice("sellingPrice", rules.sellingPrice, data.sellingPrice);
   const costPrice = createPrice("costPrice", rules.costPrice, data.costPrice);
@@ -185,6 +194,15 @@ export async function createProductAs(
         imageUrl,
         createdById: actor.id,
       });
+      if (startingQuantity > 0) {
+        await receiveStock(tx, {
+          items: [{ productId: created.id, quantity: startingQuantity, unitCost: costPrice }],
+          updateCostPrice: false,
+          receivedById: actor.id,
+          note: "Starting quantity",
+          timeZone,
+        });
+      }
       const after = await tx.product.findUniqueOrThrow({
         where: { id: created.id },
         select: AUDIT_SELECT,
@@ -194,10 +212,10 @@ export async function createProductAs(
         action: "CREATE",
         entityType: "Product",
         entityId: created.id,
-        after,
+        after: startingQuantity > 0 ? { ...after, startingQuantity } : after,
         ipAddress: actor.ipAddress,
       });
-      return after;
+      return { ...after, quantityInStock: startingQuantity };
     }),
   );
 }

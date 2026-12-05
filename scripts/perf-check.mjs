@@ -21,8 +21,8 @@ const PAGES = [
   "/sales?status=VOIDED",
   "/products",
   "/products?page=10",
-  "/stock/in",
-  "/stock/movements",
+  "/stock",
+  "/stock?view=all&page=10",
   "/requests",
   "/admin/audit",
   "/admin/audit?page=1000",
@@ -47,7 +47,7 @@ await page.getByLabel("Password", { exact: true }).fill(OWNER.password);
 await page.getByRole("button", { name: "Sign in" }).click();
 await page.waitForURL(/dashboard/, { timeout: 60_000 });
 
-// Detail pages: the newest sale and stock-in, found through the lists.
+// Detail page: the newest sale, found through the list.
 const firstLink = async (list, pattern) => {
   await page.goto(`${BASE}${list}`);
   const hrefs = await page
@@ -57,7 +57,6 @@ const firstLink = async (list, pattern) => {
 };
 PAGES.push(
   (await firstLink("/sales", /^\/sales\/(?!new)[^/?]+$/)) ?? "/sales",
-  (await firstLink("/stock/in", /^\/stock\/in\/(?!new)[^/?]+$/)) ?? "/stock/in",
 );
 
 const time = async (path) => {

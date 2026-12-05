@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { AuditFilters, AuditLogList } from "@/components/audit/audit-log";
 import { accessOf } from "@/lib/permissions";
 import { guardRoute } from "@/lib/route-guard.server";
-import { businessToday } from "@/lib/stock-in-rules";
+import { businessToday } from "@/lib/dates";
 import { isAuditFiltered, parseAuditListParams } from "@/lib/validators/audit";
 import { listAuditLog, listAuditUsers } from "@/server/queries/audit";
 import { getFormatters, getSettings } from "@/server/queries/settings";

@@ -220,3 +220,9 @@ export function formatTime(instant: Date, timeZone: string = DEFAULT_TIME_ZONE):
 export function formatDateTime(instant: Date, timeZone: string = DEFAULT_TIME_ZONE): string {
   return formatInTimeZone(instant, timeZone, "d MMM yyyy, HH:mm");
 }
+
+/** "yyyy-MM-dd" of `now` in the business time zone (date filters' default and max). */
+export function businessToday(now: Date = new Date(), timeZone = DEFAULT_TIME_ZONE): string {
+  const { year, month, day } = toBusinessDate(now, timeZone);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}

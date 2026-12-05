@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { e2eProducts, e2eUsers, E2E_PASSWORD } from "./fixtures";
-import { expectNoHorizontalScroll, SCREENSHOTS, signIn } from "./helpers";
+import { expectNoHorizontalScroll, SCREENSHOTS, SERVER_ACTION_TIMEOUT, signIn } from "./helpers";
 
 /**
  * Product create / edit / change price / archive (UI spec §4.8–4.9, Task 4.2)
@@ -31,7 +31,7 @@ async function archiveFromProductPage(page: Page, name: string) {
   await expect(page.locator("main").getByText("Archived", { exact: true })).toBeVisible();
 }
 
-test("Owner creates a product, is offered a stock-in, then changes its price", async ({
+test("Owner registers a product with its starting quantity, then changes its price", async ({
   page,
 }, testInfo) => {
   test.setTimeout(60_000);
@@ -45,8 +45,8 @@ test("Owner creates a product, is offered a stock-in, then changes its price", a
   await expect(page).toHaveURL("/products/new");
   await expect(page.getByRole("heading", { name: "Add product" })).toBeVisible();
 
-  // No quantity on the form; the SKU is suggested and editable.
-  await expect(page.getByLabel(/quantity/i)).toHaveCount(0);
+  // Starting quantity (blank = 0); the SKU is suggested and editable.
+  await expect(page.getByLabel("Starting quantity")).toHaveValue("");
   await expect(page.getByLabel("SKU")).toHaveValue(/^JPI-\d{5}$/);
 
   // Required fields are checked before anything is sent.
@@ -61,6 +61,10 @@ test("Owner creates a product, is offered a stock-in, then changes its price", a
   await page.getByLabel("Selling price *").fill("1,250.50");
   await page.getByLabel("Cost price *").fill("800");
   await page.getByLabel("Description").fill("Six per carton");
+  await page.getByLabel("Starting quantity").fill("-3");
+  await page.getByRole("button", { name: "Add product" }).click();
+  await expect(page.getByText("Enter a whole number from 0 to 1,000,000")).toBeVisible();
+  await page.getByLabel("Starting quantity").fill("12");
   if (isMobile(project)) {
     for (const control of [
       page.getByLabel("Name *"),
@@ -75,21 +79,17 @@ test("Owner creates a product, is offered a stock-in, then changes its price", a
   await page.screenshot({ path: `${SCREENSHOTS}/product-form-${project}.png`, fullPage: true });
   await page.getByRole("button", { name: "Add product" }).click();
 
-  // "Receive initial stock now?" → the stock-in screen for this product.
-  const prompt = page.getByTestId("receive-stock-prompt");
-  await expect(prompt).toContainText("Receive initial stock now?");
-  await expect(prompt).toContainText(name);
-  await prompt.getByRole("link", { name: "Receive stock" }).click();
-  await expect(page).toHaveURL(/\/stock\/in\/new\?productId=/);
-  await expect(page.getByRole("combobox", { name: `Product, line 1: ${name}` })).toBeVisible();
-  await expect(page.getByLabel("Unit cost, line 1")).toHaveValue("800.00");
+  // Saved with its quantity and price in one step: straight to the product page.
+  await expect(page).toHaveURL(/\/products\/[^/?]+$/, { timeout: SERVER_ACTION_TIMEOUT });
+  await expect(page.getByText(`${name} added`)).toBeVisible();
+  await expect(page.getByTestId("stat-stock-value")).toHaveText("12 in stock");
 
   // Find it in the list and open it by tapping the row / card.
   await page.goto(`/products?q=${encodeURIComponent(name)}`);
   const entry = page.getByTestId(isMobile(project) ? "product-card" : "product-row").first();
   await expect(entry).toContainText(name);
   await expect(entry).toContainText("₵1,250.50");
-  await entry.getByText("Out of stock").click();
+  await entry.getByText("12 in stock").click();
   await expect(page).toHaveURL(/\/products\/[^/?]+$/);
   await expect(page.getByTestId("product-title")).toHaveText(name);
   await expect(page.getByTestId("stat-price-value")).toHaveText("₵1,250.50");
@@ -135,10 +135,10 @@ test("Manager creates a product (cost required), then can't change its price on 
   await page.getByLabel("Low-stock threshold").fill("2");
   await page.getByRole("button", { name: "Add product" }).click();
 
-  const prompt = page.getByTestId("receive-stock-prompt");
-  await expect(prompt).toContainText("Receive initial stock now?");
-  await prompt.getByRole("button", { name: "Not now" }).click();
-  await expect(page.getByTestId("product-title")).toHaveText(name);
+  await expect(page.getByTestId("product-title")).toHaveText(name, {
+    timeout: SERVER_ACTION_TIMEOUT,
+  });
+  await expect(page.getByTestId("stat-stock-value")).toHaveText("Out of stock");
   // The Owner-only action isn't offered.
   await page.getByRole("button", { name: `Actions for ${name}` }).click();
   await expect(page.getByRole("menuitem", { name: "Change price" })).toHaveCount(0);

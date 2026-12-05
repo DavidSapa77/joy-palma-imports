@@ -37,7 +37,7 @@ const STAFF_KEYS = ["voidsPerformed", "voidedAmount", "voidedSales"];
 const numericKey = (keys: string[]) => new RegExp(`\\\\?"(${keys.join("|")})\\\\?":\\s*-?\\d`);
 
 let prisma: PrismaClient;
-const ids = { product: "", salesSale: "", stockIn: "" };
+const ids = { product: "", salesSale: "" };
 
 test.beforeAll(async () => {
   prisma = new PrismaClient({ datasourceUrl: getTestDatabaseUrl() });
@@ -55,12 +55,11 @@ test.beforeAll(async () => {
       createdById: owner.id,
     });
     ids.product = product.id;
-    const stockIn = await receiveStock(tx, {
+    await receiveStock(tx, {
       items: [{ productId: product.id, quantity: 4, unitCost: 6_100 }],
       updateCostPrice: false,
       receivedById: owner.id,
     });
-    ids.stockIn = stockIn.id;
     const sale = await recordSale(tx, {
       items: [{ productId: product.id, quantity: 1 }],
       soldById: sales.id,
@@ -117,7 +116,7 @@ test("Sales Staff: no cost, profit or staff figures in any page's HTML or RSC pa
     }
   }
   // Pages and exports they can't use are refused on the server, not just hidden.
-  for (const path of ["/reports", "/reports/best-sellers", "/stock/in", "/admin/audit"]) {
+  for (const path of ["/reports", "/reports/best-sellers", "/stock", "/admin/audit"]) {
     expect((await page.request.get(path)).status(), path).toBe(403);
   }
   for (const path of ["/reports/best-sellers/export", "/products/export"]) {
@@ -143,10 +142,6 @@ test("Viewer: cost and profit allowed, staff activity never sent", async ({ page
     `/sales/${ids.salesSale}`,
     "/products",
     `/products/${ids.product}`,
-    "/stock/in",
-    `/stock/in/${ids.stockIn}`,
-    "/stock/adjustments",
-    "/stock/movements",
     "/requests",
     "/reports",
     ...reports.map((r) => `/reports/${r}`),

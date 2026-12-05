@@ -22,10 +22,8 @@ export async function createSaleAction(input: CreateSaleValues) {
     schema: createSaleSchema,
     input,
     revalidate: () => {
-      revalidatePath("/sales", "layout");
-      revalidatePath("/products", "layout");
-      revalidatePath("/stock", "layout");
-      revalidatePath("/dashboard");
+      // The whole app: stock levels move the "Stock" menu badge in the shared layout.
+      revalidatePath("/", "layout");
     },
     body: async (actor, data) => {
       const { timeZone } = await getSettings();
@@ -46,10 +44,8 @@ export async function voidSaleAction(input: VoidSaleValues) {
     schema: voidSaleSchema,
     input,
     revalidate: () => {
-      revalidatePath("/sales", "layout");
-      revalidatePath("/products", "layout");
-      revalidatePath("/stock", "layout");
-      revalidatePath("/dashboard");
+      // The whole app: stock levels move the "Stock" menu badge in the shared layout.
+      revalidatePath("/", "layout");
     },
     body: async (actor, data) => {
       const sale = await voidSaleAs(prisma, actor, data);

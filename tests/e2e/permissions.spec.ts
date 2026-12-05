@@ -159,7 +159,7 @@ test("Owner gives a Sales user Manager permissions until tomorrow, then resets t
   // Without signing out, the Sales user gets the Manager menu and can void their sale.
   await reloadUntil(staff, async () => (await reportsLink(staff, project).count()) > 0);
   expect((await staff.goto("/reports"))?.status()).toBe(200);
-  expect((await staff.goto("/stock/in"))?.status()).toBe(200);
+  expect((await staff.goto("/stock"))?.status()).toBe(200);
   await staff.goto(`/sales/${sale.id}`);
   await staff.getByRole("button", { name: "Void sale" }).click();
   const confirm = staff.getByRole("alertdialog", { name: `Void sale ${sale.receiptNumber}?` });

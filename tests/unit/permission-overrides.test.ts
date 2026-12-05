@@ -139,7 +139,9 @@ describe("audit summaries for permission changes", () => {
       }),
       fmt,
     );
-    expect(shortcut.find((r) => r.key === "permissions")?.after).toBe("Void sales, Receive stock");
+    expect(shortcut.find((r) => r.key === "permissions")?.after).toBe(
+      "Void sales, Restock products",
+    );
     expect(shortcut.find((r) => r.key === "grantedRole")?.after).toBe("Manager");
   });
 });

@@ -58,10 +58,10 @@ const actor = (role: Role) => ({ id: users[role], ...roleAccess(role), ipAddress
 
 type FormText = Partial<Record<keyof typeof productFormSchema.shape, string>>;
 let counter = 0;
-/** Form text as the browser sends it, parsed by the real schema. */
-function form(overrides: FormText = {}) {
+/** Form text as the browser sends it. */
+function rawForm(overrides: FormText = {}) {
   counter += 1;
-  return productFormSchema.parse({
+  return {
     name: `MP ${run} item ${counter}`,
     sku: "",
     suggestedSku: "",
@@ -72,8 +72,11 @@ function form(overrides: FormText = {}) {
     lowStockThreshold: "",
     description: "",
     ...overrides,
-  });
+  };
 }
+
+/** Form text parsed by the real schema. */
+const form = (overrides: FormText = {}) => productFormSchema.parse(rawForm(overrides));
 
 function formData(fields: Record<string, string>, file?: File) {
   const data = new FormData();
@@ -196,6 +199,55 @@ describe("create: price rules per role", () => {
     );
     expect(result).toMatchObject({ ok: false, error: "You don't have permission to do that" });
     expect(await prisma.product.count({ where: { name: `MP ${run} sneaky` } })).toBe(0);
+  });
+
+  it("a starting quantity is registered with the product: stock-in at cost, ledger, audit", async () => {
+    const product = await ownerProduct({ startingQuantity: "12" });
+    expect(product.quantityInStock).toBe(12);
+    const stored = await prisma.product.findUniqueOrThrow({ where: { id: product.id } });
+    expect(stored.quantityInStock).toBe(12);
+    const movements = await prisma.stockMovement.findMany({ where: { productId: product.id } });
+    expect(movements).toMatchObject([{ type: "STOCK_IN", quantityChange: 12, balanceAfter: 12 }]);
+    const stockIn = await prisma.stockIn.findUniqueOrThrow({
+      where: { id: movements[0]!.referenceId },
+      include: { items: true },
+    });
+    expect(stockIn).toMatchObject({ supplier: null, note: "Starting quantity", totalCost: 360000 });
+    expect(stockIn.items).toMatchObject([{ quantity: 12, unitCost: 30000 }]);
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { entityType: "Product", entityId: product.id },
+    });
+    expect(audit.after).toMatchObject({ startingQuantity: 12 });
+
+    // Blank means 0: no stock-in at all.
+    const empty = await ownerProduct({ startingQuantity: "" });
+    expect(await prisma.stockMovement.count({ where: { productId: empty.id } })).toBe(0);
+  });
+
+  it("starting quantity: Manager may, the form refuses negatives and fractions, SALES can't create", async () => {
+    const product = await createProductAs(
+      prisma,
+      actor("MANAGER"),
+      form({ sellingPrice: "10", costPrice: "5", startingQuantity: "3" }),
+    );
+    expect(product.quantityInStock).toBe(3);
+    for (const bad of ["-1", "1.5", "abc"]) {
+      expect(productFormSchema.safeParse({ ...rawForm(), startingQuantity: bad }).success).toBe(
+        false,
+      );
+    }
+    actAs("SALES");
+    const result = await actions.createProductAction(
+      formData({
+        name: `MP ${run} staff stock`,
+        unit: "PIECE",
+        sellingPrice: "1",
+        costPrice: "1",
+        startingQuantity: "5",
+      }),
+    );
+    expect(result).toMatchObject({ ok: false, error: "You don't have permission to do that" });
+    expect(await prisma.product.count({ where: { name: `MP ${run} staff stock` } })).toBe(0);
   });
 
   it("only active categories can be chosen", async () => {

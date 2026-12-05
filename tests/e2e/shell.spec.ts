@@ -10,16 +10,17 @@ import {
   switchUser,
 } from "./helpers";
 
+/** "Stock", followed by its badge (how many products need restocking) when there are any. */
+const STOCK = /^Stock(\d+\+? need restocking)?$/;
+
 /** Full navigation per role (sidebar on desktop, drawer on mobile) — UI spec §3.1. */
-const NAV: Record<Role, string[]> = {
+const NAV: Record<Role, (string | RegExp)[]> = {
   OWNER: [
     "Dashboard",
     "New Sale",
     "Sales",
     "Products",
-    "Stock-In",
-    "Adjustments",
-    "Movements",
+    STOCK,
     "Requests",
     "Reports",
     "Users",
@@ -32,24 +33,13 @@ const NAV: Record<Role, string[]> = {
     "New Sale",
     "Sales",
     "Products",
-    "Stock-In",
-    "Adjustments",
-    "Movements",
+    STOCK,
     "Requests",
     "Reports",
     "Audit Log",
   ],
   SALES: ["Dashboard", "New Sale", "Sales", "Products", "Requests"],
-  VIEWER: [
-    "Dashboard",
-    "Sales",
-    "Products",
-    "Stock-In",
-    "Adjustments",
-    "Movements",
-    "Requests",
-    "Reports",
-  ],
+  VIEWER: ["Dashboard", "Sales", "Products", "Requests", "Reports"],
 };
 
 /** Mobile bottom nav per role (accessible names), Menu last. */
@@ -145,14 +135,7 @@ test("Sales Staff get a friendly 403 on admin, stock and reports pages", async (
   page,
 }, testInfo) => {
   await signInAs(page, "SALES");
-  for (const path of [
-    "/admin",
-    "/stock",
-    "/reports",
-    "/admin/users",
-    "/stock/in",
-    "/stock/in/new",
-  ]) {
+  for (const path of ["/admin", "/stock", "/reports", "/admin/users"]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(403);
     await expect(page).toHaveURL(path);
@@ -179,12 +162,8 @@ test("Manager's Admin is the Audit Log only; Viewer can't open New Sale", async 
   await switchUser(page, e2eUsers.role("VIEWER"), E2E_PASSWORD);
   await expect(page).toHaveURL("/dashboard", { timeout: SIGNED_IN_TIMEOUT });
   expect((await page.goto("/sales/new"))?.status()).toBe(403);
-  expect((await page.goto("/stock/movements"))?.status()).toBe(200);
-  // Stock-in history is read-only for the Viewer: no "Receive stock", no form.
-  expect((await page.goto("/stock/in"))?.status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Stock-in history" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Receive stock" })).toHaveCount(0);
-  expect((await page.goto("/stock/in/new"))?.status()).toBe(403);
+  // Restocking is for Owner and Manager: the Viewer has no Stock page.
+  expect((await page.goto("/stock"))?.status()).toBe(403);
 });
 
 test("desktop sidebar collapses to icons and remembers it", async ({ page }, testInfo) => {

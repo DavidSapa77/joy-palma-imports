@@ -27,7 +27,7 @@ import {
  *   — Sales Staff never get them; they see only their own sales today.
  * - Gross profit: report.profit + product.cost.view (reports.ts strips it).
  * - Most requested: request.view. Recent sales: sale.viewAll.
- * - Action buttons: Receive stock (stock.in), Log request (request.create),
+ * - Links/buttons: Stock page from Low stock (stock.in), Log request (request.create),
  *   New sale (sale.create). Viewers get none.
  */
 
@@ -38,7 +38,7 @@ export type DashboardAccess = {
   requests: boolean;
   recentSales: boolean;
   newSale: boolean;
-  receiveStock: boolean;
+  restock: boolean;
   logRequest: boolean;
 };
 
@@ -49,7 +49,7 @@ export function dashboardAccess(access: Access): DashboardAccess {
     requests: can(access, "request.view"),
     recentSales: can(access, "sale.viewAll"),
     newSale: can(access, "sale.create"),
-    receiveStock: can(access, "stock.in"),
+    restock: can(access, "stock.in"),
     logRequest: can(access, "request.create"),
   };
 }

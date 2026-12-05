@@ -151,7 +151,6 @@ test("main pages hydrate without errors (Owner)", async ({ page }) => {
   const toaster = await prisma.product.findFirstOrThrow({
     where: { name: e2eProducts.toaster.name },
   });
-  const stockIn = await prisma.stockIn.findFirstOrThrow({ orderBy: { receivedAt: "desc" } });
   const sale = await prisma.sale.findFirstOrThrow({ orderBy: { soldAt: "desc" } });
 
   await page.clock.install({ time: new Date(Date.now() + 65 * 60 * 1000) });
@@ -168,11 +167,7 @@ test("main pages hydrate without errors (Owner)", async ({ page }) => {
     `/products/${toaster.id}/edit`,
     "/products/new",
     "/stock",
-    "/stock/in",
-    "/stock/in/new",
-    `/stock/in/${stockIn.id}`,
-    "/stock/adjustments",
-    "/stock/movements",
+    "/stock?view=all",
     "/admin/settings",
     "/admin/users",
     "/admin/audit",

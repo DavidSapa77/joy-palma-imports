@@ -85,7 +85,7 @@ export default async function DashboardPage({
             </Suspense>
           )}
           <Suspense fallback={<CardSkeleton title="Low stock" />}>
-            <LowStockCard ctx={ctx} canReceive={access.receiveStock} />
+            <LowStockCard ctx={ctx} canRestock={access.restock} />
           </Suspense>
         </div>
       </div>
@@ -142,7 +142,7 @@ export default async function DashboardPage({
           <TopSellersCard ctx={ctx} format={format} period={period} />
         </Suspense>
         <Suspense fallback={<CardSkeleton title="Low stock" />}>
-          <LowStockCard ctx={ctx} canReceive={access.receiveStock} />
+          <LowStockCard ctx={ctx} canRestock={access.restock} />
         </Suspense>
         {access.requests && (
           <Suspense fallback={<CardSkeleton title="Most requested · not in stock" />}>

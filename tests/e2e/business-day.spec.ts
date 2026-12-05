@@ -49,7 +49,7 @@ async function stockShown(page: Page, id: string) {
   return page.getByTestId("stat-stock-value");
 }
 
-test("a day in the shop: product, staff, stock-in, sale, request, void, reports, audit", async ({
+test("a day in the shop: product, staff, restock, sale, request, void, reports, audit", async ({
   browser,
 }, testInfo) => {
   test.skip(testInfo.project.name !== "desktop-1280", "one run; the phone is its own context");
@@ -68,7 +68,7 @@ test("a day in the shop: product, staff, stock-in, sale, request, void, reports,
   await owner.getByLabel("Selling price *").fill("250");
   await owner.getByLabel("Cost price *").fill("150");
   await owner.getByRole("button", { name: "Add product" }).click();
-  await expect(owner.getByTestId("receive-stock-prompt")).toContainText(product, {
+  await expect(owner.getByTestId("product-title")).toHaveText(product, {
     timeout: SERVER_ACTION_TIMEOUT,
   });
   productId = (await prisma.product.findFirstOrThrow({ where: { name: product } })).id;
@@ -86,17 +86,16 @@ test("a day in the shop: product, staff, stock-in, sale, request, void, reports,
   const temporaryPassword = (await shown.getByTestId("temporary-password").textContent())!.trim();
   await shown.getByRole("button", { name: /I've copied it/ }).click();
 
-  // --- 2. Manager receives 10 -----------------------------------------------
+  // --- 2. Manager restocks 10 from the Stock page ------------------------------
   const manager = await asUser(browser, e2eUsers.role("MANAGER"), E2E_PASSWORD);
   await expect(manager).toHaveURL("/dashboard");
-  await manager.goto(`/stock/in/new?productId=${productId}`);
-  await expect(
-    manager.getByRole("combobox", { name: `Product, line 1: ${product}` }),
-  ).toBeVisible();
-  await manager.getByLabel("Quantity, line 1").fill("10");
-  await manager.getByLabel("Supplier / shipment ref").fill(`Day shipment ${tag}`);
-  await manager.getByRole("button", { name: "Save stock-in" }).click();
-  await expect(manager).toHaveURL(/\/stock\/in\/[^/?]+$/, { timeout: SERVER_ACTION_TIMEOUT });
+  await manager.goto("/stock");
+  await manager.getByRole("button", { name: `Restock ${product}` }).click();
+  const restock = manager.getByRole("dialog", { name: "Restock" });
+  await restock.getByLabel("Quantity arriving *").fill("10");
+  await restock.getByLabel("Note (optional)").fill(`Day shipment ${tag}`);
+  await restock.getByRole("button", { name: "Save" }).click();
+  await expect(restock).toBeHidden({ timeout: SERVER_ACTION_TIMEOUT });
   await expect(await stockShown(manager, productId)).toHaveText("10 in stock");
 
   // --- 3. Sales Staff, on a phone: first sign-in, sell 3 by MoMo, log a request --
@@ -189,7 +188,7 @@ test("a day in the shop: product, staff, stock-in, sale, request, void, reports,
     ]),
   );
   expect(await summaries(stockIn.reference)).toEqual([
-    `Received stock-in ${stockIn.reference} from Day shipment ${tag} — 10 units, ₵1,500.00`,
+    `Restocked ${product} — 10 units (${stockIn.reference})`,
   ]);
   expect(await summaries(receipt)).toEqual([
     `Voided sale ${receipt} — reason: Wrong colour ${tag}`,
