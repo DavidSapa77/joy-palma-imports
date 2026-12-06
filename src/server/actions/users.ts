@@ -7,11 +7,13 @@ import { prisma } from "@/lib/db";
 import {
   createUserSchema,
   giveManagerPermissionsSchema,
+  resetPasswordSchema,
   savePermissionsSchema,
   updateUserSchema,
   userIdSchema,
   type CreateUserInput,
   type GiveManagerPermissionsInput,
+  type ResetPasswordInput,
   type SavePermissionsInput,
   type UpdateUserInput,
   type UserIdInput,
@@ -54,11 +56,11 @@ function run<S extends z.ZodType, T extends object>(
   });
 }
 
-/** Adds a user; returns the temporary password to show once. */
+/** Adds a user with the password the Owner typed or generated (they hand it over). */
 export async function createUserAction(input: CreateUserInput) {
   return run(createUserSchema, input, async (actor, data) => {
-    const { user, temporaryPassword } = await createUser(prisma, actor, data);
-    return { userId: user.id, name: user.name, email: user.email, temporaryPassword };
+    const { user } = await createUser(prisma, actor, data);
+    return { userId: user.id, name: user.name, email: user.email };
   });
 }
 
@@ -69,11 +71,11 @@ export async function updateUserAction(input: UpdateUserInput) {
   });
 }
 
-/** New temporary password (shown once); the user must change it at next sign-in. */
-export async function resetPasswordAction(input: UserIdInput) {
-  return run(userIdSchema, input, async (actor, { userId }) => {
-    const { user, temporaryPassword } = await resetUserPassword(prisma, actor, userId);
-    return { name: user.name, email: user.email, temporaryPassword };
+/** Sets the password the Owner typed or generated; the user's sessions end. */
+export async function resetPasswordAction(input: ResetPasswordInput) {
+  return run(resetPasswordSchema, input, async (actor, { userId, password }) => {
+    const user = await resetUserPassword(prisma, actor, userId, password);
+    return { name: user.name, email: user.email };
   });
 }
 

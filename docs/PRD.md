@@ -50,7 +50,8 @@ The system will be used by roughly 4–10 people, each with their own login. Acc
 
 | Action | Owner | Manager | Sales Staff | Viewer |
 |---|:-:|:-:|:-:|:-:|
-| Log in / change own password | ✅ | ✅ | ✅ | ✅ |
+| Log in / see own account details | ✅ | ✅ | ✅ | ✅ |
+| Change own password | ✅ | ❌ | ❌ | ❌ |
 | View products & stock levels | ✅ | ✅ | ✅ | ✅ |
 | Create / edit product details (name, category, SKU) | ✅ | ✅ | ❌ | ❌ |
 | **Set initial selling price** (when creating a product) | ✅ | ✅ | ❌ | ❌ |
@@ -86,7 +87,7 @@ The system will be used by roughly 4–10 people, each with their own login. Acc
 - *Requests list:* Owner, Manager and Viewer can view it (`request.view`); Sales Staff log requests but don't browse the list. Replying to requests and marking them in stock (`request.manage`) is Owner/Manager.
 - *Sales history:* Sales Staff get `sale.viewOwnToday` only.
 - *Staff Activity report* (owner decision, F8 "Owner/Manager"): needs `report.staff` (Owner, Manager); the route `/reports/staff-activity` is guarded by it. Viewers see every other report.
-- Users who still have to change their password are refused every action until they do.
+- Only the Owner can still be asked to change their password (the production seed's first sign-in); until they do, every action is refused. Staff passwords are set by the Owner, never forced or self-changed.
 
 ### 4.2 Per-user permission overrides (client decision, Task 9.3)
 Every user still has a role (required when the user is created), and the matrix above is each role's **default**. On top of that, the **Owner** can switch individual permissions **on** ("Extra") or **off** ("Removed") for one person — e.g. give a Sales Staff member Manager powers while the manager is away. Admin → Users → user → **Permissions**:
@@ -102,11 +103,12 @@ Every user still has a role (required when the user is created), and the matrix 
 
 **F1 — Authentication & user management**
 - Email + password login, one account per person.
-- **Accounts are only ever created by the Owner** (client decision, Dec 2026). There is **no sign-up**, no self-registration and no public website: the Owner adds each person under Admin → Users (name, email, role, a temporary password shown once) and hands the email and temporary password to them; at first sign-in they must choose their own password. The sign-in page tells new staff to ask the owner for an account.
+- **Accounts are only ever created by the Owner** (client decision, Dec 2026). There is **no sign-up**, no self-registration and no public website: the Owner adds each person under Admin → Users and hands the email and password to them. The sign-in page tells new staff to ask the owner for an account.
+- **Owner-managed accounts** (client decision, Dec 2026). Add user asks for Name, Phone (optional, Ghana format `024 123 4567` or `+233 24 123 4567`), Role, Email and Password. The email is only a login name (the app never sends email); it is pre-filled from the first name as `<firstname>.joypalmaimports@gmail.com` (lower case, letters only, editable, unique). The Owner types a password (min. 10 characters) or presses **Generate**; it is shown once afterwards to copy and hand over. Staff sign in with it straight away: there is no forced first-login change, and staff can't change their own password (the server refuses).
 - What each person may do = their **role** (§4.1) plus any **per-user permission overrides** the Owner sets (§4.2).
 - The site's address leads straight into the app: visiting `/` signed out shows the sign-in page; signed in, it opens the dashboard.
 - Owner assigns roles, deactivates users (never hard-deletes, to preserve history).
-- Password reset by Owner; users can change their own password.
+- Password reset by the Owner only: they type or generate the new password (shown once to hand over), and the person's open sessions end within a minute. Only the Owner changes their own password (Account page); everyone else's Account page shows their details only.
 - Sessions expire after inactivity (default 12 hours).
 
 **F2 — Product catalogue**

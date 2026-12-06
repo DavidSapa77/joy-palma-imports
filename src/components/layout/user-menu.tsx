@@ -36,7 +36,11 @@ export function RoleBadge({ role }: { role: Role }) {
   );
 }
 
-/** Top-bar user menu: name, role badge, account & password (/account), sign out (UI spec §4.2). */
+/**
+ * Top-bar user menu: name, role badge, the Account page (/account), sign out
+ * (UI spec §4.2). Only the Owner can change a password there, so only the
+ * Owner's item says "Account & password"; everyone else sees "Account details".
+ */
 export function UserMenu({ user }: { user: ShellUser }) {
   const [signingOut, startSignOut] = useTransition();
 
@@ -69,7 +73,7 @@ export function UserMenu({ user }: { user: ShellUser }) {
         <DropdownMenuItem asChild className="min-h-11 sm:min-h-9">
           <Link href={ACCOUNT_PATH}>
             <UserRound aria-hidden="true" />
-            Account &amp; password
+            {user.role === "OWNER" ? "Account & password" : "Account details"}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem

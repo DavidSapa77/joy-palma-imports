@@ -11,7 +11,8 @@ import { roleAccess } from "@/lib/permissions";
 /**
  * Admin → Users server actions against the real test database, with the
  * session mocked. Covers requirePermission, validation, every guard, the
- * audit rows (no secrets) and session end after deactivation.
+ * audit rows (no secrets), session end after deactivation and after an
+ * Owner reset, the Owner-chosen password (no forced change), phone numbers.
  */
 
 // lib/db reads DATABASE_URL when first imported (below, dynamically): point it at the test DB.
@@ -38,7 +39,6 @@ const actions = await import("@/server/actions/users");
 const { listUsers } = await import("@/server/queries/users");
 const { makeFormatters } = await import("@/lib/formatters");
 const { hashPassword, verifyPassword } = await import("@/lib/password");
-const { TEMPORARY_PASSWORD_PATTERN } = await import("@/lib/temporary-password");
 const { authenticate } = await import("@/server/auth/authenticate");
 const { refreshSessionToken, USER_RECHECK_MS } = await import("@/server/auth/refresh-token");
 const { revalidatePath } = await import("next/cache");
@@ -46,6 +46,8 @@ const { revalidatePath } = await import("next/cache");
 let prisma: PrismaClient;
 let passwordHash: string;
 const run = randomUUID().slice(0, 8);
+/** A password the Owner "typed" for someone (≥ 10 characters). */
+const HANDED_OVER = "Handed-Over-2026";
 const email = (label: string) => `${label}-${run}-${randomUUID().slice(0, 6)}@test.local`;
 
 async function makeUser(role: Role, overrides: { isActive?: boolean; name?: string } = {}) {
@@ -124,9 +126,14 @@ describe("permission checks", () => {
     const newEmail = email("blocked");
 
     for (const result of [
-      await actions.createUserAction({ name: "X", email: newEmail, role: "OWNER" }),
+      await actions.createUserAction({
+        name: "X",
+        email: newEmail,
+        role: "OWNER",
+        password: HANDED_OVER,
+      }),
       await actions.updateUserAction({ userId: target.id, name: "X", role: "OWNER" }),
-      await actions.resetPasswordAction({ userId: target.id }),
+      await actions.resetPasswordAction({ userId: target.id, password: HANDED_OVER }),
       await actions.deactivateUserAction({ userId: target.id }),
       await actions.reactivateUserAction({ userId: target.id }),
     ]) {
@@ -143,7 +150,8 @@ describe("permission checks", () => {
   });
 
   it("signed-out callers and Owners with a pending password change are refused", async () => {
-    const result = await actions.createUserAction({ name: "X", email: email("x"), role: "SALES" });
+    const newUser = { name: "X", role: "SALES", password: HANDED_OVER } as const;
+    const result = await actions.createUserAction({ ...newUser, email: email("x") });
     expect(result).toMatchObject({ ok: false, error: "You need to sign in" });
 
     const owner = await makeUser("OWNER");
@@ -151,14 +159,15 @@ describe("permission checks", () => {
       expires: new Date(Date.now() + 3_600_000).toISOString(),
       user: { ...owner, ...roleAccess("OWNER"), mustChangePassword: true },
     };
-    expect(
-      await actions.createUserAction({ name: "X", email: email("x"), role: "SALES" }),
-    ).toMatchObject({ ok: false, error: "Set a new password before continuing" });
+    expect(await actions.createUserAction({ ...newUser, email: email("x") })).toMatchObject({
+      ok: false,
+      error: "Set a new password before continuing",
+    });
   });
 });
 
 describe("create user", () => {
-  it("creates the user with a temporary password they must change; audit has no secrets", async () => {
+  it("creates the user with the Owner's password and no forced change; audit has no secrets", async () => {
     const owner = await makeUser("OWNER");
     actAs(owner);
     const address = email("New.Person");
@@ -166,21 +175,32 @@ describe("create user", () => {
     const result = await actions.createUserAction({
       name: "  Kofi Mensah ",
       email: `  ${address.toUpperCase()} `,
+      phone: " 024 123-4567 ",
       role: "SALES",
+      password: HANDED_OVER,
     });
     if (!result.ok) throw new Error(result.error);
 
-    expect(result.temporaryPassword).toMatch(TEMPORARY_PASSWORD_PATTERN);
+    expect(result).not.toHaveProperty("password");
     expect(result.email).toBe(address.toLowerCase());
     const user = await prisma.user.findUniqueOrThrow({ where: { id: result.userId } });
     expect(user).toMatchObject({
       name: "Kofi Mensah",
       email: address.toLowerCase(),
+      phone: "0241234567",
       role: "SALES",
       isActive: true,
-      mustChangePassword: true,
+      mustChangePassword: false,
     });
-    expect(await verifyPassword(result.temporaryPassword, user.passwordHash)).toBe(true);
+    expect(await verifyPassword(HANDED_OVER, user.passwordHash)).toBe(true);
+
+    // Signs in straight away: no pending password change in the session.
+    const signedIn = await authenticate(prisma, {
+      email: address,
+      password: HANDED_OVER,
+      ipAddress: `198.51.100.${run.length + 10}`,
+    });
+    expect(signedIn).toMatchObject({ ok: true, user: { mustChangePassword: false } });
     expect(revalidatePath).toHaveBeenCalledWith("/admin/users", "layout");
 
     const [audit] = await auditRows(user.id);
@@ -190,8 +210,12 @@ describe("create user", () => {
       userId: owner.id,
       ipAddress: "203.0.113.7",
     });
-    expect(audit!.after).toMatchObject({ email: address.toLowerCase(), role: "SALES" });
-    expectNoSecrets([audit!.before, audit!.after], result.temporaryPassword);
+    expect(audit!.after).toMatchObject({
+      email: address.toLowerCase(),
+      phone: "0241234567",
+      role: "SALES",
+    });
+    expectNoSecrets([audit!.before, audit!.after], HANDED_OVER);
   });
 
   it("rejects invalid input with field errors", async () => {
@@ -199,11 +223,21 @@ describe("create user", () => {
     const result = await actions.createUserAction({
       name: "  ",
       email: "not-an-email",
+      phone: "12345",
       role: "ADMIN" as Role,
+      password: "short",
     });
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(Object.keys(result.fieldErrors ?? {}).sort()).toEqual(["email", "name", "role"]);
+    expect(Object.keys(result.fieldErrors ?? {}).sort()).toEqual([
+      "email",
+      "name",
+      "password",
+      "phone",
+      "role",
+    ]);
+    expect(result.fieldErrors?.password).toBe("Use at least 10 characters");
+    expect(result.fieldErrors?.phone).toMatch(/Ghana number/);
   });
 
   it("emails are unique, case-insensitively — including deactivated accounts", async () => {
@@ -213,7 +247,12 @@ describe("create user", () => {
     const inactive = await makeUser("SALES", { isActive: false });
 
     for (const taken of [existing.email.toUpperCase(), ` ${inactive.email} `]) {
-      const result = await actions.createUserAction({ name: "Dup", email: taken, role: "SALES" });
+      const result = await actions.createUserAction({
+        name: "Dup",
+        email: taken,
+        role: "SALES",
+        password: HANDED_OVER,
+      });
       expect(result).toMatchObject({ ok: false, fieldErrors: { email: expect.any(String) } });
       if (!result.ok) expect(result.error).toMatch(/already exists/);
     }
@@ -224,13 +263,14 @@ describe("create user", () => {
       name: "Dup",
       email: legacy.toLowerCase(),
       role: "SALES",
+      password: HANDED_OVER,
     });
     expect(result).toMatchObject({ ok: false, fieldErrors: { email: expect.any(String) } });
   });
 });
 
 describe("edit user", () => {
-  it("changes name and role and records before/after", async () => {
+  it("changes name, phone and role and records before/after", async () => {
     const owner = await makeUser("OWNER");
     const target = await makeUser("SALES", { name: "Old Name" });
     actAs(owner);
@@ -238,19 +278,35 @@ describe("edit user", () => {
     const result = await actions.updateUserAction({
       userId: target.id,
       name: "New Name",
+      phone: "+233 24 123 4567",
       role: "MANAGER",
     });
     expect(result).toEqual({ ok: true });
     expect(await prisma.user.findUniqueOrThrow({ where: { id: target.id } })).toMatchObject({
       name: "New Name",
+      phone: "+233241234567",
       role: "MANAGER",
     });
     const [audit] = await auditRows(target.id);
     expect(audit).toMatchObject({
       action: "UPDATE",
-      before: { name: "Old Name", role: "SALES" },
-      after: { name: "New Name", role: "MANAGER" },
+      before: { name: "Old Name", phone: null, role: "SALES" },
+      after: { name: "New Name", phone: "+233241234567", role: "MANAGER" },
     });
+
+    // A bad phone is refused with a field error; clearing it is fine.
+    expect(
+      await actions.updateUserAction({
+        userId: target.id,
+        name: "New Name",
+        phone: "+44 20 7946 0958",
+        role: "MANAGER",
+      }),
+    ).toMatchObject({ ok: false, fieldErrors: { phone: expect.stringMatching(/Ghana/) } });
+    expect(
+      await actions.updateUserAction({ userId: target.id, name: "New Name", role: "MANAGER" }),
+    ).toEqual({ ok: true });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: target.id } })).phone).toBeNull();
   });
 
   it("writes no audit row when nothing changed", async () => {
@@ -438,21 +494,12 @@ describe("deactivate / reactivate", () => {
 });
 
 describe("reset password", () => {
-  it("issues a new temporary password, forces a change, audit has no secrets", async () => {
+  it("sets the Owner's password, no forced change, ends the user's sessions; no secrets", async () => {
     const owner = await makeUser("OWNER");
     const target = await makeUser("MANAGER");
     actAs(owner);
 
-    const result = await actions.resetPasswordAction({ userId: target.id });
-    if (!result.ok) throw new Error(result.error);
-    expect(result.temporaryPassword).toMatch(TEMPORARY_PASSWORD_PATTERN);
-
-    const user = await prisma.user.findUniqueOrThrow({ where: { id: target.id } });
-    expect(user.mustChangePassword).toBe(true);
-    expect(await verifyPassword(result.temporaryPassword, user.passwordHash)).toBe(true);
-    expect(await verifyPassword("Known-Password-1", user.passwordHash)).toBe(false);
-
-    // An open session is sent to /set-password at its next re-check.
+    // The user is signed in (sessionVersion 0) before the reset.
     const token: JWT = {
       id: target.id,
       name: target.name,
@@ -460,22 +507,81 @@ describe("reset password", () => {
       ...roleAccess("MANAGER"),
       permissionsUntil: null,
       mustChangePassword: false,
-      checkedAt: 0,
+      sessionVersion: 0,
+      checkedAt: Date.now(),
     };
-    expect(await refreshSessionToken(prisma, token)).toMatchObject({ mustChangePassword: true });
+    expect(await refreshSessionToken(prisma, token, { force: true })).toMatchObject({
+      id: target.id,
+    });
+
+    const result = await actions.resetPasswordAction({ userId: target.id, password: HANDED_OVER });
+    expect(result).toEqual({ ok: true, name: target.name, email: target.email });
+
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: target.id } });
+    expect(user).toMatchObject({ mustChangePassword: false, sessionVersion: 1 });
+    expect(await verifyPassword(HANDED_OVER, user.passwordHash)).toBe(true);
+    expect(await verifyPassword("Known-Password-1", user.passwordHash)).toBe(false);
+
+    // The open session ends at its next re-check (also tokens from before sessionVersion).
+    expect(
+      await refreshSessionToken(prisma, token, { now: Date.now() + USER_RECHECK_MS + 1 }),
+    ).toBeNull();
+    const { sessionVersion: _old, ...legacy } = token;
+    expect(await refreshSessionToken(prisma, legacy as JWT, { force: true })).toBeNull();
+
+    // Signing in with the new password gives a session that stays, with no forced change.
+    const signedIn = await authenticate(prisma, {
+      email: target.email,
+      password: HANDED_OVER,
+      ipAddress: `198.51.100.${run.length + 20}`,
+    });
+    if (!signedIn.ok) throw new Error(signedIn.reason);
+    expect(signedIn.user).toMatchObject({ mustChangePassword: false, sessionVersion: 1 });
+    expect(
+      await refreshSessionToken(prisma, { ...token, sessionVersion: 1 }, { force: true }),
+    ).toMatchObject({ mustChangePassword: false });
 
     const [audit] = await auditRows(target.id);
     expect(audit).toMatchObject({ action: "PASSWORD_RESET", userId: owner.id });
-    expectNoSecrets([audit!.before, audit!.after], result.temporaryPassword);
+    expectNoSecrets([audit!.before, audit!.after], HANDED_OVER);
   });
 
-  it("you can't reset your own password here", async () => {
+  it("refuses a short password and your own account", async () => {
     const owner = await makeUser("OWNER");
+    const target = await makeUser("SALES");
     actAs(owner);
-    expect(await actions.resetPasswordAction({ userId: owner.id })).toMatchObject({
+    expect(
+      await actions.resetPasswordAction({ userId: target.id, password: "too-short" }),
+    ).toMatchObject({ ok: false, fieldErrors: { password: "Use at least 10 characters" } });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: target.id } })).passwordHash).toBe(
+      passwordHash,
+    );
+    expect(
+      await actions.resetPasswordAction({ userId: owner.id, password: HANDED_OVER }),
+    ).toMatchObject({
       ok: false,
-      error: expect.stringMatching(/Change password/),
+      error: expect.stringMatching(/Account & password/),
     });
+  });
+
+  it("a leftover forced change never applies to staff, only to the Owner", async () => {
+    const sales = await makeUser("SALES");
+    const owner = await makeUser("OWNER");
+    await prisma.user.updateMany({
+      where: { id: { in: [sales.id, owner.id] } },
+      data: { mustChangePassword: true },
+    });
+    const signIn = (user: { email: string }, n: number) =>
+      authenticate(prisma, {
+        email: user.email,
+        password: "Known-Password-1",
+        ipAddress: `198.51.100.${run.length + n}`,
+      });
+    expect(await signIn(sales, 30)).toMatchObject({
+      ok: true,
+      user: { mustChangePassword: false },
+    });
+    expect(await signIn(owner, 31)).toMatchObject({ ok: true, user: { mustChangePassword: true } });
   });
 });
 

@@ -169,6 +169,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   mustChangePassword: "Must change password",
   passwordChanged: "Password changed",
   passwordReset: "Password reset",
+  signedOut: "Signed out",
   status: "Status",
   itemName: "Item",
   quantityWanted: "Quantity wanted",
@@ -499,7 +500,9 @@ function summarizeUser(
             : `Changed role of ${name} from ${from} to ${to}`,
         );
       }
-      return parts.length > 0 ? parts.join(" and ") : `Updated user ${name}`;
+      if (parts.length > 0) return parts.join(" and ");
+      const phoneChanged = "phone" in after && before.phone !== after.phone;
+      return phoneChanged ? `Changed the phone number of ${name}` : `Updated user ${name}`;
     }
     default:
       return undefined;

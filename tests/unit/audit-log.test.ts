@@ -114,6 +114,11 @@ const CASES: [string, AuditEntry, string][] = [
   ],
   [
     "password reset",
+    entry("User", "PASSWORD_RESET", null, { passwordReset: true, signedOut: true }, "u1"),
+    "Reset the password of Ama",
+  ],
+  [
+    "older password reset (forced change back then)",
     entry(
       "User",
       "PASSWORD_RESET",
@@ -122,6 +127,17 @@ const CASES: [string, AuditEntry, string][] = [
       "u1",
     ),
     "Reset the password of Ama",
+  ],
+  [
+    "phone changed",
+    entry(
+      "User",
+      "UPDATE",
+      { name: "Ama", phone: null, role: "SALES" },
+      { name: "Ama", phone: "0241234567", role: "SALES" },
+      "u1",
+    ),
+    "Changed the phone number of Ama",
   ],
   // --- Product (server/products, server/stock/receive-stock, scripts/rebuild-stock) ---
   [

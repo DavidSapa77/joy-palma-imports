@@ -190,6 +190,7 @@ const CALLS: {
         name: "Intruder",
         email: `intruder-${run}@test.local`,
         role: "OWNER",
+        password: "Intruder-Pass-1",
       }),
   },
   {

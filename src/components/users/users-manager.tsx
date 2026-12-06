@@ -29,6 +29,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -47,12 +55,14 @@ import {
   reactivateUserAction,
   resetPasswordAction,
 } from "@/server/actions/users";
+import { formatPhone } from "@/lib/phone";
 import type { UserRow } from "@/server/queries/users";
 
-import { TemporaryPasswordDialog, type TemporaryPasswordInfo } from "./temporary-password-dialog";
+import { PasswordField } from "./password-field";
+import { SignInDetailsDialog, type SignInDetails } from "./sign-in-details-dialog";
 import { UserFormDialog, type UserFormMode } from "./user-form-dialog";
 
-type ConfirmKind = "reset" | "deactivate" | "reactivate";
+type ConfirmKind = "deactivate" | "reactivate";
 type ConfirmState = { kind: ConfirmKind; user: UserRow };
 
 /** Admin → Users (UI spec §4.14): table on desktop, cards on phones, dialogs for every action. */
@@ -65,7 +75,8 @@ export function UsersManager({
 }) {
   const [form, setForm] = useState<UserFormMode | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
-  const [password, setPassword] = useState<TemporaryPasswordInfo | null>(null);
+  const [resetting, setResetting] = useState<UserRow | null>(null);
+  const [password, setPassword] = useState<SignInDetails | null>(null);
 
   const actionsFor = (user: UserRow) => (
     <UserActions
@@ -73,6 +84,7 @@ export function UsersManager({
       isSelf={user.id === currentUserId}
       onEdit={() => setForm({ mode: "edit", user })}
       onConfirm={(kind) => setConfirm({ kind, user })}
+      onReset={() => setResetting(user)}
     />
   );
   const activeCount = users.filter((u) => u.isActive).length;
@@ -96,6 +108,7 @@ export function UsersManager({
             <TableRow>
               <TableHead className="pl-4">Name</TableHead>
               <TableHead>Email</TableHead>
+              <TableHead>Phone</TableHead>
               <TableHead>Role</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Last login</TableHead>
@@ -114,6 +127,9 @@ export function UsersManager({
                   )}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{user.email}</TableCell>
+                <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
+                  {user.phone ? formatPhone(user.phone) : "—"}
+                </TableCell>
                 <TableCell>
                   <RoleBadgeCell user={user} />
                 </TableCell>
@@ -144,6 +160,11 @@ export function UsersManager({
                     )}
                   </p>
                   <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+                  {user.phone && (
+                    <p className="text-sm text-muted-foreground tabular-nums">
+                      {formatPhone(user.phone)}
+                    </p>
+                  )}
                 </div>
                 {actionsFor(user)}
               </div>
@@ -165,12 +186,13 @@ export function UsersManager({
         onClose={() => setForm(null)}
         onCreated={setPassword}
       />
-      <ConfirmUserAction
-        state={confirm}
-        onClose={() => setConfirm(null)}
-        onPassword={setPassword}
+      <ConfirmUserAction state={confirm} onClose={() => setConfirm(null)} />
+      <ResetPasswordDialog
+        user={resetting}
+        onClose={() => setResetting(null)}
+        onReset={setPassword}
       />
-      <TemporaryPasswordDialog info={password} onClose={() => setPassword(null)} />
+      <SignInDetailsDialog info={password} onClose={() => setPassword(null)} />
     </div>
   );
 }
@@ -191,9 +213,6 @@ function StatusBadges({ user }: { user: UserRow }) {
         <Badge variant="success">Active</Badge>
       ) : (
         <Badge variant="danger">Deactivated</Badge>
-      )}
-      {user.isActive && user.mustChangePassword && (
-        <Badge variant="warning">Temporary password</Badge>
       )}
       {user.customPermissions && (
         <Badge
@@ -217,11 +236,13 @@ function UserActions({
   isSelf,
   onEdit,
   onConfirm,
+  onReset,
 }: {
   user: UserRow;
   isSelf: boolean;
   onEdit: () => void;
   onConfirm: (kind: ConfirmKind) => void;
+  onReset: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -244,7 +265,7 @@ function UserActions({
           </DropdownMenuItem>
         )}
         {!isSelf && (
-          <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={() => onConfirm("reset")}>
+          <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={onReset}>
             <KeyRound aria-hidden="true" />
             Reset password
           </DropdownMenuItem>
@@ -277,13 +298,6 @@ const CONFIRM_COPY: Record<
   ConfirmKind,
   { title: string; body: (name: string) => string; button: string; done: string }
 > = {
-  reset: {
-    title: "Reset password?",
-    body: (name) =>
-      `${name} gets a new temporary password (shown once) and must choose their own at next sign-in. Their current password stops working.`,
-    button: "Reset password",
-    done: "Password reset",
-  },
   deactivate: {
     title: "Deactivate user?",
     body: (name) =>
@@ -302,11 +316,9 @@ const CONFIRM_COPY: Record<
 function ConfirmUserAction({
   state,
   onClose,
-  onPassword,
 }: {
   state: ConfirmState | null;
   onClose: () => void;
-  onPassword: (info: TemporaryPasswordInfo) => void;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -322,18 +334,6 @@ function ConfirmUserAction({
     const { kind, user } = state;
     startTransition(async () => {
       const input = { userId: user.id };
-      if (kind === "reset") {
-        const result = await resetPasswordAction(input);
-        if (!result.ok) return setError(result.error);
-        close();
-        onPassword({
-          reason: "reset",
-          name: result.name,
-          email: result.email,
-          password: result.temporaryPassword,
-        });
-        return;
-      }
       const result =
         kind === "deactivate"
           ? await deactivateUserAction(input)
@@ -365,5 +365,88 @@ function ConfirmUserAction({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+/**
+ * Reset password (Owner only): type a new password or generate one. It is
+ * shown once afterwards to hand over, and the user's sessions end.
+ */
+function ResetPasswordDialog({
+  user,
+  onClose,
+  onReset,
+}: {
+  user: UserRow | null;
+  onClose: () => void;
+  onReset: (info: SignInDetails) => void;
+}) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | undefined>();
+  const [pending, startTransition] = useTransition();
+
+  function close() {
+    setPassword("");
+    setError(null);
+    setFieldError(undefined);
+    onClose();
+  }
+
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user) return;
+    startTransition(async () => {
+      const result = await resetPasswordAction({ userId: user.id, password });
+      if (!result.ok) {
+        setError(result.fieldErrors?.password ? null : result.error);
+        setFieldError(result.fieldErrors?.password);
+        return;
+      }
+      const info: SignInDetails = {
+        reason: "reset",
+        name: result.name,
+        email: result.email,
+        password,
+      };
+      close();
+      onReset(info);
+    });
+  }
+
+  return (
+    <Dialog open={user !== null} onOpenChange={(open) => !open && !pending && close()}>
+      <DialogContent className="sm:max-w-md">
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <DialogHeader>
+            <DialogTitle>Reset password</DialogTitle>
+            <DialogDescription>
+              Set a new password for <strong className="text-foreground">{user?.name}</strong>.
+              Their current password stops working and they&apos;re signed out within a minute.
+            </DialogDescription>
+          </DialogHeader>
+          {error && <FormAlert>{error}</FormAlert>}
+          <PasswordField
+            id="reset-password"
+            label="New password"
+            value={password}
+            onChange={(value) => {
+              setPassword(value);
+              setFieldError(undefined);
+            }}
+            error={fieldError}
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={close} disabled={pending}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+              Reset password
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

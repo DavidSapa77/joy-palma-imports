@@ -11,9 +11,10 @@ export type UserRow = {
   id: string;
   name: string;
   email: string;
+  /** Stored without spaces (0241234567 / +233241234567), or null. */
+  phone: string | null;
   role: Role;
   isActive: boolean;
-  mustChangePassword: boolean;
   /** Formatted in the business time zone, or null if never signed in. */
   lastLogin: string | null;
   /** Active permission overrides (Task 9.3): how many, and when the first temporary one ends. */
@@ -29,9 +30,9 @@ export async function listUsers(access: Access, format: Formatters): Promise<Use
       id: true,
       name: true,
       email: true,
+      phone: true,
       role: true,
       isActive: true,
-      mustChangePassword: true,
       lastLoginAt: true,
     },
   });

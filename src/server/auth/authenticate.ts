@@ -32,7 +32,17 @@ export type AuthenticatedUser = {
   permissions: Permission[];
   permissionsUntil: number | null;
   mustChangePassword: boolean;
+  /** Ties the session to this password: an Owner reset raises it and ends older sessions. */
+  sessionVersion: number;
 };
+
+/**
+ * Only the Owner is ever sent to /set-password (first production sign-in).
+ * Other accounts are managed by the Owner, so a leftover flag never applies.
+ */
+export function needsPasswordChange(user: { role: Role; mustChangePassword: boolean }): boolean {
+  return user.role === "OWNER" && user.mustChangePassword;
+}
 
 export type AuthFailureReason = "INVALID_CREDENTIALS" | "INACTIVE" | "RATE_LIMITED";
 
@@ -141,7 +151,8 @@ export async function authenticate(
       role: user.role,
       permissions: access.permissions,
       permissionsUntil: access.permissionsUntil,
-      mustChangePassword: user.mustChangePassword,
+      mustChangePassword: needsPasswordChange(user),
+      sessionVersion: user.sessionVersion,
     },
   };
 }

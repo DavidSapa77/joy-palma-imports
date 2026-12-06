@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { PrismaClient } from "@prisma/client";
+import { PrismaClient, type Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -10,7 +10,7 @@ import { authenticate, LOGIN_WINDOW_MS } from "@/server/auth/authenticate";
 import { changeOwnPassword } from "@/server/auth/change-password";
 
 import { getTestDatabaseUrl } from "./test-env";
-import { roleAccess } from "@/lib/permissions";
+import { ForbiddenError, roleAccess } from "@/lib/permissions";
 
 let prisma: PrismaClient;
 let passwordHash: string;
@@ -23,7 +23,10 @@ const fresh = () => {
   return { email: `user-${run}-${id}@test.local`, ip: `10.${run.length}.0.${id}` };
 };
 
-async function createUser(email: string, overrides: { isActive?: boolean } = {}) {
+async function createUser(
+  email: string,
+  overrides: { isActive?: boolean; role?: Role; mustChangePassword?: boolean } = {},
+) {
   return prisma.user.create({
     data: { name: "Ama Test", email, passwordHash, role: "SALES", ...overrides },
   });
@@ -57,7 +60,9 @@ describe("authenticate", () => {
         // Effective permissions (role + overrides) travel into the session.
         permissions: roleAccess("SALES").permissions,
         permissionsUntil: null,
-        mustChangePassword: true,
+        // New accounts are managed by the Owner: no forced change (Activity 7).
+        mustChangePassword: false,
+        sessionVersion: 0,
       },
     });
     const updated = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
@@ -340,7 +345,7 @@ describe("audit log", () => {
 describe("changeOwnPassword", () => {
   it("validates length, confirmation and reuse", async () => {
     const { email } = fresh();
-    const user = await createUser(email);
+    const user = await createUser(email, { role: "OWNER", mustChangePassword: true });
     const change = (newPassword: string, confirmPassword = newPassword) =>
       changeOwnPassword(prisma, { userId: user.id, newPassword, confirmPassword });
 
@@ -363,7 +368,7 @@ describe("changeOwnPassword", () => {
 
   it("sets the new password, clears mustChangePassword and audits it", async () => {
     const { email, ip } = fresh();
-    const user = await createUser(email);
+    const user = await createUser(email, { role: "OWNER", mustChangePassword: true });
     const result = await changeOwnPassword(prisma, {
       userId: user.id,
       newPassword: "A-brand-new-pass",
@@ -398,7 +403,7 @@ describe("changeOwnPassword", () => {
 
   it("Account page (voluntary change): needs the right current password", async () => {
     const { email, ip } = fresh();
-    const user = await createUser(email);
+    const user = await createUser(email, { role: "OWNER" });
     const change = (currentPassword: string) =>
       changeOwnPassword(prisma, {
         userId: user.id,
@@ -428,4 +433,29 @@ describe("changeOwnPassword", () => {
     });
     expect(JSON.stringify(audit)).not.toContain(PASSWORD);
   });
+
+  it.each(["MANAGER", "SALES", "VIEWER"] as const)(
+    "%s can't change their own password, forced or voluntary (server refuses)",
+    async (role) => {
+      const { email, ip } = fresh();
+      // Even with a leftover forced-change flag.
+      const user = await createUser(email, { role, mustChangePassword: true });
+      for (const currentPassword of [undefined, PASSWORD]) {
+        await expect(
+          changeOwnPassword(prisma, {
+            userId: user.id,
+            currentPassword,
+            newPassword: "Sneaky-new-pass-1",
+            confirmPassword: "Sneaky-new-pass-1",
+            ipAddress: ip,
+          }),
+        ).rejects.toBeInstanceOf(ForbiddenError);
+      }
+      const unchanged = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(unchanged.passwordHash).toBe(passwordHash);
+      expect(await prisma.auditLog.count({ where: { entityId: user.id, action: "UPDATE" } })).toBe(
+        0,
+      );
+    },
+  );
 });

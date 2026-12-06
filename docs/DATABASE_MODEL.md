@@ -63,11 +63,13 @@ erDiagram
 |---|---|---|
 | id | String (cuid) | PK |
 | name | String | |
-| email | String | unique, lower-cased |
+| email | String | unique, lower-cased; a login name only (suggested `<firstname>.joypalmaimports@gmail.com`) |
+| phone | String? | optional Ghana number, stored without spaces: `0241234567` or `+233241234567` |
 | passwordHash | String | bcrypt/argon2 |
 | role | Role | default `SALES` |
 | isActive | Boolean | default `true`; inactive users cannot log in |
-| mustChangePassword | Boolean | default `true` for new users / after reset |
+| mustChangePassword | Boolean | default `false`; only ever acted on for an Owner (production seed's first sign-in). Cleared for all non-owners by migration `20261205220000_owner_managed_accounts` |
+| sessionVersion | Int | default `0`; raised by an Owner password reset — sessions signed in with an older value end at their next re-check |
 | lastLoginAt | DateTime? | |
 | createdAt / updatedAt | DateTime | |
 
@@ -361,10 +363,12 @@ model User {
   id                 String    @id @default(cuid())
   name               String
   email              String    @unique
+  phone              String?
   passwordHash       String
   role               Role      @default(SALES)
   isActive           Boolean   @default(true)
-  mustChangePassword Boolean   @default(true)
+  mustChangePassword Boolean   @default(false)
+  sessionVersion     Int       @default(0)
   lastLoginAt        DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt

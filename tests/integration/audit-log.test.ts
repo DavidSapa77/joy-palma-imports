@@ -136,12 +136,14 @@ describe("a price change", () => {
 describe("user changes and sign-ins never show secrets", () => {
   it("create, reset and failed sign-in: readable, and no password or hash anywhere", async () => {
     const email = `audit-new-${run}@test.local`;
-    const { user, temporaryPassword } = await createUser(
+    const firstPassword = `First-Pass-${run}`;
+    const resetPassword = `Reset-Pass-${run}`;
+    const { user } = await createUser(
       prisma,
       { id: users.OWNER },
-      { name: `Ama ${run}`, email, role: "SALES" },
+      { name: `Ama ${run}`, email, role: "SALES", password: firstPassword },
     );
-    const reset = await resetUserPassword(prisma, { id: users.OWNER }, user.id);
+    await resetUserPassword(prisma, { id: users.OWNER }, user.id, resetPassword);
     await authenticate(prisma, { email, password: "definitely-wrong", ipAddress: "203.0.113.21" });
     const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
 
@@ -154,12 +156,7 @@ describe("user changes and sign-ins never show secrets", () => {
     expect(owner.rows.map((r) => r.href)).toEqual(["/admin/users", "/admin/users", "/admin/users"]);
 
     const rendered = JSON.stringify(owner.rows);
-    for (const secret of [
-      temporaryPassword,
-      reset.temporaryPassword,
-      passwordHash,
-      "definitely-wrong",
-    ]) {
+    for (const secret of [firstPassword, resetPassword, passwordHash, "definitely-wrong"]) {
       expect(rendered).not.toContain(secret);
     }
     expect(rendered).not.toContain("$2");

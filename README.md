@@ -8,9 +8,9 @@ A web app that replaces Joy Palma Imports Limited's physical sales book. Staff r
 
 This is a private, staff-only app. There is **no public website and no sign-up**: opening the site's address shows the sign-in page (or the dashboard if you're already signed in).
 
-- **Accounts are only created by the Owner**, under **Admin → Users → Add user** (name, email, role). The app shows a temporary password once; the Owner hands the email and that password to the person, who must choose their own password the first time they sign in.
+- **Accounts are only created by the Owner**, under **Admin → Users → Add user** (name, optional phone, role, email — suggested as `<firstname>.joypalmaimports@gmail.com` — and a password the Owner types or generates). The Owner hands the email and password to the person, who signs in with them straight away. Only the Owner can change passwords.
 - What each person can do comes from their **role** (Owner, Manager, Sales Staff, Viewer — [PRD §4.1](docs/PRD.md#41-permission-matrix)) plus any **per-user permission overrides** the Owner sets under Admin → Users → **Permissions** ([PRD §4.2](docs/PRD.md#42-per-user-permission-overrides-client-decision-task-93)).
-- Forgotten passwords are reset by the Owner (Admin → Users → Reset password). Nobody is ever deleted: people who leave are deactivated.
+- Forgotten passwords are reset by the Owner (Admin → Users → Reset password), which also signs the person out everywhere. Nobody is ever deleted: people who leave are deactivated.
 - The very first Owner account is created by the seed from `SEED_OWNER_EMAIL` / `SEED_OWNER_PASSWORD`.
 - How to use the app, for staff and the owner: **[docs/USER_GUIDE.md](docs/USER_GUIDE.md)**.
 

@@ -48,15 +48,24 @@ export default async function globalSetup(): Promise<void> {
         isActive: false,
         mustChangePassword: false,
       },
+      // The Owner's first production sign-in: the only forced password change left.
       ...PROJECTS.map((p) => ({
         email: e2eUsers.mustChange(p),
         name: "Nana New",
         isActive: true,
         mustChangePassword: true,
+        role: "OWNER" as const,
+      })),
+      // A staff account still flagged from before owner-managed accounts: never forced.
+      ...PROJECTS.map((p) => ({
+        email: e2eUsers.legacyFlagged(p),
+        name: "Efua Legacy",
+        isActive: true,
+        mustChangePassword: true,
       })),
     ];
     for (const user of users) {
-      const data = { ...user, passwordHash, role: "SALES" as const };
+      const data = { role: "SALES" as const, ...user, passwordHash };
       await prisma.user.upsert({ where: { email: user.email }, create: data, update: data });
     }
     for (const role of ["OWNER", "MANAGER", "SALES", "VIEWER"] as const) {

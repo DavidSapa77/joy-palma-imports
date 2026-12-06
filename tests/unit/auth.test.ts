@@ -196,13 +196,14 @@ describe("route protection (authorized callback)", () => {
   it("forces users who must change their password to /set-password", () => {
     expect(location(check("/", user(true)))).toBe("/set-password");
     expect(location(check("/sales", user(true)))).toBe("/set-password");
-    expect(location(check("/login", user(true)))).toBe("/set-password");
+    expect(check("/login", user(true))).toBe(true); // the login page itself sends them on
     expect(check("/set-password", user(true))).toBe(true);
   });
 
   it("lets signed-in users through and away from /login", () => {
     expect(check("/", user(false))).toBe(true);
-    expect(location(check("/login", user(false)))).toBe("/dashboard");
+    // /login always renders; the page redirects using the re-checked session.
+    expect(check("/login", user(false))).toBe(true);
   });
 
   it("lets a sign-in form POST through even when already signed in (second tab)", () => {

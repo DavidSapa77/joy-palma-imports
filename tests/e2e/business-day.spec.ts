@@ -76,13 +76,14 @@ test("a day in the shop: product, staff, restock, sale, request, void, reports, 
   await owner.getByRole("button", { name: "Add user" }).click();
   const form = owner.getByRole("dialog", { name: "Add user" });
   await form.getByLabel("Name").fill(staffName);
-  await form.getByLabel("Email").fill(staffEmail);
   await form.getByRole("combobox", { name: "Role" }).click();
   await owner.getByRole("option", { name: "Sales Staff" }).click();
+  await form.getByLabel("Email").fill(staffEmail);
+  await form.getByRole("button", { name: "Generate" }).click();
   await form.getByRole("button", { name: "Add user" }).click();
   const shown = owner.getByRole("dialog", { name: "User added" });
   await expect(shown).toBeVisible({ timeout: SERVER_ACTION_TIMEOUT });
-  const temporaryPassword = (await shown.getByTestId("temporary-password").textContent())!.trim();
+  const staffPassword = (await shown.getByTestId("handover-password").textContent())!.trim();
   await shown.getByRole("button", { name: /I've copied it/ }).click();
 
   // --- 2. Manager restocks 10 from the Stock page ------------------------------
@@ -97,12 +98,8 @@ test("a day in the shop: product, staff, restock, sale, request, void, reports, 
   await expect(restock).toBeHidden({ timeout: SERVER_ACTION_TIMEOUT });
   await expect(await stockShown(manager, productId)).toHaveText("10 in stock");
 
-  // --- 3. Sales Staff, on a phone: first sign-in, sell 3 by MoMo, log a request --
-  const staff = await asUser(browser, staffEmail, temporaryPassword, true);
-  await expect(staff).toHaveURL("/set-password", { timeout: SIGNED_IN_TIMEOUT });
-  await staff.getByLabel("New password", { exact: true }).fill("Day-Shift-Pass-7");
-  await staff.getByLabel("Confirm new password").fill("Day-Shift-Pass-7");
-  await staff.getByRole("button", { name: "Save new password" }).click();
+  // --- 3. Sales Staff, on a phone: signs in with the Owner's password, sells 3 by MoMo, logs a request --
+  const staff = await asUser(browser, staffEmail, staffPassword, true);
   await expect(staff).toHaveURL("/dashboard", { timeout: SIGNED_IN_TIMEOUT });
 
   await staff.goto("/sales/new");
@@ -182,7 +179,6 @@ test("a day in the shop: product, staff, restock, sale, request, void, reports, 
   expect(await summaries(staffEmail)).toEqual(
     expect.arrayContaining([
       `Added user ${staffName} (Sales Staff)`,
-      "Changed their own password",
       "Signed in",
     ]),
   );

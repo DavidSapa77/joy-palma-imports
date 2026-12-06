@@ -25,10 +25,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ROLE_LABELS, ROLES } from "@/lib/permissions";
+import { formatPhone } from "@/lib/phone";
+import { suggestEmail } from "@/lib/validators/users";
 import type { UserRow } from "@/server/queries/users";
 import { createUserAction, updateUserAction } from "@/server/actions/users";
 
-import type { TemporaryPasswordInfo } from "./temporary-password-dialog";
+import { PasswordField } from "./password-field";
+import type { SignInDetails } from "./sign-in-details-dialog";
 
 const ROLE_HINTS: Record<Role, string> = {
   OWNER: "Full access, including users and settings",
@@ -39,7 +42,11 @@ const ROLE_HINTS: Record<Role, string> = {
 
 export type UserFormMode = { mode: "create" } | { mode: "edit"; user: UserRow };
 
-/** Add user (name, email, role) or edit name and role (UI spec §4.14). */
+/**
+ * Add user (name, phone, role, email, password) or edit name, phone and role
+ * (UI spec §4.14). The email is suggested from the first name until the Owner
+ * edits it; the Owner types or generates the password and hands it over.
+ */
 export function UserFormDialog({
   state,
   currentUserId,
@@ -49,7 +56,7 @@ export function UserFormDialog({
   state: UserFormMode | null;
   currentUserId: string;
   onClose: () => void;
-  onCreated: (info: TemporaryPasswordInfo) => void;
+  onCreated: (info: SignInDetails) => void;
 }) {
   return (
     <Dialog open={state !== null} onOpenChange={(open) => !open && onClose()}>
@@ -78,22 +85,29 @@ function UserForm({
   state: UserFormMode;
   currentUserId: string;
   onClose: () => void;
-  onCreated: (info: TemporaryPasswordInfo) => void;
+  onCreated: (info: SignInDetails) => void;
 }) {
   const editing = state.mode === "edit" ? state.user : null;
   const isSelf = editing?.id === currentUserId;
   const [name, setName] = useState(editing?.name ?? "");
+  const [phone, setPhone] = useState(editing?.phone ? formatPhone(editing.phone) : "");
   const [email, setEmail] = useState("");
+  // Follows the name until the Owner types in the email field.
+  const [emailEdited, setEmailEdited] = useState(false);
+  const [password, setPassword] = useState("");
   const [role, setRole] = useState<Role>(editing?.role ?? "SALES");
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<string, string>>>({});
   const [pending, startTransition] = useTransition();
+  // An edited field's old error goes away; the server checks everything again on save.
+  const clearError = (field: string) =>
+    setFieldErrors((errors) => (errors[field] ? { ...errors, [field]: undefined } : errors));
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     startTransition(async () => {
       if (editing) {
-        const result = await updateUserAction({ userId: editing.id, name, role });
+        const result = await updateUserAction({ userId: editing.id, name, phone, role });
         if (!result.ok) {
           setError(result.error);
           setFieldErrors(result.fieldErrors ?? {});
@@ -102,19 +116,14 @@ function UserForm({
         toast.success("User updated");
         onClose();
       } else {
-        const result = await createUserAction({ name, email, role });
+        const result = await createUserAction({ name, phone, role, email, password });
         if (!result.ok) {
           setError(result.error);
           setFieldErrors(result.fieldErrors ?? {});
           return;
         }
         onClose();
-        onCreated({
-          reason: "created",
-          name: result.name,
-          email: result.email,
-          password: result.temporaryPassword,
-        });
+        onCreated({ reason: "created", name: result.name, email: result.email, password });
       }
     });
   }
@@ -133,7 +142,7 @@ function UserForm({
         <DialogDescription>
           {editing
             ? editing.email
-            : "They'll get a temporary password and choose their own at first sign-in."}
+            : "You choose their password and give it to them. They can't change it themselves."}
         </DialogDescription>
       </DialogHeader>
 
@@ -144,7 +153,10 @@ function UserForm({
         <Input
           id="user-name"
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (!editing && !emailEdited) setEmail(suggestEmail(e.target.value));
+          }}
           autoComplete="off"
           maxLength={100}
           required
@@ -154,24 +166,27 @@ function UserForm({
         {fieldError("name")}
       </div>
 
-      {!editing && (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="user-email">Email</Label>
-          <Input
-            id="user-email"
-            type="email"
-            inputMode="email"
-            autoComplete="off"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            maxLength={254}
-            required
-            aria-invalid={!!fieldErrors.email}
-            aria-describedby={fieldErrors.email ? "email-error" : undefined}
-          />
-          {fieldError("email")}
-        </div>
-      )}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="user-phone">
+          Phone <span className="font-normal text-muted-foreground">(optional)</span>
+        </Label>
+        <Input
+          id="user-phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="off"
+          placeholder="024 123 4567"
+          value={phone}
+          onChange={(e) => {
+            setPhone(e.target.value);
+            clearError("phone");
+          }}
+          maxLength={30}
+          aria-invalid={!!fieldErrors.phone}
+          aria-describedby={fieldErrors.phone ? "phone-error" : undefined}
+        />
+        {fieldError("phone")}
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="user-role">Role</Label>
@@ -197,6 +212,45 @@ function UserForm({
         </p>
         {fieldError("role")}
       </div>
+
+      {!editing && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="user-email">Email</Label>
+          <Input
+            id="user-email"
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setEmailEdited(true);
+              clearError("email");
+            }}
+            maxLength={254}
+            required
+            aria-invalid={!!fieldErrors.email}
+            aria-describedby={fieldErrors.email ? "email-error email-hint" : "email-hint"}
+          />
+          <p id="email-hint" className="text-xs text-muted-foreground">
+            Their login name — made from the first name; change it if two people share a name. The
+            app never sends email.
+          </p>
+          {fieldError("email")}
+        </div>
+      )}
+
+      {!editing && (
+        <PasswordField
+          id="user-password"
+          value={password}
+          onChange={(value) => {
+            setPassword(value);
+            clearError("password");
+          }}
+          error={fieldErrors.password}
+        />
+      )}
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose} disabled={pending}>

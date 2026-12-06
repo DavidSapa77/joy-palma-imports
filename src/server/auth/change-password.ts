@@ -2,6 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 
 import { logAudit } from "@/lib/audit";
 import { hashPassword, verifyPassword } from "@/lib/password";
+import { ForbiddenError } from "@/lib/permissions";
 import { setPasswordSchema } from "@/lib/validators/auth";
 
 export type ChangeOwnPasswordInput = {
@@ -27,14 +28,29 @@ export type ChangeOwnPasswordResult =
     };
 
 /**
- * A signed-in user sets a new password for themselves (forced after a reset,
- * or voluntary). Min 10 characters, must be confirmed, must differ from the
- * current one. Clears mustChangePassword and writes an audit row.
+ * The Owner sets a new password for themselves (forced at the first
+ * production sign-in, or voluntary on the Account page). Min 10 characters,
+ * must be confirmed, must differ from the current one. Clears
+ * mustChangePassword and writes an audit row.
+ *
+ * Owner only: every other account's password is set by the Owner (Admin →
+ * Users → Reset password), so anyone else is refused with ForbiddenError —
+ * checked against the database role, not the session.
  */
 export async function changeOwnPassword(
   db: PrismaClient,
   input: ChangeOwnPasswordInput,
 ): Promise<ChangeOwnPasswordResult> {
+  const user = await db.user.findUnique({ where: { id: input.userId } });
+  if (!user || !user.isActive) throw new Error("User not found or inactive");
+  if (user.role !== "OWNER") {
+    throw new ForbiddenError(
+      "user.manage",
+      "MISSING_PERMISSION",
+      "Only the owner can change passwords. Ask the owner if you need a new one.",
+    );
+  }
+
   const parsed = setPasswordSchema.safeParse(input);
   if (!parsed.success) {
     const fieldErrors: Partial<Record<PasswordField, string>> = {};
@@ -49,9 +65,6 @@ export async function changeOwnPassword(
     }
     return { ok: false, fieldErrors };
   }
-
-  const user = await db.user.findUnique({ where: { id: input.userId } });
-  if (!user || !user.isActive) throw new Error("User not found or inactive");
 
   if (input.currentPassword !== undefined) {
     const current = input.currentPassword;

@@ -14,6 +14,9 @@ import {
 const STOCK = /^Stock(\d+\+? need restocking)?$/;
 
 /** Full navigation per role (sidebar on desktop, drawer on mobile) — UI spec §3.1. */
+/** "Requests", with the "N pending" badge when another test left a request open. */
+const REQUESTS = /^Requests(\d+ pending)?$/;
+
 const NAV: Record<Role, (string | RegExp)[]> = {
   OWNER: [
     "Dashboard",
@@ -21,7 +24,7 @@ const NAV: Record<Role, (string | RegExp)[]> = {
     "Sales",
     "Products",
     STOCK,
-    "Requests",
+    REQUESTS,
     "Reports",
     "Staff",
     "Users",
@@ -35,7 +38,7 @@ const NAV: Record<Role, (string | RegExp)[]> = {
     "Sales",
     "Products",
     STOCK,
-    "Requests",
+    REQUESTS,
     "Reports",
     "Staff",
     "Audit Log",
@@ -113,12 +116,14 @@ for (const role of ROLES) {
       await page.screenshot({ path: `${SCREENSHOTS}/shell-${role}-${testInfo.project.name}.png` });
     }
 
-    // User menu: name, role badge, account & password, sign out.
+    // User menu: name, role badge, the Account page (password change: Owner only), sign out.
     await page.getByRole("button", { name: "Account menu" }).click();
     const menu = page.getByRole("menu");
     await expect(menu.getByText(ROLE_USER_NAMES[role])).toBeVisible();
     await expect(menu.getByTestId("role-badge")).toHaveText(ROLE_BADGE[role]);
-    await expect(menu.getByRole("menuitem", { name: "Account & password" })).toBeVisible();
+    const account = role === "OWNER" ? "Account & password" : "Account details";
+    await expect(menu.getByRole("menuitem", { name: account })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: /Account/ })).toHaveCount(1);
     await expect(menu.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
     await page.keyboard.press("Escape");
 

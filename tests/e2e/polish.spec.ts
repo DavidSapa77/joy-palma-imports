@@ -14,7 +14,7 @@ import {
 } from "./helpers";
 
 /**
- * UX polish (Task 9.2): the Account page and its password change, the forced
+ * UX polish (Task 9.2): the Account page and the Owner's password change, the forced
  * /set-password step only, the offline banner, app icons and PWA manifest,
  * page titles, the friendly not-found page, and the removed /styleguide.
  */
@@ -29,18 +29,19 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-test("Account: details, password change with inline errors and a toast", async ({
+test("Account (Owner): details, password change with inline errors and a toast", async ({
   page,
 }, testInfo) => {
   test.setTimeout(90_000);
-  // A throwaway user, so changing the password doesn't affect other tests.
+  // A throwaway Owner (only the Owner changes passwords), so other tests aren't affected.
   const email = `e2e-account-${testInfo.project.name}-${Date.now().toString(36)}@test.local`;
   const name = `Ama Account ${testInfo.project.name}`;
   await prisma.user.create({
     data: {
       name,
       email,
-      role: "SALES",
+      phone: "+233241234567",
+      role: "OWNER",
       passwordHash: await hashPassword(E2E_PASSWORD),
       mustChangePassword: false,
     },
@@ -55,7 +56,8 @@ test("Account: details, password change with inline errors and a toast", async (
   const details = page.getByTestId("account-details");
   await expect(details).toContainText(name);
   await expect(details).toContainText(email);
-  await expect(details.getByTestId("role-badge")).toHaveText("Sales Staff");
+  await expect(details).toContainText("+233 24 123 4567");
+  await expect(details.getByTestId("role-badge")).toHaveText("Owner");
 
   // A voluntary change never goes through /set-password (that's only the forced step).
   await page.goto("/set-password");

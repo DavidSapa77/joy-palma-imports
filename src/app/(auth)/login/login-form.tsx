@@ -111,8 +111,8 @@ function ForgotPasswordDialog() {
         <DialogHeader>
           <DialogTitle>Forgot your password?</DialogTitle>
           <DialogDescription>
-            For security, passwords are reset by the business owner. Please contact the owner or
-            your manager to get a temporary password.
+            For security, passwords are set by the business owner. Please ask the owner for a new
+            password.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

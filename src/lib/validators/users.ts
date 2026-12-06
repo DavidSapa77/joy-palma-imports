@@ -1,8 +1,44 @@
 import { z } from "zod";
 
 import { PERMISSIONS, ROLES } from "@/lib/permissions";
+import { NEW_PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH } from "@/lib/validators/auth";
 
 /** Admin → Users forms (UI spec §4.14). Shared by the dialogs and the server actions. */
+
+/**
+ * Login names are made from the first name: "Ama Mensah" → "ama.joypalmaimports@gmail.com".
+ * Only a login name: the app never sends email, so it doesn't have to be a real inbox.
+ */
+export const LOGIN_EMAIL_SUFFIX = ".joypalmaimports@gmail.com";
+
+/** The suggested login email for a name (lower case, letters a–z only), or "" when there are none. */
+export function suggestEmail(name: string): string {
+  const first = name.trim().split(/\s+/)[0] ?? "";
+  const letters = first
+    .normalize("NFD") // "Abená" → "Abena"
+    .toLowerCase()
+    .replace(/[^a-z]/g, "");
+  return letters ? `${letters}${LOGIN_EMAIL_SUFFIX}` : "";
+}
+
+/** Ghana numbers: 0XXXXXXXXX (10 digits) or +233XXXXXXXXX. Spaces and dashes are ignored. */
+export const PHONE_PATTERN = /^(0\d{9}|\+233\d{9})$/;
+export const PHONE_MESSAGE = "Enter a Ghana number like 024 123 4567 or +233 24 123 4567";
+
+/** Optional phone: "" → null; otherwise stored without spaces or dashes. */
+export const phoneSchema = z
+  .string()
+  .trim()
+  .max(30, PHONE_MESSAGE)
+  .transform((v) => v.replace(/[\s-]/g, ""))
+  .refine((v) => v === "" || PHONE_PATTERN.test(v), PHONE_MESSAGE)
+  .transform((v) => (v === "" ? null : v));
+
+/** A password the Owner types or generates for someone (Add user, Reset password). */
+export const userPasswordSchema = z
+  .string()
+  .min(NEW_PASSWORD_MIN_LENGTH, `Use at least ${NEW_PASSWORD_MIN_LENGTH} characters`)
+  .max(PASSWORD_MAX_LENGTH, `Use at most ${PASSWORD_MAX_LENGTH} characters`);
 
 const name = z
   .string()
@@ -21,15 +57,25 @@ export const createUserSchema = z.object({
     .trim()
     .toLowerCase()
     .pipe(z.email("Enter a valid email address").max(254, "Use at most 254 characters")),
+  phone: phoneSchema.prefault(""),
   role,
+  password: userPasswordSchema,
 });
 export type CreateUserInput = z.input<typeof createUserSchema>;
 
-export const updateUserSchema = z.object({ userId, name, role });
+export const updateUserSchema = z.object({
+  userId,
+  name,
+  phone: phoneSchema.prefault(""),
+  role,
+});
 export type UpdateUserInput = z.input<typeof updateUserSchema>;
 
 export const userIdSchema = z.object({ userId });
 export type UserIdInput = z.input<typeof userIdSchema>;
+
+export const resetPasswordSchema = z.object({ userId, password: userPasswordSchema });
+export type ResetPasswordInput = z.input<typeof resetPasswordSchema>;
 
 // ---------------------------------------------------------------------------
 // Per-user permissions (Admin → Users → user → Permissions, Task 9.3)

@@ -1,7 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
 
-import { HOME_PATH } from "@/lib/routes";
-
 /**
  * Edge-safe Auth.js config (no Prisma, no bcrypt), shared by middleware.ts and
  * lib/auth.ts. Database-backed pieces (the Credentials provider and the
@@ -26,7 +24,7 @@ export const authConfig = {
   callbacks: {
     /**
      * Route protection, run by middleware.ts: signed-out → /login, pending
-     * password change → /set-password. Permissions (role + per-user
+     * password change (the Owner's first production sign-in only) → /set-password. Permissions (role + per-user
      * overrides) are checked by each page with guardRoute() against the
      * freshly re-read session, which shows the friendly 403 page.
      */
@@ -35,12 +33,11 @@ export const authConfig = {
       const user = auth?.user;
 
       if (pathname === LOGIN_PATH) {
-        // Only page loads are bounced. A sign-in form submitted while already signed
-        // in (e.g. a second tab) is a server-action POST: redirecting it would break
-        // the action ("unexpected response"), so let the action sign in again.
-        if (!user || request.method !== "GET") return true;
-        const target = user.mustChangePassword ? SET_PASSWORD_PATH : HOME_PATH;
-        return Response.redirect(new URL(target, request.nextUrl));
+        // Always let /login through. The login page itself sends signed-in users on,
+        // using the re-checked session: this edge token can't tell that a session
+        // was just ended (deactivation, password reset), and bouncing such a user
+        // back into the app here would loop between the app and /login.
+        return true;
       }
       if (!user) {
         // → /login?callbackUrl=/the/page. A relative callback, not Auth.js's absolute
@@ -73,6 +70,7 @@ export const authConfig = {
         token.permissions = user.permissions;
         token.permissionsUntil = user.permissionsUntil;
         token.mustChangePassword = user.mustChangePassword;
+        token.sessionVersion = user.sessionVersion;
         token.checkedAt = Date.now();
       }
       return token;

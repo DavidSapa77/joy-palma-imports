@@ -92,9 +92,16 @@ model User {
   name               String
   email              String    @unique
   passwordHash       String
+  /// Optional Ghana phone number, stored without spaces: 0241234567 or +233241234567.
+  phone              String?
   role               Role      @default(SALES)
   isActive           Boolean   @default(true)
-  mustChangePassword Boolean   @default(true)
+  /// Only the Owner is ever asked to choose a new password (first production sign-in).
+  /// Other accounts are fully managed by the Owner (Activity 7).
+  mustChangePassword Boolean   @default(false)
+  /// Raised when the Owner resets this user's password: sessions signed in with an
+  /// older value end at their next re-check (server/auth/refresh-token.ts).
+  sessionVersion     Int       @default(0)
   lastLoginAt        DateTime?
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt

@@ -32,48 +32,37 @@ You only see the menus and buttons your account is allowed to use. If something 
 
 You can't create your own account. **The owner creates it for you** and gives you two things:
 
-- your **email address** (this is your sign-in name)
-- a **temporary password**
+- your **email address** (this is only your sign-in name, for example `ama.joypalmaimports@gmail.com` — the app never sends you email)
+- your **password**
 
 Then:
 
 1. Open the app's web address in your phone's browser (Chrome, Safari…). The owner will give you the address.
-2. Type your **Email address** and the **temporary password**.
-3. Tap **Sign in**.
-4. The app asks you to **Set a new password**. Choose a password that only you know. It must be at least 10 characters.
-5. Type it again in **Confirm new password**.
-6. Tap **Save new password**. You are now in the app.
-
-The temporary password stops working once you have chosen your own.
+2. Type your **Email address** and **Password**.
+3. Tap **Sign in**. You are now in the app.
 
 ![Sign in screen on a phone](images/user-guide/sign-in.png)
 
 *Sign in with your email address and password.*
 
-![Set a new password screen](images/user-guide/set-password.png)
+Never tell anyone your password, not even other staff.
 
-*The first time you sign in, choose your own password.*
-
-**Tips for a good password:** use a short sentence you can remember, like `MangoesAreSweetInMay`. Never use the shop's name or your phone number, and never tell anyone your password, not even other staff.
-
-### Changing your password
+### Your account details
 
 1. Tap your **initials** (the round button at the top right).
-2. Tap **Account & password**.
-3. Under **Change password**, type your **Current password**.
-4. Type your **New password** (at least 10 characters), then type it again in **Confirm new password**.
-5. Tap **Change password**. You will see "Password changed" and stay signed in.
+2. Tap **Account details**.
 
-![Account page with the Change password form](images/user-guide/account.png)
+You see your name, email, phone, role and when you last signed in. Only the owner can change these, or your password: just ask.
 
-*Your details and the Change password form, under Account & password.*
+![Account details page on a phone](images/user-guide/account.png)
+
+*Account details: plain information, nothing to fill in (demo account).*
+
+**Owner:** your menu says **Account & password** instead. Under **Change password**, type your **Current password**, then the **New password** (at least 10 characters) twice, and tap **Change password**. You stay signed in.
 
 ### If you forget your password
 
-Nobody can see your password, not even the owner. Instead, **ask the owner** to reset it:
-
-- The owner gives you a new temporary password.
-- You sign in with it and choose a new password, as on your first day.
+Nobody can see your password, not even the owner. Instead, **ask the owner** to reset it. The owner gives you a new password, and you sign in with it straight away.
 
 (The **Forgot password?** link on the sign-in screen tells you the same thing.)
 
@@ -269,15 +258,16 @@ Only the owner and managers can void a sale. Sales staff who make a mistake shou
 There is **no sign-up page**. You create every account yourself.
 
 1. Go to **Admin** → **Users** → **Add user**.
-2. Type the person's **Name** and **Email**.
+2. Type the person's **Name**, and their **Phone** if you like (for example `024 123 4567`).
 3. Choose their **Role** (see the table below).
-4. Tap **Add user**.
-5. The app shows a **Temporary password**. **You won't see it again.** Tap **Copy**, or write it down, then tap **I've copied it — close**.
-6. Give the person their email and the temporary password **privately**: in person, or by a private message to them alone. They choose their own password the first time they sign in.
+4. **Email** is filled in for you from the first name, like `ama.joypalmaimports@gmail.com`. It is only their sign-in name: the app never sends email. If two people share a first name, change it (for example `ama2.joypalmaimports@gmail.com`).
+5. Type a **Password** (at least 10 characters), or tap **Generate** for a strong one.
+6. Tap **Add user**. The app shows their **sign-in details** once. Tap **Copy details**, or write them down, then tap **I've copied it — close**.
+7. Give the person their email and password **privately**: in person, or by a private message to them alone. They sign in with them straight away. Staff can't change their password themselves; you do it for them.
 
-![User added dialog showing a temporary password](images/user-guide/add-user.png)
+![Add user form with a generated password](images/user-guide/add-user.png)
 
-*After Add user: the temporary password is shown only once (demo account).*
+*Add user: the email comes from the first name, Generate makes a strong password (demo data).*
 
 ### Roles explained
 
@@ -325,7 +315,7 @@ Accounts are **never deleted**, because their sales must stay in the history. In
 
 They can't sign in any more, and they are signed out within a minute. Their past sales stay exactly as they were. To let them back later, choose **Reactivate**.
 
-**Forgotten password?** Use **⋯** → **Reset password**. The app shows a new temporary password; give it to the person privately.
+**Forgotten password?** Use **⋯** → **Reset password**. Type a new password or tap **Generate**, then **Reset password**. The app shows it once to copy; give it to the person privately. Their old password stops working and they are signed out within a minute on every phone or computer.
 
 ### Changing prices
 

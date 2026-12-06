@@ -18,6 +18,7 @@ declare module "next-auth" {
     name: string;
     email: string;
     permissionsUntil: number | null;
+    sessionVersion: number;
   }
 
   interface Session {
@@ -39,5 +40,7 @@ declare module "@auth/core/jwt" {
     checkedAt: number;
     /** Epoch ms when a temporary permission ends (re-check then), or null. */
     permissionsUntil: number | null;
+    /** User.sessionVersion at sign-in; a different value in the database ends the session. Absent on older tokens. */
+    sessionVersion?: number;
   }
 }

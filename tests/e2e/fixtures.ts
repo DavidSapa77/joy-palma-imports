@@ -7,7 +7,10 @@ export const e2eUsers = {
   active: "e2e-active@test.local",
   inactive: "e2e-inactive@test.local",
   /** One per project, because the test changes the password. */
+  /** An Owner who must choose a new password at first sign-in (production seed). */
   mustChange: (project: string) => `e2e-newbie-${project}@test.local`,
+  /** Sales Staff with a leftover mustChangePassword flag: signs in normally. */
+  legacyFlagged: (project: string) => `e2e-legacy-${project}@test.local`,
   /** One ready-to-use account per role, for the app shell tests. */
   role: (role: Role) => `e2e-${role.toLowerCase()}@test.local`,
 };

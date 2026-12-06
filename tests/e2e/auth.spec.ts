@@ -8,6 +8,7 @@ import {
   SIGNED_IN_TIMEOUT,
   signIn,
   signOut,
+  switchUser,
 } from "./helpers";
 
 /** The form's error banner (Next.js also renders an empty role=alert route announcer). */
@@ -83,7 +84,7 @@ test("forgot password explains that the owner resets passwords", async ({ page }
   await page.getByRole("button", { name: "Forgot password?" }).click();
   const dialog = page.getByRole("dialog", { name: "Forgot your password?" });
   await expect(dialog).toContainText(
-    "For security, passwords are reset by the business owner. Please contact the owner or your manager to get a temporary password.",
+    "For security, passwords are set by the business owner. Please ask the owner for a new password.",
   );
   await expectNoHorizontalScroll(page);
   await page.screenshot({ path: `${SCREENSHOTS}/login-forgot-${testInfo.project.name}.png` });
@@ -202,9 +203,16 @@ test("correct login lands in the app, sign out returns to login", async ({ page 
   await expect(page).toHaveURL(/\/login/);
 });
 
-test("users who must change their password are forced to set a new one", async ({
+test("staff are never sent to set a new password, even with an old flag", async ({
   page,
 }, testInfo) => {
+  await signIn(page, e2eUsers.legacyFlagged(testInfo.project.name), E2E_PASSWORD);
+  await expect(page).toHaveURL("/dashboard", { timeout: SIGNED_IN_TIMEOUT });
+  await page.goto("/set-password");
+  await expect(page).toHaveURL("/account");
+});
+
+test("the Owner's first sign-in asks for a new password", async ({ page }, testInfo) => {
   const email = e2eUsers.mustChange(testInfo.project.name);
   await signIn(page, email, E2E_PASSWORD);
   await expect(page).toHaveURL("/set-password");
@@ -247,7 +255,6 @@ test("users who must change their password are forced to set a new one", async (
   ).toBeVisible();
 
   // Sign in again with the new password: no more forced change.
-  await signOut(page);
-  await signIn(page, email, "A-fresh-password-1");
+  await switchUser(page, email, "A-fresh-password-1");
   await expect(page).toHaveURL("/dashboard");
 });

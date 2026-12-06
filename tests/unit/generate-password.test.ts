@@ -1,16 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-vi.mock("server-only", () => ({}));
-const { generateTemporaryPassword, TEMPORARY_PASSWORD_PATTERN } =
-  await import("@/lib/temporary-password");
+import { generatePassword, GENERATED_PASSWORD_PATTERN } from "@/lib/generate-password";
+import { NEW_PASSWORD_MIN_LENGTH } from "@/lib/validators/auth";
 
-describe("generateTemporaryPassword", () => {
-  const samples = Array.from({ length: 500 }, generateTemporaryPassword);
+describe("generatePassword", () => {
+  const samples = Array.from({ length: 500 }, generatePassword);
 
   it("has the xxxx-xxxx-xxxx shape and passes the new-password rules (≥ 10 chars)", () => {
     for (const p of samples) {
-      expect(p).toMatch(TEMPORARY_PASSWORD_PATTERN);
-      expect(p.length).toBe(14);
+      expect(p).toMatch(GENERATED_PASSWORD_PATTERN);
+      expect(p.length).toBeGreaterThanOrEqual(NEW_PASSWORD_MIN_LENGTH);
     }
   });
 

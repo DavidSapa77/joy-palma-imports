@@ -201,7 +201,7 @@ Running the seed a second time is safe. An existing Owner keeps their password a
 2. The app goes straight to **Set a new password**. Choose a new password, at least 10 characters, that only the owner knows. The temporary one stops working.
 3. Open **Admin → Settings** and fill in the business name, address, phone and logo. Check the time zone (default **Africa/Accra**) and currency (**GHS ₵**).
 4. Upload the logo once to check that file storage works. It should appear in the sidebar and on the sign-in page.
-5. **Create staff accounts:** **Admin → Users → Add user** (name, email, role). The app shows a **temporary password once**. Give it to the person privately; they must choose their own at first sign-in. There is no sign-up page: accounts only ever come from here.
+5. **Create staff accounts:** **Admin → Users → Add user** (name, optional phone, role, email — suggested `<firstname>.joypalmaimports@gmail.com` — and a password you type or **Generate**). The sign-in details are shown once; give them to the person privately. They sign in with them straight away and can't change the password themselves (only the Owner can). There is no sign-up page: accounts only ever come from here.
 
 ---
 
