@@ -9,12 +9,14 @@ import {
   giveManagerPermissionsSchema,
   resetPasswordSchema,
   savePermissionsSchema,
+  showPasswordSchema,
   updateUserSchema,
   userIdSchema,
   type CreateUserInput,
   type GiveManagerPermissionsInput,
   type ResetPasswordInput,
   type SavePermissionsInput,
+  type ShowPasswordInput,
   type UpdateUserInput,
   type UserIdInput,
 } from "@/lib/validators/users";
@@ -32,6 +34,7 @@ import {
   savePermissionChanges,
 } from "@/server/users/permission-overrides";
 import { getSettings } from "@/server/queries/settings";
+import { showUserPassword } from "@/server/users/password-vault";
 
 /**
  * Admin → Users server actions (UI spec §4.14). Each one:
@@ -76,6 +79,21 @@ export async function resetPasswordAction(input: ResetPasswordInput) {
   return run(resetPasswordSchema, input, async (actor, { userId, password }) => {
     const user = await resetUserPassword(prisma, actor, userId, password);
     return { name: user.name, email: user.email };
+  });
+}
+
+/**
+ * Show password (Owner only): after the Owner re-enters her own password,
+ * returns the staff member's password to this one dialog, and audits the view.
+ * Nothing is revalidated: no page shows it.
+ */
+export async function showPasswordAction(input: ShowPasswordInput) {
+  return runAction({
+    permission: "user.manage",
+    schema: showPasswordSchema,
+    input,
+    body: (actor, data) => showUserPassword(prisma, actor, data),
+    revalidate: () => {},
   });
 }
 

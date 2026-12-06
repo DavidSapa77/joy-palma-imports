@@ -29,6 +29,7 @@ export const AUDIT_ACTIONS = [
   "LOGIN",
   "LOGIN_FAILED",
   "PASSWORD_RESET",
+  "PASSWORD_VIEW",
   "DEACTIVATE",
 ] as const satisfies readonly AuditAction[];
 
@@ -41,6 +42,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   LOGIN: "Signed in",
   LOGIN_FAILED: "Failed sign-in",
   PASSWORD_RESET: "Password reset",
+  PASSWORD_VIEW: "Password viewed",
   DEACTIVATE: "Deactivated",
 };
 
@@ -479,6 +481,8 @@ function summarizeUser(
       return `Reactivated user ${name}`;
     case "PASSWORD_RESET":
       return `Reset the password of ${name}`;
+    case "PASSWORD_VIEW":
+      return `Viewed the password of ${name}`;
     case "UPDATE": {
       const permissions = summarizePermissions(name, before, after, fmt);
       if (permissions) return permissions;

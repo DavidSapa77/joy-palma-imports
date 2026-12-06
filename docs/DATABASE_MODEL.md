@@ -53,7 +53,7 @@ erDiagram
 | `AdjustmentReason` | `DAMAGED`, `LOST`, `THEFT`, `EXPIRED`, `RECOUNT`, `RETURNED_BY_CUSTOMER`, `OTHER` |
 | `RequestStatus` | `OPEN`, `FULFILLED`, `DISMISSED` |
 | `LoginOutcome` | `SUCCESS`, `FAILED`, `BLOCKED` |
-| `AuditAction` | `CREATE`, `UPDATE`, `ARCHIVE`, `RESTORE`, `VOID`, `LOGIN`, `LOGIN_FAILED`, `PASSWORD_RESET`, `DEACTIVATE` |
+| `AuditAction` | `CREATE`, `UPDATE`, `ARCHIVE`, `RESTORE`, `VOID`, `LOGIN`, `LOGIN_FAILED`, `PASSWORD_RESET`, `DEACTIVATE`, `PASSWORD_VIEW` (Owner viewed a staff password) |
 | `PermissionEffect` | `GRANT`, `REVOKE` (Task 9.3) |
 
 ## 4. Tables
@@ -69,6 +69,7 @@ erDiagram
 | role | Role | default `SALES` |
 | isActive | Boolean | default `true`; inactive users cannot log in |
 | mustChangePassword | Boolean | default `false`; only ever acted on for an Owner (production seed's first sign-in). Cleared for all non-owners by migration `20261205220000_owner_managed_accounts` |
+| passwordVault | String? | encrypted copy of a **non-Owner's** password for Show password: AES-256-GCM, random IV, user id as associated data, key `PASSWORD_VAULT_KEY` (environment only). Written when the Owner creates the user or resets the password; null for Owners (DB check `user_owner_no_password_vault`), for users from before Activity 7b, and when no key is set. Sign-in uses `passwordHash` only |
 | sessionVersion | Int | default `0`; raised by an Owner password reset — sessions signed in with an older value end at their next re-check |
 | lastLoginAt | DateTime? | |
 | createdAt / updatedAt | DateTime | |
@@ -357,6 +358,7 @@ enum AuditAction {
   LOGIN_FAILED
   PASSWORD_RESET
   DEACTIVATE
+  PASSWORD_VIEW
 }
 
 model User {
@@ -365,6 +367,7 @@ model User {
   email              String    @unique
   phone              String?
   passwordHash       String
+  passwordVault      String?   // never for an OWNER (CHECK user_owner_no_password_vault)
   role               Role      @default(SALES)
   isActive           Boolean   @default(true)
   mustChangePassword Boolean   @default(false)

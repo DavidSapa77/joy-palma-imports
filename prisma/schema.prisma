@@ -85,6 +85,8 @@ enum AuditAction {
   LOGIN_FAILED
   PASSWORD_RESET
   DEACTIVATE
+  /// The Owner looked at a staff member's stored password (Activity 7b).
+  PASSWORD_VIEW
 }
 
 model User {
@@ -92,6 +94,10 @@ model User {
   name               String
   email              String    @unique
   passwordHash       String
+  /// Encrypted copy of a NON-Owner's password for the Owner's "Show password"
+  /// (AES-256-GCM, key PASSWORD_VAULT_KEY outside the database; lib/password-vault.ts).
+  /// Never set for an Owner. Null = not stored (set before Activity 7b, or no key).
+  passwordVault      String?
   /// Optional Ghana phone number, stored without spaces: 0241234567 or +233241234567.
   phone              String?
   role               Role      @default(SALES)

@@ -90,7 +90,8 @@ export async function changeOwnPassword(
   await db.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: user.id },
-      data: { passwordHash, mustChangePassword: false },
+      // Owners only, whose password is never in the vault: keep it that way.
+      data: { passwordHash, passwordVault: null, mustChangePassword: false },
     });
     await logAudit(tx, {
       userId: user.id,

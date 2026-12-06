@@ -108,6 +108,7 @@ Every user still has a role (required when the user is created), and the matrix 
 - What each person may do = their **role** (§4.1) plus any **per-user permission overrides** the Owner sets (§4.2).
 - The site's address leads straight into the app: visiting `/` signed out shows the sign-in page; signed in, it opens the dashboard.
 - Owner assigns roles, deactivates users (never hard-deletes, to preserve history).
+- **Owner can view staff passwords** (client decision, Dec 2026): when the Owner creates a non-Owner or sets their password, an encrypted copy is kept as well as the sign-in hash. Admin → Users → **Show password** (Owner only) asks for the Owner's own current password (wrong guesses rate-limited like sign-in), then shows it with Copy for 60 seconds. Every view is in the audit log ("Viewed the password of Ama"), never the password. An Owner's password is never kept. Older accounts show "Password not stored — reset it once to make it viewable." Without the `PASSWORD_VAULT_KEY` setting the feature is off; everything else works. Trade-off: docs/SECURITY_REVIEW.md §8a.
 - Password reset by the Owner only: they type or generate the new password (shown once to hand over), and the person's open sessions end within a minute. Only the Owner changes their own password (Account page); everyone else's Account page shows their details only.
 - Sessions expire after inactivity (default 12 hours).
 

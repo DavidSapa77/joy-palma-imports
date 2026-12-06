@@ -74,6 +74,20 @@ export type UpdateUserInput = z.input<typeof updateUserSchema>;
 export const userIdSchema = z.object({ userId });
 export type UserIdInput = z.input<typeof userIdSchema>;
 
+/** Show password messages, shared by the dialog and the server (Activity 7b). */
+export const VAULT_DISABLED_MESSAGE =
+  "Showing passwords is turned off: PASSWORD_VAULT_KEY is not set on the server.";
+export const NOT_STORED_MESSAGE = "Password not stored — reset it once to make it viewable.";
+/** How long a shown password stays on screen. */
+export const SHOW_PASSWORD_SECONDS = 60;
+
+/** Show password: the user, and the Owner's own current password to confirm it's her. */
+export const showPasswordSchema = z.object({
+  userId,
+  ownerPassword: z.string().min(1, "Enter your password").max(PASSWORD_MAX_LENGTH),
+});
+export type ShowPasswordInput = z.input<typeof showPasswordSchema>;
+
 export const resetPasswordSchema = z.object({ userId, password: userPasswordSchema });
 export type ResetPasswordInput = z.input<typeof resetPasswordSchema>;
 

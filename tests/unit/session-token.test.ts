@@ -36,7 +36,9 @@ describe("session token", () => {
       header!.length - 3,
       header!.length + 2 + Math.floor(iv!.length / 2),
       header!.length + 3 + iv!.length + Math.floor(ciphertext!.length / 2),
-      token.length - 1,
+      // Not the very last character: its lowest bits are base64 padding, so
+      // changing "A" to "B" there can leave the tag's bytes the same.
+      token.length - 2,
     ];
     for (const i of positions) {
       await expect(

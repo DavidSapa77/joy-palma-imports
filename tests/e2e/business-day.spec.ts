@@ -177,10 +177,7 @@ test("a day in the shop: product, staff, restock, sale, request, void, reports, 
     expect.arrayContaining([expect.stringMatching(new RegExp(`^Added product ${product}`))]),
   );
   expect(await summaries(staffEmail)).toEqual(
-    expect.arrayContaining([
-      `Added user ${staffName} (Sales Staff)`,
-      "Signed in",
-    ]),
+    expect.arrayContaining([`Added user ${staffName} (Sales Staff)`, "Signed in"]),
   );
   expect(await summaries(stockIn.reference)).toEqual([
     `Restocked ${product} — 10 units (${stockIn.reference})`,

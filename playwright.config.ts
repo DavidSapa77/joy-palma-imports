@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import { defineConfig } from "@playwright/test";
 
 import { getTestDatabaseUrl } from "./tests/integration/test-env";
@@ -60,6 +62,8 @@ export default defineConfig({
       DIRECT_URL: testDatabaseUrl,
       NEXT_DIST_DIR: ".next-e2e",
       AUTH_RECHECK_MS: "3000",
+      // Show password (users.spec.ts): a throwaway key per run unless one is set.
+      PASSWORD_VAULT_KEY: process.env.PASSWORD_VAULT_KEY || randomBytes(32).toString("base64"),
     },
   },
 });

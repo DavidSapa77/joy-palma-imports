@@ -2,6 +2,7 @@
 
 import {
   Ellipsis,
+  Eye,
   KeyRound,
   LoaderCircle,
   Pencil,
@@ -11,7 +12,7 @@ import {
   UserX,
 } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { FormAlert } from "@/components/auth/form-alert";
@@ -59,6 +60,7 @@ import { formatPhone } from "@/lib/phone";
 import type { UserRow } from "@/server/queries/users";
 
 import { PasswordField } from "./password-field";
+import { ShowPasswordDialog } from "./show-password-dialog";
 import { SignInDetailsDialog, type SignInDetails } from "./sign-in-details-dialog";
 import { UserFormDialog, type UserFormMode } from "./user-form-dialog";
 
@@ -69,14 +71,20 @@ type ConfirmState = { kind: ConfirmKind; user: UserRow };
 export function UsersManager({
   users,
   currentUserId,
+  vaultEnabled,
 }: {
   users: UserRow[];
   currentUserId: string;
+  /** PASSWORD_VAULT_KEY is set, so Show password can work. */
+  vaultEnabled: boolean;
 }) {
   const [form, setForm] = useState<UserFormMode | null>(null);
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [resetting, setResetting] = useState<UserRow | null>(null);
   const [password, setPassword] = useState<SignInDetails | null>(null);
+  const [showing, setShowing] = useState<UserRow | null>(null);
+  // Stable, so the dialog's 60-second timer isn't restarted by re-renders.
+  const closeShowing = useCallback(() => setShowing(null), []);
 
   const actionsFor = (user: UserRow) => (
     <UserActions
@@ -85,6 +93,7 @@ export function UsersManager({
       onEdit={() => setForm({ mode: "edit", user })}
       onConfirm={(kind) => setConfirm({ kind, user })}
       onReset={() => setResetting(user)}
+      onShowPassword={() => setShowing(user)}
     />
   );
   const activeCount = users.filter((u) => u.isActive).length;
@@ -193,6 +202,7 @@ export function UsersManager({
         onReset={setPassword}
       />
       <SignInDetailsDialog info={password} onClose={() => setPassword(null)} />
+      <ShowPasswordDialog user={showing} vaultEnabled={vaultEnabled} onClose={closeShowing} />
     </div>
   );
 }
@@ -237,12 +247,14 @@ function UserActions({
   onEdit,
   onConfirm,
   onReset,
+  onShowPassword,
 }: {
   user: UserRow;
   isSelf: boolean;
   onEdit: () => void;
   onConfirm: (kind: ConfirmKind) => void;
   onReset: () => void;
+  onShowPassword: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -262,6 +274,13 @@ function UserActions({
               <ShieldCheck aria-hidden="true" />
               Permissions
             </Link>
+          </DropdownMenuItem>
+        )}
+        {/* Owners' passwords are never stored, so there is nothing to show. */}
+        {user.role !== "OWNER" && (
+          <DropdownMenuItem className="min-h-11 sm:min-h-9" onSelect={onShowPassword}>
+            <Eye aria-hidden="true" />
+            Show password
           </DropdownMenuItem>
         )}
         {!isSelf && (

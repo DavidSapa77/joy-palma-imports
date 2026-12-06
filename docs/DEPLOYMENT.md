@@ -123,19 +123,22 @@ Environment variables are the settings the app reads when it runs. Secrets live 
    - Any system with Node.js: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`
 
    Copy the output into your note as **`AUTH_SECRET`**.
+
+   Run the same command a second time and copy that output as **`PASSWORD_VAULT_KEY`**. It encrypts the copies of staff passwords the Owner can look at (Admin → Users → **Show password**). It must be a new value for production, never the one in your `.env`.
 2. In Vercel, open the project → **Settings** → **Environment Variables**.
-3. Add these three, one at a time. Type the **Key**, paste the **Value**, set the **Environments**, click **Save**.
+3. Add these four, one at a time. Type the **Key**, paste the **Value**, set the **Environments**, click **Save**.
 
    | Key | Value | Environments |
    |---|---|---|
    | `DATABASE_URL` | the **pooled** string from step 2 (with `&pgbouncer=true&connect_timeout=15`) | **Production only** |
    | `DIRECT_URL` | the **direct** string from step 2 (with `&connect_timeout=15`) | **Production only** |
    | `AUTH_SECRET` | the value from 5.1 | **Production only** |
+   | `PASSWORD_VAULT_KEY` | the second value from 5.1 | **Production only** |
 
-   Mark all three as **Sensitive** (or **Secret**) if Vercel offers it. Their values are then hidden after saving.
+   Mark all four as **Sensitive** (or **Secret**) if Vercel offers it. Their values are then hidden after saving.
 
    **Why "Production only":** every build runs the database migrations. If a test (Preview) build of some other branch could reach the real database, it could change it. Without these variables, a Preview build stops early instead. Deploy to production only from `main` (§11).
-4. Check the list. You should see `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, and the Blob ones added in step 4 (`BLOB_READ_WRITE_TOKEN`, often also `BLOB_STORE_ID`).
+4. Check the list. You should see `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `PASSWORD_VAULT_KEY`, and the Blob ones added in step 4 (`BLOB_READ_WRITE_TOKEN`, often also `BLOB_STORE_ID`).
 5. **Do not add** any of these. They are for development and testing only, or are dangerous in production: `SEED_DEMO`, `SEED_OWNER_PASSWORD`, `SEED_OWNER_EMAIL`, `SEED_OWNER_NAME`, `SHADOW_DATABASE_URL`, `TEST_DATABASE_URL`, `UPLOAD_DIR`, `NEXT_DIST_DIR`, `AUTH_RECHECK_MS`, `E2E_*`, `AUTH_URL`. The [reference table](#reference-every-environment-variable) explains each one.
 
 ---
@@ -330,6 +333,7 @@ Notes:
 | `DATABASE_URL` | yes | Neon **pooled** connection string (host contains `-pooler`), plus `&pgbouncer=true&connect_timeout=15`. Used by the running app for every query. |
 | `DIRECT_URL` | yes | Neon **direct** connection string (no `-pooler`), plus `&connect_timeout=15`. Used by `prisma migrate deploy` during the build; migrations can't run through the pooler. |
 | `AUTH_SECRET` | yes | Random secret (32 bytes, base64) that encrypts sign-in sessions. Changing it signs everyone out. Never reuse the development value. |
+| `PASSWORD_VAULT_KEY` | recommended | Random key (32 bytes, base64) that encrypts the copies of **staff** passwords for Admin → Users → Show password (Owner passwords are never kept). Production must have its own value; never put it in the database, the repo or a chat. **Missing:** Show password is off with a clear message; everything else works. **Lost or changed:** stored copies can't be shown any more — the Owner resets each such password once to store it again. Sign-in never depends on it. |
 | `BLOB_READ_WRITE_TOKEN` | yes | Added by Vercel when the **private** Blob store is connected with "read-write token" ticked (§4). Its presence makes the app store uploads in Vercel Blob instead of on disk. |
 | `BLOB_STORE_ID` | automatic | Added by Vercel when the store is connected. On Vercel it is enough on its own, using Vercel's built-in sign-in token. If both are missing on Vercel, uploads fail with "File storage isn't set up". |
 | `AUTH_TRUST_HOST` | **not needed** | The app already trusts the host it is opened on (`trustHost: true` in `src/lib/auth.config.ts`), which Auth.js requires behind Vercel's proxy. |

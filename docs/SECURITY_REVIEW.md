@@ -106,7 +106,16 @@ Notes: Next.js reads the nonce from the request's CSP header and puts it on all 
 - **CSRF on server actions:** Next.js compares the request's `Origin` with the host and refuses other sites (no `serverActions.allowedOrigins` configured). `security.spec.ts` captures a real server action and replays it: from `https://evil.example` → refused, nothing written; from the app's own origin → accepted. Auth.js protects its own endpoints with its CSRF token.
 - **Sign-in rate limit:** 5 failed attempts per email + IP in 15 minutes, stored in the database (`auth.spec.ts` "rate limit message on the 6th attempt", `auth.test.ts`).
 - **Deactivated users** lose access at the next re-check (at most a minute): `refreshSessionToken` returns null → signed out (`users.test.ts`).
-- Passwords: bcrypt (cost 10); never in audit rows or diffs (`audit.ts` redaction + `audit-log.ts` stripping, tested).
+- **Owner password reset** raises `sessionVersion`: the user's open sessions end at their next re-check (`users.test.ts`, `users.spec.ts`).
+- Passwords: bcrypt (cost 10) for sign-in; staff passwords also kept encrypted for the Owner's Show password (§8a); never in audit rows or diffs (`audit.ts` redaction + `audit-log.ts` stripping, tested).
+
+## 8a. Owner can view staff passwords (client decision, Activity 7b)
+
+**What:** besides the bcrypt hash used for sign-in, each non-Owner's password is kept encrypted (`User.passwordVault`, AES-256-GCM, random 12-byte IV, full 16-byte tag, the user id as associated data so a value can't be moved to another account). The key is `PASSWORD_VAULT_KEY` in the environment only — never in the database or repo. Written when the Owner creates a user or sets their password; an Owner's password never (code + DB check `user_owner_no_password_vault`; an Owner's own change and a promotion to Owner clear it).
+
+**Trade-off (accepted by the client):** this is reversible encryption, which is weaker than hashing alone. Anyone with **both** a database copy and the key can read every staff password; with only the database (a leaked backup) the copies are unreadable. The Owner can see what staff typed — acceptable here because the Owner sets every staff password anyway (Activity 7) and staff can't change them. Because the Owner chooses (or generates) every staff password, no personal password a staff member uses elsewhere ends up stored.
+
+**Controls:** Owner only, checked against the database role (not the session); the Owner re-enters her own password every time; wrong guesses are rate-limited like sign-in (5 per 15 min per Owner + IP, separate counter so they can't lock her out of signing in); every view writes a `PASSWORD_VIEW` audit row without the password; the value is returned only by that one action, shown for 60 s, kept only in the dialog's state. Lists, CSVs, other pages' RSC payloads, audit rows and error messages never contain it or the ciphertext (`password-vault.test.ts`, `users.spec.ts`). Wrong key, tampering or another user's value → "can't be read", never an exception. No key → feature off, everything else works. Losing the key only means resetting those passwords once.
 
 ## 9. Dependencies (`pnpm audit`)
 

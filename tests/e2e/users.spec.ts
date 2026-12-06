@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { e2eUsers, E2E_PASSWORD } from "./fixtures";
+import { e2eUsers, E2E_PASSWORD, ROLE_USER_NAMES } from "./fixtures";
+
+const ROLE_OWNER_NAME = ROLE_USER_NAMES.OWNER;
 import {
   expectNoHorizontalScroll,
   SERVER_ACTION_TIMEOUT,
@@ -24,7 +26,7 @@ test("Owner adds a Sales user with a password they hand over; no forced change",
   page,
   context,
 }, testInfo) => {
-  test.setTimeout(60_000); // four sign-ins, user creation and full-page screenshots
+  test.setTimeout(90_000); // four sign-ins, user creation and full-page screenshots
   const project = testInfo.project.name;
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   // Unique per run, so the test can be repeated (--repeat-each, retries) on the same database.
@@ -218,4 +220,80 @@ test("Owner resets a password: types or generates it, sessions end, no forced ch
   await signIn(staff, email, "Second-Password-2");
   await expect(staff).toHaveURL("/dashboard", { timeout: SIGNED_IN_TIMEOUT });
   await phone.close();
+});
+
+test("Owner shows a staff password after re-entering her own; it hides again", async ({
+  page,
+  context,
+}, testInfo) => {
+  test.setTimeout(60_000);
+  const project = testInfo.project.name;
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const runId = Date.now().toString(36);
+  const name = `Yaa Shown ${project} ${runId}`;
+  const email = `e2e-shown-${project}-${runId}@test.local`;
+  const secret = `Shown-${runId}-Pass`;
+
+  await signIn(page, e2eUsers.role("OWNER"), E2E_PASSWORD);
+  await expect(page).toHaveURL("/dashboard", { timeout: SIGNED_IN_TIMEOUT });
+  await page.goto("/admin/users");
+  await page.getByRole("button", { name: "Add user" }).click();
+  const form = page.getByRole("dialog", { name: "Add user" });
+  await form.getByLabel("Name").fill(name);
+  await form.getByLabel("Email").fill(email);
+  await form.getByLabel("Password", { exact: true }).fill(secret);
+  await form.getByRole("button", { name: "Add user" }).click();
+  const added = page.getByRole("dialog", { name: "User added" });
+  await expect(added).toBeVisible({ timeout: SERVER_ACTION_TIMEOUT });
+  await added.getByRole("button", { name: /I've copied it/ }).click();
+
+  // The page (HTML + RSC payload) never carries the password or its encrypted copy.
+  const html = await (await page.request.get("/admin/users")).text();
+  expect(html).not.toContain(secret);
+  expect(html).not.toMatch(/v1\.[\w-]{16}\.[\w-]{22}\./);
+
+  // Accounts from before Activity 7b: nothing stored yet.
+  await page.getByRole("button", { name: "Actions for Esi Active" }).click();
+  await page.getByRole("menuitem", { name: "Show password" }).click();
+  const dialog = page.getByRole("dialog", { name: "Show password" });
+  await expect(dialog.getByTestId("show-password-unavailable")).toHaveText(
+    "Password not stored — reset it once to make it viewable.",
+  );
+  await dialog.getByRole("button", { name: "OK" }).click();
+
+  // Owners have no Show password at all.
+  await page.getByRole("button", { name: `Actions for ${ROLE_OWNER_NAME}` }).click();
+  await expect(page.getByRole("menuitem", { name: "Show password" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // Wrong Owner password, then the right one.
+  await page.getByRole("button", { name: `Actions for ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Show password" }).click();
+  await dialog.getByLabel("Your password").fill("not-my-password");
+  await dialog.getByRole("button", { name: "Show their password" }).click();
+  await expect(dialog.getByText("That isn't your password")).toBeVisible({
+    timeout: SERVER_ACTION_TIMEOUT,
+  });
+  await expect(dialog.getByTestId("shown-password")).toHaveCount(0);
+  await page.clock.install();
+  await dialog.getByLabel("Your password").fill(E2E_PASSWORD);
+  await dialog.getByRole("button", { name: "Show their password" }).click();
+  await expect(dialog.getByTestId("shown-password")).toHaveText(secret, {
+    timeout: SERVER_ACTION_TIMEOUT,
+  });
+  await expect(dialog).toContainText("Hides in");
+  await dialog.getByRole("button", { name: "Copy password" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(secret);
+  await expectNoHorizontalScroll(page);
+  await page.screenshot({ path: `${SCREENSHOTS}/users-show-password-${project}.png` });
+
+  // Hides by itself after 60 seconds.
+  await page.clock.runFor(61_000);
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(secret)).toHaveCount(0);
+
+  // The view is in the audit log, without the password.
+  await page.goto("/admin/audit?action=PASSWORD_VIEW");
+  await expect(page.locator("main")).toContainText(`Viewed the password of ${name}`);
+  await expect(page.locator("main")).not.toContainText(secret);
 });

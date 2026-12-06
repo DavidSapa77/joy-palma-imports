@@ -315,6 +315,8 @@ Accounts are **never deleted**, because their sales must stay in the history. In
 
 They can't sign in any more, and they are signed out within a minute. Their past sales stay exactly as they were. To let them back later, choose **Reactivate**.
 
+**Need to see someone's password?** Use **⋯** → **Show password**. Type **your own** password to confirm it's you, then tap **Show their password**. Their password appears with **Copy**; it hides again after 60 seconds. Each look is written in the Audit Log. Owners' passwords are never kept, and accounts made before this feature say "Password not stored — reset it once to make it viewable."
+
 **Forgotten password?** Use **⋯** → **Reset password**. Type a new password or tap **Generate**, then **Reset password**. The app shows it once to copy; give it to the person privately. Their old password stops working and they are signed out within a minute on every phone or computer.
 
 ### Changing prices

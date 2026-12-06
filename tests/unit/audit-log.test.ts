@@ -113,6 +113,11 @@ const CASES: [string, AuditEntry, string][] = [
     "Reactivated user Ama",
   ],
   [
+    "password viewed by the Owner",
+    entry("User", "PASSWORD_VIEW", null, null, "u1"),
+    "Viewed the password of Ama",
+  ],
+  [
     "password reset",
     entry("User", "PASSWORD_RESET", null, { passwordReset: true, signedOut: true }, "u1"),
     "Reset the password of Ama",

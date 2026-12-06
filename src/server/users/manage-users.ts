@@ -3,6 +3,7 @@ import { Prisma, type PrismaClient, type Role, type User } from "@prisma/client"
 import { logAudit } from "@/lib/audit";
 import type { TransactionClient } from "@/lib/counters";
 import { hashPassword } from "@/lib/password";
+import { encryptPassword, getVaultKey } from "@/lib/password-vault";
 import { ActionError } from "@/server/action-runner";
 
 /**
@@ -39,6 +40,16 @@ export class UserAdminError extends ActionError {
 }
 
 export type Actor = { id: string; ipAddress?: string | null };
+
+/**
+ * The encrypted copy for Show password (Activity 7b): only for non-Owners and
+ * only when PASSWORD_VAULT_KEY is set; otherwise null (an old copy must never
+ * outlive a new password).
+ */
+function vaultCopy(role: Role, password: string, userId: string): string | null {
+  const key = getVaultKey();
+  return role !== "OWNER" && key ? encryptPassword(password, userId, key) : null;
+}
 
 /** Fields safe to show and to put in the audit log. */
 const PUBLIC_FIELDS = {
@@ -134,6 +145,11 @@ export async function createUser(db: PrismaClient, actor: Actor, data: CreateUse
         },
         select: PUBLIC_FIELDS,
       });
+      // Encrypted with the new id as associated data, so it needs the row first.
+      const passwordVault = vaultCopy(created.role, data.password, created.id);
+      if (passwordVault) {
+        await tx.user.update({ where: { id: created.id }, data: { passwordVault } });
+      }
       await logAudit(tx, {
         userId: actor.id,
         action: "CREATE",
@@ -172,7 +188,8 @@ export async function updateUser(db: PrismaClient, actor: Actor, data: UpdateUse
 
     const after = await tx.user.update({
       where: { id: before.id },
-      data: { name, phone, role: data.role },
+      // An Owner's password is never kept in the vault (DB check too).
+      data: { name, phone, role: data.role, ...(data.role === "OWNER" && { passwordVault: null }) },
       select: PUBLIC_FIELDS,
     });
     await logAudit(tx, {
@@ -265,7 +282,12 @@ export async function resetUserPassword(
     const { user: before } = await lockUser(tx, userId);
     const after = await tx.user.update({
       where: { id: before.id },
-      data: { passwordHash, mustChangePassword: false, sessionVersion: { increment: 1 } },
+      data: {
+        passwordHash,
+        passwordVault: vaultCopy(before.role, password, before.id),
+        mustChangePassword: false,
+        sessionVersion: { increment: 1 },
+      },
       select: PUBLIC_FIELDS,
     });
     await logAudit(tx, {

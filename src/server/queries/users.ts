@@ -15,6 +15,8 @@ export type UserRow = {
   phone: string | null;
   role: Role;
   isActive: boolean;
+  /** Whether an encrypted copy exists for Show password. Never the copy itself. */
+  passwordStored: boolean;
   /** Formatted in the business time zone, or null if never signed in. */
   lastLogin: string | null;
   /** Active permission overrides (Task 9.3): how many, and when the first temporary one ends. */
@@ -34,13 +36,15 @@ export async function listUsers(access: Access, format: Formatters): Promise<Use
       role: true,
       isActive: true,
       lastLoginAt: true,
+      passwordVault: true,
     },
   });
   const overrides = await overrideSummaries(prisma);
-  return users.map(({ lastLoginAt, ...u }) => {
+  return users.map(({ lastLoginAt, passwordVault, ...u }) => {
     const custom = overrides.get(u.id);
     return {
       ...u,
+      passwordStored: passwordVault !== null,
       lastLogin: lastLoginAt ? format.dateTime(lastLoginAt) : null,
       customPermissions: custom
         ? { count: custom.count, until: custom.until ? format.dateTime(custom.until) : null }
