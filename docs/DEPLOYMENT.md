@@ -1,5 +1,7 @@
 # Deployment Guide — Vercel + Neon
 
+> **On hold (Dec 2026):** the client decided to host on **OVH**. This guide describes the earlier Vercel + Neon preparation and is **not** the deployment plan any more. It will be rewritten once the OVH plan type is known (see [PLAN 11.1b](./PLAN.md)). Two things here have since changed: there is a new production variable, `PASSWORD_VAULT_KEY` (see `.env.example`), and staff no longer change their password at first sign-in (only the Owner from the production seed does).
+
 **Product:** Joy Palma Imports — Inventory & Sales Intelligence System
 **For:** the person putting the app online for the first time. No previous Vercel or Neon experience needed.
 **Time:** about 45 minutes.

@@ -109,7 +109,7 @@ Indexes: `(isArchived, name)`, `(categoryId)`.
 | id | String | PK |
 | productId | String | FK → Product |
 | oldSellingPrice / newSellingPrice | Int | |
-| oldCostPrice / newCostPrice | Int | |
+| oldCostPrice / newCostPrice | Int | unused, written 0 (§1) |
 | changedById | String | FK → User |
 | changedAt | DateTime | default now |
 | note | String? | |
@@ -122,7 +122,7 @@ Indexes: `(isArchived, name)`, `(categoryId)`.
 | receivedAt | DateTime | default now; may be back-dated |
 | supplier | String? | |
 | note | String? | |
-| totalCost | Int | sum of lines (pesewas), computed |
+| totalCost | Int | unused, written 0 (§1) |
 | receivedById | String | FK → User |
 | createdAt | DateTime | |
 
@@ -133,8 +133,8 @@ Indexes: `(isArchived, name)`, `(categoryId)`.
 | stockInId | String | FK → StockIn (cascade); indexed (Task 10.2) |
 | productId | String | FK → Product |
 | quantity | Int | > 0 |
-| unitCost | Int | pesewas |
-| lineCost | Int | quantity × unitCost |
+| unitCost | Int | unused, written 0 (§1) |
+| lineCost | Int | unused, written 0 (§1) |
 
 ### 4.7 `Sale`
 | Column | Type | Notes |
@@ -146,7 +146,7 @@ Indexes: `(isArchived, name)`, `(categoryId)`.
 | subtotal | Int | Σ lineTotal |
 | discount | Int | default 0; Owner/Manager only; ≤ subtotal |
 | total | Int | subtotal − discount |
-| totalCost | Int | Σ lineCost (for profit) |
+| totalCost | Int | unused, written 0 (§1) |
 | paymentMethod | PaymentMethod | default `CASH` |
 | customerName | String? | |
 | customerPhone | String? | |
@@ -168,9 +168,9 @@ Indexes: `(soldAt)`, `(status, soldAt)`, `(soldById, soldAt)`.
 | productName | String | snapshot (so receipts stay readable if renamed) |
 | quantity | Int | > 0 |
 | unitPrice | Int | **snapshot** of Product.sellingPrice at sale time |
-| unitCost | Int | **snapshot** of Product.costPrice at sale time |
+| unitCost | Int | unused, written 0 (§1) |
 | lineTotal | Int | quantity × unitPrice |
-| lineCost | Int | quantity × unitCost |
+| lineCost | Int | unused, written 0 (§1) |
 
 Index: `(productId)`, `(saleId)` (Task 10.2: the foreign key had no index).
 
@@ -643,8 +643,8 @@ ALTER TABLE "Setting"     ADD CONSTRAINT setting_lead_time_range CHECK ("importL
 ### 6.1 Record a sale (single DB transaction)
 1. Validate input (Zod): ≥ 1 line, quantity > 0, discount allowed only for OWNER/MANAGER, `soldAt` only back-datable by OWNER/MANAGER.
 2. For each line: `SELECT ... FOR UPDATE` the product row (locks against concurrent sales). Reject if archived or `quantityInStock < quantity`.
-3. Copy `sellingPrice` → `unitPrice`, `costPrice` → `unitCost`, compute `lineTotal`, `lineCost`. **Never trust a price sent from the browser.**
-4. Compute `subtotal`, `total`, `totalCost`.
+3. Copy `sellingPrice` → `unitPrice` and compute `lineTotal` (cost columns are written 0, §1). **Never trust a price sent from the browser.**
+4. Compute `subtotal` and `total`.
 5. Increment `Counter('receipt:YYYY')` → `receiptNumber`.
 6. Insert `Sale` + `SaleItem`s.
 7. Decrement `Product.quantityInStock`; insert `StockMovement(type=SALE)` with `balanceAfter`.
@@ -653,13 +653,14 @@ ALTER TABLE "Setting"     ADD CONSTRAINT setting_lead_time_range CHECK ("importL
 ### 6.2 Void a sale
 Lock sale → must be `COMPLETED` → set `VOIDED`, `voidedAt`, `voidedById`, `voidReason` → for each item increment stock + `StockMovement(SALE_VOID)` → audit.
 
-### 6.3 Stock-in
+### 6.3 Stock-in (Restock)
+The Stock page's **Restock** dialog writes a one-line stock-in with no supplier (Dec 2026).
 Lock products → insert `StockIn` + items → increment stock → `StockMovement(STOCK_IN)` → audit. Costs are written as 0 and `Product.costPrice` is never changed.
 
-### 6.4 Adjustment
-Lock product → reject if result < 0 → insert `StockAdjustment` → update stock → `StockMovement(ADJUSTMENT)` → audit.
+### 6.4 Adjustment — removed from the app (Dec 2026)
+Past adjustments stay in the database and still count in stock. Former flow: lock product → reject if result < 0 → insert `StockAdjustment` → update stock → `StockMovement(ADJUSTMENT)` → audit.
 
-### 6.5 Change selling price (OWNER only)
+### 6.5 Change selling price (Owner and Manager, `product.price.change`)
 Update product → insert `PriceHistory` → audit.
 
 ## 7. Report queries (reference)
@@ -748,6 +749,6 @@ Sorted by score, then Import more → Seasonal → Hold → Consider stopping, t
 - Demo mode only (`SEED_DEMO=true`): 6 categories, ~30 products, 3 stock-ins, ~400 sales spread over 12 months with seasonal variation, ~40 customer requests, 1 manager + 2 sales users.
 
 ## 9. Backups & retention
-- Daily automated backups (Neon/Supabase point-in-time restore).
+- Daily automated backups — how depends on the OVH hosting plan (to be written in the new deployment guide, see PLAN 11.1b).
 - Audit log retained indefinitely (small).
 - Monthly CSV export available to the Owner as an extra safety copy.

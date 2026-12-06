@@ -16,18 +16,18 @@ This is a private, staff-only app. There is **no public website and no sign-up**
 
 ## Project documents
 
-| Document                                  | Purpose                                                                   |
-| ----------------------------------------- | ------------------------------------------------------------------------- |
-| [PRD](docs/PRD.md)                        | What we're building and why: features, roles, permissions, business rules |
-| [Database Model](docs/DATABASE_MODEL.md)  | Tables, Prisma schema, transaction flows, report queries                  |
-| [UI/UX Specification](docs/UI_UX_SPEC.md) | Brand, navigation, every screen, states, accessibility                    |
-| [Build Plan](docs/PLAN.md)                | Phased task list from setup to deployment                                 |
-| [Deployment](docs/DEPLOYMENT.md)          | Putting it online on Vercel + Neon, backups, updates, go-live checklist   |
-| [User Guide](docs/USER_GUIDE.md)          | For staff and the owner: sales, stock, staff accounts, reading reports    |
+| Document                                  | Purpose                                                                    |
+| ----------------------------------------- | -------------------------------------------------------------------------- |
+| [PRD](docs/PRD.md)                        | What we're building and why: features, roles, permissions, business rules  |
+| [Database Model](docs/DATABASE_MODEL.md)  | Tables, Prisma schema, transaction flows, report queries                   |
+| [UI/UX Specification](docs/UI_UX_SPEC.md) | Brand, navigation, every screen, states, accessibility                     |
+| [Build Plan](docs/PLAN.md)                | Phased task list from setup to deployment                                  |
+| [Deployment](docs/DEPLOYMENT.md)          | Vercel + Neon guide — on hold: hosting moves to OVH, guide to be rewritten |
+| [User Guide](docs/USER_GUIDE.md)          | For staff and the owner: sales, stock, staff accounts, reading reports     |
 
 ## Stack
 
-Next.js 15 · TypeScript · Tailwind CSS · shadcn/ui · Prisma · PostgreSQL (local in development, Neon in production) · Auth.js · Vitest · Playwright · Vercel
+Next.js 15 · TypeScript · Tailwind CSS · shadcn/ui · Prisma · PostgreSQL · Auth.js · Vitest · Playwright · hosting on OVH (plan to be decided)
 
 ## Local setup
 
@@ -36,7 +36,7 @@ Next.js 15 · TypeScript · Tailwind CSS · shadcn/ui · Prisma · PostgreSQL (l
 - **Node.js 22 LTS** (22.12 or newer). The repo has an `.nvmrc`, so with nvm run `nvm use`.
 - **pnpm 10.** The exact version is pinned in `package.json`; the easiest way to get it is
   `corepack enable` (Corepack ships with Node 22).
-- **PostgreSQL 17** installed locally for development (production uses Neon, see [Production](#production-vercel--neon)).
+- **PostgreSQL 17** installed locally for development (production hosting: see [Production](#production-ovh)).
 
 ### 1. Install dependencies
 
@@ -100,7 +100,7 @@ pnpm db:seed      # creates settings + the Owner account (and demo data if SEED_
 **About the seed** ([`prisma/seed.ts`](prisma/seed.ts)):
 
 - Always upserts the Settings row and the Owner account. If the Owner already exists, the password is left unchanged.
-- With `SEED_DEMO=true` it also creates demo users, 6 categories, 33 products, 3 stock-ins, ~400 sales over the last 12 months (seasonal), a few voids, adjustments and price changes, and 40 customer requests. Stock and sales go through the same services the app uses, so stock movements, receipt numbers and price/cost snapshots are real.
+- With `SEED_DEMO=true` it also creates demo users, 6 categories, 33 products, 3 stock-ins, ~400 sales over the last 12 months (seasonal), a few voids, past adjustments and price changes, and 40 customer requests (sales are Cash or MoMo). Stock and sales go through the same services the app uses, so stock movements, receipt numbers and price snapshots are real.
 - Safe to run again: the demo inventory is only created when the database has no products, stock-ins or sales yet.
 - It finishes by checking that every product's stock equals the sum of its stock movements, then prints totals.
 
@@ -116,36 +116,39 @@ Open [http://localhost:3000](http://localhost:3000) and sign in with `SEED_OWNER
 
 **Testing on a phone:** same Wi-Fi, open `http://<computer-IP>:3000` (e.g. `http://192.168.100.7:3000`; find the IP with `ipconfig` on Windows or `ipconfig getifaddr en0` on macOS). `pnpm dev` listens on every network interface (`-H 0.0.0.0`; Next.js prints `Network: http://0.0.0.0:3000`, use the computer's IP instead), and sign-in redirects are relative, so the phone stays on that address. The first time, allow Node.js through the Windows firewall for **private** networks. Don't set `AUTH_URL` for local development: it would pin redirects to one host.
 
-## Production (Vercel + Neon)
+## Production (OVH)
 
-Step-by-step guide, written for a first-time deployer: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**. In short:
+**Hosting will be on OVH** (client decision, Dec 2026). The deployment guide will be rewritten once the OVH plan type is known (see [PLAN 11.1b](docs/PLAN.md)). Until then, [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) still describes the earlier Vercel + Neon preparation, which is not a decision any more. What does not depend on the host:
+
+- Build with `pnpm build:production` = `prisma generate && prisma migrate deploy && next build`, on Node 22 (`engines`). `AUTH_SECRET` and `PASSWORD_VAULT_KEY` must be new random values in production.
+- `pnpm db:seed:production` creates only the Settings row and the Owner (who must change the password at first sign-in); it refuses to run with `SEED_DEMO`.
+
+Earlier Vercel + Neon preparation (kept in the code, unused for now):
 
 - **Neon** PostgreSQL in AWS Europe (Frankfurt); Vercel functions in **`fra1`** (set in [`vercel.json`](vercel.json)), the closest regions to Ghana.
-- Vercel builds with `pnpm build:production` = `prisma generate && prisma migrate deploy && next build`, on Node 22 (`engines`).
 - `DATABASE_URL` → Neon **pooled** string (host contains `-pooler`), used at runtime; `DIRECT_URL` → Neon **direct** string, used by migrations; `AUTH_SECRET` → a new random value.
 - Uploaded logo and product photos go to a **private Vercel Blob** store when `BLOB_READ_WRITE_TOKEN` is set (local disk otherwise), and are still served only through the app's own `/files/…` routes.
-- `pnpm db:seed:production` creates only the Settings row and the Owner (who must change the password at first sign-in); it refuses to run with `SEED_DEMO`.
 
 ## Scripts
 
-| Command                   | Does                                                              |
-| ------------------------- | ----------------------------------------------------------------- |
-| `pnpm dev`                | Start the dev server                                              |
-| `pnpm build`              | Production build                                                  |
-| `pnpm build:production`   | Vercel's build: `prisma generate`, `prisma migrate deploy`, build |
-| `pnpm start`              | Run the production build                                          |
-| `pnpm lint`               | ESLint                                                            |
-| `pnpm typecheck`          | TypeScript type check (`tsc --noEmit`)                            |
-| `pnpm test`               | Unit tests (Vitest)                                               |
-| `pnpm test:integration`   | Integration tests against `TEST_DATABASE_URL` (migrates it first) |
-| `pnpm test:e2e`           | End-to-end tests (Playwright) at 360px and 1280px — see below     |
-| `pnpm db:migrate`         | Create/apply Prisma migrations (development)                      |
-| `pnpm db:seed`            | Seed the database                                                 |
-| `pnpm db:seed:production` | Production seed: Settings + Owner only (docs/DEPLOYMENT.md §7)    |
-| `pnpm db:generate`        | Regenerate the Prisma Client                                      |
-| `pnpm db:studio`          | Browse the database in Prisma Studio                              |
-| `pnpm format`             | Format all files with Prettier                                    |
-| `pnpm format:check`       | Check formatting without writing                                  |
+| Command                   | Does                                                                |
+| ------------------------- | ------------------------------------------------------------------- |
+| `pnpm dev`                | Start the dev server                                                |
+| `pnpm build`              | Production build                                                    |
+| `pnpm build:production`   | Production build: `prisma generate`, `prisma migrate deploy`, build |
+| `pnpm start`              | Run the production build                                            |
+| `pnpm lint`               | ESLint                                                              |
+| `pnpm typecheck`          | TypeScript type check (`tsc --noEmit`)                              |
+| `pnpm test`               | Unit tests (Vitest)                                                 |
+| `pnpm test:integration`   | Integration tests against `TEST_DATABASE_URL` (migrates it first)   |
+| `pnpm test:e2e`           | End-to-end tests (Playwright) at 360px and 1280px — see below       |
+| `pnpm db:migrate`         | Create/apply Prisma migrations (development)                        |
+| `pnpm db:seed`            | Seed the database                                                   |
+| `pnpm db:seed:production` | Production seed: Settings + Owner only (docs/DEPLOYMENT.md §7)      |
+| `pnpm db:generate`        | Regenerate the Prisma Client                                        |
+| `pnpm db:studio`          | Browse the database in Prisma Studio                                |
+| `pnpm format`             | Format all files with Prettier                                      |
+| `pnpm format:check`       | Check formatting without writing                                    |
 
 ## End-to-end tests
 
@@ -179,4 +182,4 @@ See [docs/PLAN.md](docs/PLAN.md) for the full conventions and folder structure.
 
 ## Status
 
-Phases 0–10 done (the full app, tests, security and performance review); Phase 11 (deployment) prepared — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — see the [Build Plan](docs/PLAN.md).
+Phases 0–10 done (the full app, tests, security and performance review); then simplified to the client's decisions (Dec 2026: selling price only, one Stock page, owner-managed accounts, Cash/MoMo only, global search). Deployment: hosting on OVH, guide to be rewritten once the plan type is known — see the [Build Plan](docs/PLAN.md).

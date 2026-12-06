@@ -222,11 +222,11 @@ Every user still has a role (required when the user is created), and the matrix 
 |---|---|---|
 | Framework | Next.js (App Router) + TypeScript | One codebase for UI and API, easy hosting |
 | UI | Tailwind CSS + shadcn/ui, Recharts for charts, lucide-react icons | Professional look quickly |
-| Database | PostgreSQL (local in development; Neon or Supabase free tier in production) | Reliable, relational, good for reports |
+| Database | PostgreSQL (local in development; in production, hosted with the app on OVH — exact setup decided with the OVH plan) | Reliable, relational, good for reports |
 | ORM | Prisma | Type-safe schema & migrations |
 | Auth | Auth.js (NextAuth) credentials provider | Email/password with roles |
 | Validation | Zod | Shared client/server validation |
-| Hosting | Vercel | Simple deploys from GitHub |
+| Hosting | OVH (client decision, Dec 2026; plan type still to be chosen — see PLAN) | Hosting the business already uses |
 | Testing | Vitest + Playwright | Unit + end-to-end |
 
 ## 9. Release plan

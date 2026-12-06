@@ -214,7 +214,9 @@ Each row shows the product's name, how many are left and its price. When nothing
 
 Want to restock something that isn't low? Tap **All products** at the top: it lists every product, with a search box.
 
-[Screenshot: the Stock page with two low products and their Restock buttons]
+![Stock page on a phone](images/user-guide/stock.png)
+
+*The Stock page: products that are out of stock or low, each with a Restock button.*
 
 ### Restocking (a delivery arrived)
 
@@ -227,7 +229,9 @@ Want to restock something that isn't low? Tap **All products** at the top: it li
 
 Every restock is kept with your name and the date. A price change is also kept in the product's **Price history** and in the audit log.
 
-[Screenshot: the Restock dialog for one product]
+![Restock dialog on a phone](images/user-guide/restock-dialog.png)
+
+*Restocking: type the quantity arriving; change the price only if it has changed.*
 
 ### Voiding a sale
 

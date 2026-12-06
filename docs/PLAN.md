@@ -10,7 +10,7 @@ Reference documents: [PRD](./PRD.md) · [Database Model](./DATABASE_MODEL.md) ·
 ---
 
 ## Tech stack (fixed)
-Next.js 15 (App Router) · TypeScript (strict) · Tailwind CSS · shadcn/ui · lucide-react · Recharts · Prisma · PostgreSQL (local PostgreSQL 17 in development, Neon in production) · Auth.js v5 (credentials) · bcryptjs · Zod · React Hook Form · TanStack Table · date-fns + date-fns-tz · Vitest · Playwright · pnpm · Vercel.
+Next.js 15 (App Router) · TypeScript (strict) · Tailwind CSS · shadcn/ui · lucide-react · Recharts · Prisma · PostgreSQL (local PostgreSQL 17 in development; production on OVH, see Phase 11) · Auth.js v5 (credentials) · bcryptjs · Zod · React Hook Form · TanStack Table · date-fns + date-fns-tz · Vitest · Playwright · pnpm. Hosting: OVH (plan type to be decided, see Phase 11).
 
 ## Folder structure
 
@@ -29,11 +29,12 @@ joy-palma-imports/
 │   │   │   ├── dashboard/
 │   │   │   ├── sales/  sales/new/  sales/[id]/
 │   │   │   ├── products/  products/[id]/  products/new/
-│   │   │   ├── stock/in/  stock/adjustments/  stock/movements/
+│   │   │   ├── stock/                 one Stock page with Restock (Dec 2026)
+│   │   │   ├── staff/  staff/[id]/  account/
 │   │   │   ├── requests/
 │   │   │   ├── reports/<report>/
 │   │   │   └── admin/users/ admin/categories/ admin/settings/ admin/audit/
-│   │   └── api/auth/[...nextauth]/
+│   │   └── api/auth/[...nextauth]/  api/search/
 │   ├── components/  ui/ (shadcn)  layout/  sales/  products/  reports/  charts/
 │   ├── lib/
 │   │   ├── auth.ts            Auth.js config
@@ -46,7 +47,7 @@ joy-palma-imports/
 │   │   └── validators/        Zod schemas
 │   ├── server/
 │   │   ├── actions/           Server Actions (products, sales, stock, requests, users, settings)
-│   │   ├── services/          transactional business logic (sale, void, stock-in, adjustment, price change) shared by actions and the seed
+│   │   ├── services/          transactional business logic (sale, void, restock, price change; past stock-ins/adjustments stay readable) shared by actions and the seed
 │   │   └── queries/           read queries & reports
 │   └── middleware.ts          route protection
 ├── tests/  unit/  e2e/
@@ -82,7 +83,7 @@ joy-palma-imports/
 ## Phase 2 — Auth, roles & app shell (1–1.5 days)
 - [ ] 2.1 Auth.js credentials provider, bcrypt verify, session includes `id`, `role`, `name`; reject inactive users.
 - [ ] 2.2 Login page + rate limiting (5 attempts / 15 min per email+IP) + audit `LOGIN`/`LOGIN_FAILED`.
-- [ ] 2.3 Forced "set new password" flow when `mustChangePassword`.
+- [ ] 2.3 Forced "set new password" flow when `mustChangePassword`. *(Dec 2026: Owner only — the production seed's first sign-in. Staff passwords are set by the Owner and never forced.)*
 - [ ] 2.4 `lib/permissions.ts` implementing PRD §4.1 matrix; `can(role, perm)`, `requirePermission()`; unit tests for every cell.
 - [ ] 2.5 `middleware.ts` protecting `(app)` routes; role-gated route guard for admin/reports/stock.
 - [ ] 2.6 App shell: sidebar (desktop), bottom nav + drawer (mobile), top bar, user menu; nav items filtered by role.
@@ -100,9 +101,10 @@ joy-palma-imports/
 - [ ] 4.3 Change price dialog (Owner) → PriceHistory + audit.
 - [ ] 4.4 Archive/restore.
 - [ ] 4.5 Product detail page with stat cards and tabs (sales chart, movements, price history, requests).
-- [ ] 4.6 Image upload (Vercel Blob or Supabase storage) — optional; fallback placeholder.
+- [ ] 4.6 Image upload — optional; fallback placeholder. *(Local disk in development; production storage depends on the OVH plan.)*
 
 ## Phase 5 — Stock (1.5 days)
+*Superseded (client decision, Dec 2026): 5.1–5.4 were replaced by one **Stock** page (what needs restocking + a Restock dialog per product). The Stock-In, Adjustments and Movements pages were removed; their records stay in the database and in product stock history.*
 - [ ] 5.1 Stock-In form (multi-line, inline new product, update cost option) → transaction per DATABASE_MODEL §6.3.
 - [ ] 5.2 Stock-In history & detail.
 - [ ] 5.3 Stock adjustment dialog → §6.4.
@@ -126,7 +128,7 @@ joy-palma-imports/
 - [ ] 8.2 Report queries in `server/queries/reports.ts` (best sellers, monthly summary, slow movers, sell-through, seasonality, categories, most requested, restock score, staff activity) with tests against seed data.
 - [ ] 8.3 Dashboard (KPI cards with previous-period comparison, revenue trend, top sellers, low stock, most requested, not selling, recent sales); Sales-role simplified dashboard.
 - [ ] 8.4 Reports hub + each report page (period picker, chart, table, CSV export, print).
-- [ ] 8.5 Hide cost/profit for roles without permission (server-side, not just UI).
+- [ ] 8.5 ~~Hide cost/profit for roles without permission~~ — superseded: the app has no cost or profit at all (selling price only, Dec 2026).
 
 ## Phase 9 — Audit log & polish (1 day)
 - [ ] 9.1 Audit log page with filters and readable summaries / diff view.
@@ -141,16 +143,29 @@ joy-palma-imports/
 - [x] 10.3 Performance check with 50k sale items of seed data; add indexes if needed. Long report lists (Restock Suggestions, Most Requested) show the top 50 by default with "Show all" (`?show=all`); CSV export has every row.
 
 ## Phase 11 — Deployment & handover (½ day)
-- [x] 11.0 **Client decisions (Dec 2026):** there is **no public website or landing page** and **no sign-up**. The site's address only leads into the app: visiting `/` signed out goes to `/login`, signed in to `/dashboard` (tested in `tests/e2e/auth.spec.ts`). Accounts are only ever created by the **Owner** (Admin → Users: name, email, role, temporary password shown once) and handed to the person, who sets their own password at first sign-in. Access = role + the Owner's per-user permission overrides (PRD §4.2).
-- [x] 11.1 **Prepared for Vercel + Neon** (step-by-step guide: [DEPLOYMENT.md](./DEPLOYMENT.md)): `vercel.json` (build `pnpm build:production` = `prisma generate && prisma migrate deploy && next build`, region `fra1` next to Neon AWS Europe (Frankfurt)); Node 22 via `engines`; `DATABASE_URL` = Neon pooled, `DIRECT_URL` = direct; every production variable and the ones that must not be set listed in DEPLOYMENT.md and `.env.example`. Tested locally with a production build against a fresh empty database. *Still to do by the client: create the accounts and paste the variables.*
+- [x] 11.0 **Client decisions (Dec 2026):** there is **no public website or landing page** and **no sign-up**. The site's address only leads into the app: visiting `/` signed out goes to `/login`, signed in to `/dashboard` (tested in `tests/e2e/auth.spec.ts`). Accounts are only ever created by the **Owner** (Admin → Users: name, email, role, temporary password shown once) and the Owner sets their password and hands it over; staff sign in with it straight away (Dec 2026: no forced first-login change for staff). Access = role + the Owner's per-user permission overrides (PRD §4.2).
+- [x] 11.1 *(On hold — see 11.1b.)* **Prepared for Vercel + Neon** (step-by-step guide: [DEPLOYMENT.md](./DEPLOYMENT.md)): `vercel.json` (build `pnpm build:production` = `prisma generate && prisma migrate deploy && next build`, region `fra1` next to Neon AWS Europe (Frankfurt)); Node 22 via `engines`; `DATABASE_URL` = Neon pooled, `DIRECT_URL` = direct; every production variable and the ones that must not be set listed in DEPLOYMENT.md and `.env.example`. Tested locally with a production build against a fresh empty database. *Still to do by the client: create the accounts and paste the variables.*
 - [x] 11.2 Production seed `pnpm db:seed:production` (`prisma/seed-production.ts`): only Settings + the OWNER from `SEED_OWNER_*` (forced password change at first sign-in), refuses when `SEED_DEMO` is set, never creates demo users or data.
-- [ ] 11.3 Custom domain (optional) + HTTPS — steps in DEPLOYMENT.md §9.
+- [ ] 11.1b **Hosting will be on OVH** (client decision, Dec 2026). The deployment guide ([DEPLOYMENT.md](./DEPLOYMENT.md), written for Vercel + Neon) will be rewritten once the OVH plan type is known (e.g. VPS vs. managed hosting): database, file storage for uploads, HTTPS, backups and environment variables all depend on it. Until then the Vercel + Neon setup is not a decision; `vercel.json` and the Vercel Blob storage driver stay in the code but are unused.
+- [ ] 11.3 Custom domain (optional) + HTTPS — steps in the new OVH deployment guide.
 - [x] 11.3a **File storage for uploads:** `src/server/uploads/storage.ts` — local disk in development, a **private** Vercel Blob store in production (when `BLOB_READ_WRITE_TOKEN` is set). Same content checks and 1 MB limit; files are still served only through our own `/files/…` routes (product photos need a signed-in user), never by a storage URL.
-- [ ] 11.4 Backups confirmed (Neon point-in-time restore; plan and restore steps in DEPLOYMENT.md §10).
-- [x] 11.5 User guide ([USER_GUIDE.md](./USER_GUIDE.md)): plain English, by role; screenshot placeholders marked `[Screenshot: …]` to fill in.
+- [ ] 11.4 Backups confirmed (depends on the OVH plan; to be written in the new deployment guide).
+- [x] 11.5 User guide ([USER_GUIDE.md](./USER_GUIDE.md)): plain English, by role, with screenshots from demo data (all placeholders filled, Dec 2026).
 - [ ] 11.6 Handover: owner login, how to add staff, how to read Best Sellers & Restock Suggestions.
 
 ---
+
+## Changes after the build (client decisions, Dec 2026)
+The app was simplified after Phase 11. These change some tasks above (marked there):
+1. **Reports:** short one-page reports (summary, chart, top 10, suggestions) and a **Daily report** for closing the day.
+2. **Selling price only:** no cost, gross profit, margin or stock value anywhere; a simple dashboard.
+3. **Stock:** one Stock page with Restock (no Stock-In, Adjustments or Movements pages); Owner and Manager can change selling prices.
+4. **Staff page** (who sold what) and **requests with replies**.
+5. **Currency locked to Ghana cedi (₵).**
+6. **Owner-managed accounts:** the Owner sets every password, there is no forced first-login change for staff; Account details page; the Owner can view staff passwords (encrypted copy, re-entered Owner password, audited).
+7. **Payment methods: Cash and MoMo only**; old Bank transfer / Card / Other sales keep showing as "(old)".
+8. **Working global search** in the top bar (products, and receipts by number).
+9. **Hosting on OVH** (11.1b).
 
 ## Timeline summary
 | Phase | Est. days |
@@ -182,4 +197,4 @@ joy-palma-imports/
 | Slow internet in shop | Lightweight pages, skeletons, no heavy images on sale screen |
 | Concurrent sales oversell | Row locks in transaction + DB CHECK constraint |
 | Wrong historical data from book | Back-dating restricted to Owner/Manager; audit log |
-| Repo is public while in development | Never commit `.env`; secrets only in Vercel; switch repo to private before handover |
+| Repo is public while in development | Never commit `.env`; secrets only in the hosting environment; switch repo to private before handover |

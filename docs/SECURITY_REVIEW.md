@@ -4,6 +4,8 @@
 **Date:** 3 Dec 2026 · **Scope:** the whole app at commit `c0a4d7e` plus the fixes below
 **Method:** code review of every entry point, plus automated checks that stay in the test suite (listed with each finding).
 
+> **Update (Dec 2026, after the simplification):** the app no longer has cost or profit (selling price only), the Stock-In / Adjustments / Movements pages, staff self-service passwords, or Bank/Card/Other payments for new sales. New since: the Owner can view staff passwords (§8a), owner-managed accounts, Cash/MoMo only, and the top-bar search (`/api/search`). The tables below describe the app as it is now; perf rows for removed pages are kept as history. Hosting will be on OVH (PLAN 11.1b): the Vercel-specific notes (Blob storage, `fra1`) describe code that stays but is unused until the OVH deployment guide is written.
+
 Severity: **High** = could expose or change data without permission · **Medium** = defence-in-depth gap or hardening · **Low / Info** = no direct risk, documented.
 
 ---
@@ -33,25 +35,25 @@ Effective permissions = role + active per-user extras − removed ones (Task 9.3
 
 | Action | Permission |
 |---|---|
-| createProduct / updateProduct | `product.edit` (+ `product.price.change` / `product.cost.change` if a price differs, checked in `manage-products.ts`) |
-| changeProductPrice | `product.price.change` (+ `product.cost.change` if the cost changes) |
+| createProduct / updateProduct | `product.edit` (+ `product.price.setInitial` / `product.price.change` for the selling price, checked in `manage-products.ts`) |
+| changeProductPrice | `product.price.change` (Owner, Manager) |
 | archive / restoreProduct | `product.archive` |
-| receiveStock | `stock.in` (+ `stock.in.updateCost` for the "update cost" option) |
-| adjustStock | `stock.adjust` |
+| restock | `stock.in` (+ `product.price.change` if the selling price changes) |
 | createSale | `sale.create` (+ `sale.discount`, `sale.backdate` for those fields) |
 | voidSale | `sale.void` |
-| logRequest / setRequestStatus | `request.create` / `request.manage` |
+| logRequest / markRepliesRead | `request.create` |
+| replyToRequests / requestsInStock / registerFromRequest | `request.manage` |
 | categories (create, rename, archive, restore) | `category.manage` |
-| users (create, update, reset password, deactivate, reactivate) | `user.manage` (Owner only, never grantable) |
+| users (create, update, reset password, show password, deactivate, reactivate) | `user.manage` (Owner only, never grantable); show password also re-checks the Owner's own password, rate-limited and audited (§8a) |
 | permissions (save, give Manager, reset) | `user.manage` + service-level `assertCan` |
 | saveSettings | `settings.manage` (own runner, same order) |
-| login / setPassword / changePassword / signOut | the signed-in session itself (no permission); setPassword only for the forced change, changePassword needs the current password |
+| login / setPassword / changePassword / signOut | the signed-in session itself (no permission); setPassword only for the Owner's forced first sign-in (production seed); changePassword is Owner-only and needs the current password (staff passwords are set by the Owner) |
 
-**Route handlers:** `/products/export` (`product.view` + `report.export`), `/reports/<report>/export` (`report.export` + the report's own permission), `/files/products/<name>` (`product.view`), `/files/logo/<name>` (public by design, §6), `/api/auth/*` (Auth.js).
+**Route handlers:** `/products/export` (`product.view` + `report.export`), `/reports/<report>/export` (`report.export` + the report's own permission), `/files/products/<name>` (`product.view`), `/files/logo/<name>` (public by design, §6), `/api/search` (`product.view`; archived products and receipts filtered by role inside the query), `/api/auth/*` (Auth.js).
 
 **Pages:** every page under `/(app)` that `lib/routes.ts` restricts calls `guardRoute()` in the page or a layout above it, against the freshly re-read session. Since Task 9.3 the middleware only handles signed-out and forced-password redirects (its edge token can be stale), so this matters: `tests/unit/route-guards.test.ts` walks every `page.tsx` / `route.ts` and fails if a restricted one has no guard (pages) or no `requirePermission` (route handlers). None is missing.
 
-**Queries:** report, dashboard, audit, request, sales, product, stock-in queries check the caller's access themselves (and strip cost/profit without `product.cost.view` / `report.profit`). Finding #2: `listAdjustments`, `listMovements` (`stock.view`) and `listUsers` (`user.manage`) relied on the page guard only — not reachable any other way, but now checked inside too (tests in `stock-adjustment.test.ts`, `users.test.ts`). Option lists for forms (product names/prices for New Sale, categories, suppliers) carry no restricted data.
+**Queries:** report, dashboard, audit, request, sales, product, stock-in queries check the caller's access themselves (no cost or profit is ever selected since Dec 2026). Finding #2: `listAdjustments`, `listMovements` (`stock.view`) and `listUsers` (`user.manage`) relied on the page guard only — not reachable any other way, but now checked inside too (tests in `stock-adjustment.test.ts`, `users.test.ts`). Option lists for forms (product names/prices for New Sale, categories, suppliers) carry no restricted data.
 
 **Proof:** `tests/integration/action-guards.test.ts` (Task 10.1) calls every restricted action and the report export directly as a plain Sales Staff member: all refused, nothing written; with the matching permission given they work, and the Owner-only ones stay refused. `tests/e2e/data-exposure.spec.ts` and `shell.spec.ts` check the 403s over HTTP.
 
@@ -66,13 +68,13 @@ Effective permissions = role + active per-user extras − removed ones (Task 9.3
 
 ## 4. Prices, costs and totals never come from the browser
 
-- **Sales:** the action schema accepts only `productId` + `quantity` per line (Zod drops anything else, e.g. a forged `unitPrice`); `recordSale` locks the product rows and copies `sellingPrice` / `costPrice` from the database; totals are computed on the server. Discount (`sale.discount`) and back-dating (`sale.backdate`) are permission-checked and validated (discount ≤ subtotal, DB CHECK). Tested in `sales.test.ts` ("price taken from DB, not client").
-- **Stock-in:** the unit cost *is* user input by design (what the shipment cost), from people with `stock.in`; updating the product's cost needs `stock.in.updateCost`.
-- **Price changes:** `product.price.change` / `product.cost.change`, recorded in PriceHistory and the audit log.
+- **Sales:** the action schema accepts only `productId` + `quantity` per line (Zod drops anything else, e.g. a forged `unitPrice`); `recordSale` locks the product rows and copies `sellingPrice` from the database (cost columns are written 0); totals are computed on the server. Discount (`sale.discount`) and back-dating (`sale.backdate`) are permission-checked and validated (discount ≤ subtotal, DB CHECK). Tested in `sales.test.ts` ("price taken from DB, not client").
+- **Restock:** only a quantity (whole number > 0) and an optional new selling price; no cost is asked for or stored.
+- **Price changes:** `product.price.change` (Owner, Manager), recorded in PriceHistory and the audit log.
 
-## 5. Cost, profit and staff data never reach the browser without permission
+## 5. Cost, profit and staff data never reach the browser
 
-`tests/e2e/data-exposure.spec.ts` fetches the **HTML and the React Server Components payload** of every page a Sales Staff member and a Viewer can open, and fails on any cost/profit key with a number (`costPrice`, `unitCost`, `lineCost`, `totalCost`, `cogs`, `profit`, `grossProfit`, `marginPct`, `stockValue`…) for Sales Staff, any staff-activity figure for Viewers, and any password hash for anyone. Result: **clean** (the Viewer run also proves the detector finds cost figures when they are allowed). It also checks the report and product CSV exports return 403 for Sales Staff and Staff Activity for Viewers.
+`tests/e2e/data-exposure.spec.ts` fetches the **HTML and the React Server Components payload** of every page a Sales Staff member and a Viewer can open, and fails on any cost/profit key with a number (`costPrice`, `unitCost`, `lineCost`, `totalCost`, `cogs`, `profit`, `grossProfit`, `marginPct`, `stockValue`…) for **any** role (selling price only since Dec 2026; a fixture product carries planted old cost data that must never appear), any staff-activity figure for Viewers, and any password hash for anyone. Result: **clean**. It also checks the report and product CSV exports return 403 for Sales Staff and Staff Activity for Viewers.
 
 ## 6. Uploads (logo, product photos)
 
@@ -157,8 +159,8 @@ After: 3 moderate/high advisories left, none reachable at runtime. Revisit when 
 | `/sales/<id>` (receipt) | 52 / 56 | 50 / 33 / 44 |
 | `/products` | 118 / 143 | 144 / 102 / 134 |
 | `/products?page=10` | 144 / 139 | 104 / 100 / 112 |
-| `/stock/in` | 142 / 164 | 135 / 110 / 117 |
-| `/stock/in/<id>` (300 lines) | 635 / 638 | 429 / 372 / 405 |
+| `/stock/in` *(page removed Dec 2026)* | 142 / 164 | 135 / 110 / 117 |
+| `/stock/in/<id>` (300 lines) *(page removed Dec 2026)* | 635 / 638 | 429 / 372 / 405 |
 | `/stock/movements` | 230 / 262 | 138 / 102 / 126 |
 | `/requests` | 504 / 499 | 294 / 348 / 493 |
 | `/admin/audit` | 194 / 222 | 182 / 146 / 161 |
@@ -190,7 +192,7 @@ After: 3 moderate/high advisories left, none reachable at runtime. Revisit when 
 
 ## 12. Remaining risks and follow-ups
 
-- ~~Production file storage (Phase 11.3a)~~ — done in Task 11.1: private Vercel Blob store behind the same routes and checks (§6).
+- Production file storage: a private Vercel Blob driver exists (§6) but hosting moves to OVH — choose the storage with the OVH plan (PLAN 11.1b).
 - Production: `AUTH_SECRET` must be a new value (never the development one); the production seed only creates Settings + the Owner (with a forced password change) and refuses `SEED_DEMO` — see [DEPLOYMENT.md](./DEPLOYMENT.md).
 - Middleware edge token can be stale for permissions by design; page guards are authoritative (enforced by `route-guards.test.ts`) — keep adding `guardRoute()` to new restricted pages.
 - Switch the GitHub repository to private before handover (PLAN risks table).
