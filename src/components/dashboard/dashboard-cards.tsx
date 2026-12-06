@@ -226,7 +226,7 @@ export async function KpiCards({ ctx, format, period }: CardProps & { period: Da
           value={
             <Link
               href={`/products/${best.productId}`}
-              className="block text-base leading-6 hover:underline sm:text-lg sm:leading-7"
+              className="flex min-h-11 items-center text-base leading-6 hover:underline sm:block sm:min-h-0 sm:text-lg sm:leading-7"
             >
               {best.name}
             </Link>

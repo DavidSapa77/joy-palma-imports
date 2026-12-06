@@ -147,6 +147,16 @@ If you don't see **Discount**, your account can't give discounts. Ask a manager.
 
 Owners and managers see a **Change** link next to the date ("Now · …"). Use it only to type in sales copied from the old sales book. You can't choose a date in the future.
 
+### Finding a product or a receipt
+
+Use the search at the top of every screen. On a phone, tap the magnifying glass first.
+
+1. Type part of a product's name or its code (for example "kettle" or "JPI-00012"). Results show the price and how many are in stock.
+2. Tap a product to open its page. If you sell, tap **Add to sale** to start a sale with it. You can't add a product that's out of stock.
+3. To find a sale, type its receipt number (for example R-2026-000015, or just R-2026-15). Sales staff only find their own sales from today.
+
+On a computer, press **Ctrl+K** (**⌘K** on a Mac) or **/** to jump to the search. Use the arrow keys and **Enter** to open a result, and **Esc** to close it.
+
 ### Logging a customer request ("we don't have it")
 
 When a customer asks for something the shop doesn't have, **log it**, even if they leave. These requests tell the owner what to import next.

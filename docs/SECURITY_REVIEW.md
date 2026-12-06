@@ -143,6 +143,8 @@ After: 3 moderate/high advisories left, none reachable at runtime. Revisit when 
 
 **Method:** a production build (`pnpm perf:build` → `.next-e2e`) on port 3100 against that data (`pnpm perf:start`); `pnpm perf:check` signs in as the Owner and fetches each page *in full* — the HTML including every streamed Suspense section — once cold, then five more times. Same machine as development (Windows laptop, PostgreSQL 17 local, the developer's `pnpm dev` also running), so single runs vary ±50 %.
 
+**Top-bar search** (`pnpm perf:search`, same data, query level; budget 300 ms): searches for products and receipts as Owner and as Sales Staff. One letter, words, a SKU prefix, a full receipt number, a short receipt form, a year, and no match. Every median is 1–32 ms; the worst single run is 46 ms; the first (cold) query is up to 162 ms. Products are filtered by `ILIKE` on 300 rows. Receipts use `ILIKE` on 28k sales for Owner/Manager/Viewer, and Sales Staff go through the `(soldById, soldAt)` index.
+
 **Target:** under 3 s per page (under 1 s preferred). **Result: every page now loads in under 1 s, cold and warm** (before: the dashboard took up to 4.1 s cold, Restock Suggestions and Seasonality over 1 s).
 
 | Page | Before: cold / worst warm (ms) | After: cold / median / worst warm (ms) |

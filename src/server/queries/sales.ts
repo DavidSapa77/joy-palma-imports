@@ -23,7 +23,8 @@ export const SALES_PAGE_SIZE = 25;
 export type SaleViewer = Access & { id: string };
 export type SaleQueryContext = { timeZone: string; now?: Date; today: string };
 
-function scopeWhere(scope: SaleScope): Prisma.SaleWhereInput {
+/** A sale visibility scope as a database filter. */
+export function scopeWhere(scope: SaleScope): Prisma.SaleWhereInput {
   switch (scope.kind) {
     case "all":
       return {};

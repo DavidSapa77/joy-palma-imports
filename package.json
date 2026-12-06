@@ -29,6 +29,7 @@
     "perf:build": "node scripts/with-test-db.mjs next build",
     "perf:start": "node scripts/with-test-db.mjs next start -p 3100",
     "perf:check": "node scripts/perf-check.mjs",
+    "perf:search": "node scripts/with-test-db.mjs tsx --conditions=react-server scripts/perf-search.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

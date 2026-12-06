@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ADD_TO_SALE_EVENT } from "@/lib/global-search";
 import { BUSINESS_CURRENCY, parseMoneyInput } from "@/lib/money";
 import {
   businessDateTimeLocal,
@@ -282,9 +283,20 @@ export function NewSaleForm({
 
   // Keyboard: "/" focuses the search, Ctrl+Enter completes the sale.
   const completeRef = useRef(complete);
+  const addProductRef = useRef(addProduct);
   useEffect(() => {
     completeRef.current = complete;
+    addProductRef.current = addProduct;
   });
+  // "Add to sale" from the top-bar search while this screen is open.
+  useEffect(() => {
+    function onAdd(event: Event) {
+      const productId = (event as CustomEvent<unknown>).detail;
+      if (typeof productId === "string") addProductRef.current(productId);
+    }
+    window.addEventListener(ADD_TO_SALE_EVENT, onAdd);
+    return () => window.removeEventListener(ADD_TO_SALE_EVENT, onAdd);
+  }, []);
   useEffect(() => {
     function onKeyDown(event: globalThis.KeyboardEvent) {
       if (event.key === "/" && !event.ctrlKey && !event.metaKey && !isTypingTarget(event.target)) {

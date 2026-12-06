@@ -113,9 +113,16 @@ Brand colours only (§2.1: deep teal `#0F4C5C`, gold `#E09F3E`) on a dark teal b
 - Accessibility: every input has a visible label; icons are `aria-hidden`; gold focus ring; AA contrast on both panels (small gold text uses the lighter gold `#F2C57C`; full gold only for large text and the button background with dark text); the spinner stops when the user prefers reduced motion.
 
 ### 4.2 App shell
-- **Desktop (≥1024px):** left sidebar 240 px (collapsible to 72 px icons), top bar with page title, global product search (⌘K), "New Sale" button, user menu (name, role badge, "Account & password" for the Owner / "Account details" for everyone else, sign out).
-- **Mobile:** top bar (title + avatar), bottom nav, drawer for other sections.
+- **Desktop (≥1024px):** left sidebar 240 px (collapsible to 72 px icons), top bar with page title, global search (Ctrl+K / ⌘K, see below), "New Sale" button, user menu (name, role badge, "Account & password" for the Owner / "Account details" for everyone else, sign out).
+- **Mobile:** top bar (title + search button + avatar), bottom nav, drawer for other sections.
 - Business name and logo from Settings in sidebar header.
+- **Global search** (every role; server-side via `GET /api/search`, permission-filtered, no cost data):
+  - From 1 character, debounced ~200 ms. **Products** by name or SKU: case-insensitive, partial, every word must match. Best first (exact, then starts with, then a word starts with it, then contains), active before archived, max 8. Each shows name, SKU, price and stock badge.
+  - Archived products appear only for Owner, Manager and Viewer, with an "Archived" badge. Sales Staff never see them.
+  - **Receipts** group (max 5, newest first, exact number on top; only when the text has a digit). "R-2026-15" finds R-2026-000015. Owner/Manager/Viewer: any sale. Sales Staff: their own sales from today.
+  - Choosing a product opens its page; a receipt opens the sale. Anyone who can sell also gets **Add to sale** on each product: it opens New Sale with the product in the cart, or adds it to the cart already on screen. Disabled when out of stock; none on archived products.
+  - Keys: Ctrl+K / ⌘K and "/" focus it ("/" stays with the cart search on New Sale); arrows move; Enter opens; Esc closes. No match: "No products match “…”".
+  - ≥640 px: a search box with a dropdown. <640 px: a search icon opens a full-screen search with the same results and touch targets of at least 56 px.
 
 ### 4.3 Dashboard (Owner/Manager/Viewer)
 Layout (desktop, 12-col grid):
