@@ -195,11 +195,10 @@ function planSales(windowStart: CivilDate, now: Date, timeZone: string, people: 
     { id: people.managerId, weight: 15, canDiscount: true },
     { id: people.ownerId, weight: 5, canDiscount: true },
   ];
+  // Cash and MoMo only (client decision, Dec 2026).
   const payments: [PaymentMethod, number][] = [
-    ["CASH", 55],
-    ["MOBILE_MONEY", 35],
-    ["BANK_TRANSFER", 5],
-    ["CARD", 5],
+    ["CASH", 60],
+    ["MOBILE_MONEY", 40],
   ];
 
   const sales: PlannedSale[] = [];

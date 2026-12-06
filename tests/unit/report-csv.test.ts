@@ -201,7 +201,7 @@ describe("reportCsv daily", () => {
       "Section,Name,Sales,Items,Money (GHS),Note",
       "Total,Completed sales,3,7,1250.00,",
       "Total,Discounts given,,,5.00,",
-      "Payment method,Mobile Money,1,,450.00,",
+      "Payment method,MoMo,1,,450.00,",
       "Staff,Ama,3,7,1250.00,",
       "Product (before discounts),Fan,,3,655.00,",
       "Voided (not in totals),R-0002,,,50.00,Kofi — Wrong item",

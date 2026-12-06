@@ -151,6 +151,25 @@ describe("reportSummary", () => {
     ]);
   });
 
+  it("daily: MoMo keeps its spelling; a ₵0.00 row or a single method gives no payment line", () => {
+    const momo = daily({
+      payments: [
+        { method: "CASH", salesCount: 1, money: 20_000 },
+        { method: "MOBILE_MONEY", salesCount: 2, money: 105_000 },
+      ],
+    });
+    expect(reportSummary({ slug: "daily", daily: momo }, ctx("Today"))[2]).toBe(
+      "Most money came by MoMo (₵1,050.00).",
+    );
+    const cashOnly = daily({
+      payments: [
+        { method: "CASH", salesCount: 3, money: 125_000 },
+        { method: "MOBILE_MONEY", salesCount: 0, money: 0 },
+      ],
+    });
+    expect(reportSummary({ slug: "daily", daily: cashOnly }, ctx("Today"))).toHaveLength(2);
+  });
+
   it("daily: voided sales are mentioned and said not to count", () => {
     expect(
       reportSummary({ slug: "daily", daily: daily({ voided }) }, ctx("On 2 December 2026"))[2],

@@ -231,3 +231,45 @@ test("Sales Staff can't open other staff members' or older sales; Viewers can't 
   await expect(page.getByRole("button", { name: "Void sale" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Print", exact: true })).toBeVisible();
 });
+
+test("Old card sales still show as 'Card (old)'; payment choices are Cash and MoMo", async ({
+  page,
+}) => {
+  const tag = randomUUID().slice(0, 6);
+  const product = await stockedProduct(`Old card kettle ${tag}`, 12_000, 3);
+  const ownerId = await userId("OWNER");
+  // Recorded before the business took Cash and MoMo only (January 2017, no other test uses it).
+  const old = await prisma.$transaction((tx) =>
+    recordSale(tx, {
+      items: [{ productId: product.id, quantity: 1 }],
+      soldById: ownerId,
+      soldAt: new Date("2017-01-10T10:00:00Z"),
+      paymentMethod: "CARD",
+      customerName: `Old card ${tag}`,
+      timeZone: "Africa/Accra",
+    }),
+  );
+
+  await signIn(page, e2eUsers.role("OWNER"), E2E_PASSWORD);
+  await expect(page).toHaveURL("/dashboard", { timeout: SIGNED_IN_TIMEOUT });
+  const options = () =>
+    page.locator("#filter-payment option").evaluateAll((els) => els.map((e) => e.textContent));
+
+  // A period with the old sale: it lists as it was, and the filter offers it.
+  await page.goto(
+    `/sales?from=2017-01-01&to=2017-01-31&q=${encodeURIComponent(old.receiptNumber)}`,
+  );
+  await expect(page.locator("main")).toContainText(old.receiptNumber);
+  await expect(page.locator("main")).toContainText("Card (old)");
+  await expect(page.locator("main")).toContainText("₵120.00");
+  expect(await options()).toEqual(["Any", "Cash", "MoMo", "Card (old)"]);
+  await expectNoHorizontalScroll(page);
+
+  // Its receipt too.
+  await page.goto(`/sales/${old.id}`);
+  await expect(page.getByTestId("receipt").getByTestId("receipt-payment")).toHaveText("Card (old)");
+
+  // A period without old methods offers Cash and MoMo only.
+  await page.goto("/sales?from=2017-02-01&to=2017-02-28");
+  expect(await options()).toEqual(["Any", "Cash", "MoMo"]);
+});

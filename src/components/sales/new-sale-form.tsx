@@ -45,7 +45,7 @@ import {
   businessDateTimeLocal,
   checkDiscount,
   discountFromPercent,
-  PAYMENT_METHOD_SHORT_LABELS,
+  PAYMENT_METHOD_LABELS,
   resolveSoldAt,
   SALE_PAYMENT_METHODS,
   type DiscountMode,
@@ -639,7 +639,7 @@ export function NewSaleForm({
               <div
                 role="radiogroup"
                 aria-labelledby="sale-payment-label"
-                className="grid grid-cols-4 gap-1 rounded-lg border p-1"
+                className="grid grid-cols-2 gap-2"
               >
                 {SALE_PAYMENT_METHODS.map((method) => (
                   <button
@@ -649,13 +649,14 @@ export function NewSaleForm({
                     aria-checked={paymentMethod === method}
                     onClick={() => setPaymentMethod(method)}
                     className={cn(
-                      "min-h-11 rounded-md px-1 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-9",
+                      // Two big buttons (client decision: Cash and MoMo only).
+                      "min-h-14 rounded-lg border-2 px-3 text-base font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
                       paymentMethod === method
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted",
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background text-foreground hover:bg-muted",
                     )}
                   >
-                    {PAYMENT_METHOD_SHORT_LABELS[method]}
+                    {PAYMENT_METHOD_LABELS[method]}
                   </button>
                 ))}
               </div>

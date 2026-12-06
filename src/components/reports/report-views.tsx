@@ -29,7 +29,7 @@ import {
   type ReportDefinition,
   type ReportParams,
 } from "@/lib/reports";
-import { PAYMENT_METHOD_LABELS } from "@/lib/sale-rules";
+import { PAYMENT_METHOD_LABELS, paymentMethodInSentence } from "@/lib/sale-rules";
 import {
   groupStatusSummary,
   REQUEST_STATUS_FILTER_LABELS,
@@ -943,7 +943,7 @@ function Daily({
       )}
 
       <Section testId="report-chart" title="Money by payment method">
-        {payments.length === 0 ? (
+        {totals.salesCount === 0 ? (
           <Empty>No sales in this period.</Empty>
         ) : (
           <HorizontalBarChart
@@ -954,7 +954,9 @@ function Daily({
             }))}
             kind="money"
             valueLabel="Money (after discounts)"
-            summary={`Most money came by ${PAYMENT_METHOD_LABELS[payments[0]!.method]}.`}
+            summary={`Most money came by ${paymentMethodInSentence(
+              payments.reduce((a, b) => (b.money > a.money ? b : a)).method,
+            )}.`}
           />
         )}
       </Section>

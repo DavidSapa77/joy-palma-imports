@@ -162,7 +162,7 @@ Elements:
    - Quantity can't exceed stock: input caps and shows "Only 5 available".
    - Line total updates instantly: `₵45.00 × 3 = ₵135.00`.
 4. **Summary** — Subtotal, Discount (Owner/Manager only; amount or %), **Total** (large, bold).
-5. **Payment method** — segmented buttons: Cash · MoMo · Bank · Card.
+5. **Payment method** — two big buttons side by side (≥ 56 px tall): **Cash** (selected by default) · **MoMo**. No other methods (client decision, Dec 2026); the server refuses others with "Choose Cash or MoMo".
 6. **Customer (optional)** — collapsible: name, phone.
 7. **Complete sale** — primary button, disabled until ≥ 1 line. Shows spinner; prevents double-submit.
 8. **Success** — dialog/sheet: ✅ "Sale recorded — Receipt R-2026-000123 · ₵135.00" with buttons **Print receipt**, **Share** (WhatsApp/copy link — v1.1), **New sale** (focus returns to search).
@@ -173,7 +173,7 @@ Keyboard (desktop): `/` focus search, `Enter` add highlighted product, `+`/`-` a
 
 ### 4.5 Sales history
 - DataTable: Receipt #, Date/time, Items (count), Total, Payment, Sold by, Status badge.
-- Filters: date range, staff, payment method, status, search receipt # / customer.
+- Filters: date range, staff, payment method, status, search receipt # / customer. Payment choices: Any, Cash, MoMo — plus an old method ("Card (old)", "Bank transfer (old)", "Other (old)") only when the chosen period and people contain such sales (or it is the current filter). Old sales show their method as recorded, with "(old)".
 - Footer row: count and total of filtered (non-voided) sales.
 - Row click → **Sale detail** (receipt layout): lines, totals, who/when, customer, buttons Print, **Void** (Owner/Manager; AlertDialog with required reason). Voided sales show red "VOID" stamp + reason.
 
@@ -214,7 +214,7 @@ The separate Stock-In, Adjustments and Movements pages were removed to keep stoc
 - Landing grid of report cards with icon, title, one-line description.
 - Every report page: **period picker** (Daily · Weekly · Monthly · Yearly · Custom pills; then a day / month / year with ← Previous / Next →, or From–To), category filter where relevant, **Export CSV**, **Print**.
 - **One-page layout (client decision, Dec 2026):** summary card (2–3 sentences, `report-summary`) → one chart (`report-chart`) → one table showing the top 10 with "Show all N" (`?show=all`) → **Suggestions** (2–3 rule-based lines, `report-suggestions`). No per-sale lists. Print fits one A4 page (print rules in globals.css; controls `print:hidden`, business name shown). Restock Suggestions has no period picker (last 60 days).
-- **Daily report** (`/reports/daily`, first card, Owner/Manager): three totals (money from sales, number of sales, items sold), bar chart of money by payment method, tables by payment method and by staff member, products sold (top 10), and voided sales in their own table marked "not in the totals".
+- **Daily report** (`/reports/daily`, first card, Owner/Manager): three totals (money from sales, number of sales, items sold), bar chart of money by payment method, tables by payment method (rows: Cash, MoMo — always, ₵0.00 when none — then an old method only if that day has one) and by staff member, products sold (top 10), and voided sales in their own table marked "not in the totals".
 - Implementation (Task 8.3, periods reworked Dec 2026): one page per report at `/reports/<report>` (hub cards filtered by role; Daily and Staff Activity need `report.staff`). Choices (`period`, `date` / `month` / `year`, `from`/`to`) live in the URL and are plain links / GET forms (full page load). Export CSV is `/reports/<report>/export` with the same query (`report.export`; never a cost, profit or margin column). Most Requested items link to their group in the requests list (`/requests?item=<group key>`). Tables scroll sideways inside their card on phones.
 
 | Report | Visual | Table columns |

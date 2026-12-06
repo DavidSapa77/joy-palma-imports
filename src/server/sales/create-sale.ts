@@ -3,8 +3,8 @@ import type { PrismaClient } from "@prisma/client";
 import { logAudit } from "@/lib/audit";
 import { DEFAULT_TIME_ZONE } from "@/lib/dates";
 import { type Access, assertCan, can, ForbiddenError } from "@/lib/permissions";
-import { checkDiscount, resolveSoldAt } from "@/lib/sale-rules";
-import type { CreateSaleData } from "@/lib/validators/sale";
+import { checkDiscount, isSalePaymentMethod, resolveSoldAt } from "@/lib/sale-rules";
+import { PAYMENT_METHOD_MESSAGE, type CreateSaleData } from "@/lib/validators/sale";
 import { ActionError, type LineError } from "@/server/action-runner";
 import { InventoryError } from "@/server/services/errors";
 import { mergeSaleLines, recordSale } from "@/server/services/sales";
@@ -35,6 +35,11 @@ export async function createSaleAs(
   { now = new Date(), timeZone = DEFAULT_TIME_ZONE }: { now?: Date; timeZone?: string } = {},
 ) {
   assertCan(actor, "sale.create");
+  // Cash and MoMo only (client decision). The form schema already says so; this
+  // also covers any other caller.
+  if (!isSalePaymentMethod(data.paymentMethod)) {
+    throw new ActionError("PAYMENT_METHOD", PAYMENT_METHOD_MESSAGE, "paymentMethod");
+  }
   if (data.discount > 0 && !can(actor, "sale.discount")) {
     throw new ForbiddenError(
       "sale.discount",

@@ -129,7 +129,8 @@ Every user still has a role (required when the user is created), and the matrix 
 - Date and time set automatically to now (Owner/Manager may back-date for entries copied from the old book).
 - Add one or more products; for each, enter **quantity**. The system fills in the **unit price from the product record** and calculates **line total = unit price × quantity** and **sale total = sum of lines − discount**.
 - Shows available quantity while selling; prevents selling more than is in stock.
-- Optional: customer name/phone, payment method (Cash, Mobile Money, Bank Transfer, Card).
+- Payment method: **Cash** (default) or **MoMo** (Mobile Money) — the only two the business takes (client decision, Dec 2026). The server refuses anything else. Sales recorded earlier with Bank transfer, Card or Other keep that method and still show it (e.g. "Card (old)") on receipts, the sales history, reports and CSVs, and still count in every total.
+- Optional: customer name/phone.
 - On save, stock is reduced automatically and a receipt number is issued.
 - Printable / shareable receipt.
 - Voiding (Owner/Manager only) requires a reason, returns stock, and keeps the original record marked as void.
@@ -153,7 +154,7 @@ Every user still has a role (required when the user is created), and the matrix 
 
 **F8 — Reports & insights**
 - **Simple one-page reports (client decision, Dec 2026):** every report has the period choice **Daily** (pick a day, default today), **Weekly** (Monday–Sunday), **Monthly**, **Yearly** or **Custom**, in the business time zone and in the URL. Each report is one page: a 2–3 sentence plain-English summary from the data, one chart, one short table (top 10 + "Show all") and 2–3 rule-based suggestions (no AI; from the report queries and restock logic, e.g. "Bring more X — best seller and only 3 left", "X hasn't sold in 120 days — consider a discount", "X was asked for 7 times — think about stocking it"). No long lists of every sale; CSV export has the full data. Prints as one clean page. Restock Suggestions has no period (always the last 60 days).
-- **Daily report** (first in the hub; Owner/Manager, `report.staff`): the end-of-day closing sheet — business name and date; money from sales, number of sales, items sold; totals by payment method and by staff member; products sold (quantity, money); voided sales listed separately and not in the totals.
+- **Daily report** (first in the hub; Owner/Manager, `report.staff`): the end-of-day closing sheet — business name and date; money from sales, number of sales, items sold; totals by payment method (Cash and MoMo always, even at ₵0.00; an old method only on a day that has one) and by staff member; products sold (quantity, money); voided sales listed separately and not in the totals.
 - **Best sellers:** ranked by quantity sold or by money for the chosen period.
 - **Slow movers / dead stock:** products with high stock and few or no sales in the period; days since last sale.
 - **Sell-through rate:** units sold ÷ units received in the period.

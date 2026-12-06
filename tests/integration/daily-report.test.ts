@@ -11,10 +11,12 @@ import { roleAccess } from "@/lib/permissions";
  * 15 Jun 2018 (Africa/Accra, UTC+0). No other test writes data in 2018.
  *
  *   A 10:00     S1  Cash          Blender 2                     total 20000
- *   B 12:00     S2  Mobile Money  Kettle 3, discount 1000       total 14000
- *   C 14:00     S1  Mobile Money  Blender 1, Kettle 1           total 15000
+ *   B 12:00     S2  MoMo          Kettle 3, discount 1000       total 14000
+ *   C 14:00     S1  MoMo          Blender 1, Kettle 1           total 15000
  *   V 15:00     S2  Cash          Blender 4 — VOIDED            total 40000
- *   14 Jun 23:59:59 and 16 Jun 00:00:00: one Kettle each (other days)
+ *   14 Jun 23:59:59 and 16 Jun 00:00:00: one Kettle each (other days, Cash)
+ *   17 Jun 09:00  S2  Card (an old method, from before Cash/MoMo only)  Kettle 2  total 10000
+ *   17 Jun 10:00  S1  Cash  Blender 1  total 10000
  */
 
 const testUrl = getTestDatabaseUrl();
@@ -90,7 +92,8 @@ beforeAll(async () => {
       const sell = (
         soldById: string,
         soldAt: string,
-        paymentMethod: "CASH" | "MOBILE_MONEY",
+        // Old methods too: the service records history as given (only createSale limits new sales).
+        paymentMethod: "CASH" | "MOBILE_MONEY" | "CARD",
         items: [keyof typeof ids, number][],
         discount = 0,
       ) =>
@@ -118,6 +121,8 @@ beforeAll(async () => {
         voidedAt: new Date("2018-06-15T15:05:00Z"),
       });
       await sell(users.s1, "2018-06-16T00:00:00Z", "CASH", [["kettle", 1]]);
+      await sell(users.s2, "2018-06-17T09:00:00Z", "CARD", [["kettle", 2]]);
+      await sell(users.s1, "2018-06-17T10:00:00Z", "CASH", [["blender", 1]]);
     },
     { timeout: 30_000 },
   );
@@ -143,16 +148,39 @@ describe("getDailyReport", () => {
     ]);
   });
 
-  it("splits by payment method and by staff member, most money first", async () => {
+  it("splits by Cash and MoMo, and by staff member (most money first)", async () => {
     const daily = await reports.getDailyReport(DAY, ctx("MANAGER"));
     expect(daily.payments).toEqual([
-      { method: "MOBILE_MONEY", salesCount: 2, money: 29000 },
       { method: "CASH", salesCount: 1, money: 20000 },
+      { method: "MOBILE_MONEY", salesCount: 2, money: 29000 },
     ]);
     expect(daily.staff).toEqual([
       { userId: users.s1, name: `DAY ${run} s1`, salesCount: 2, items: 4, money: 35000 },
       { userId: users.s2, name: `DAY ${run} s2`, salesCount: 1, items: 3, money: 14000 },
     ]);
+  });
+
+  it("always shows Cash and MoMo, even at ₵0.00", async () => {
+    const day16 = getPeriodRange("custom", TZ, { from: "2018-06-16", to: "2018-06-16" });
+    expect((await reports.getDailyReport(day16, ctx("OWNER"))).payments).toEqual([
+      { method: "CASH", salesCount: 1, money: 5000 },
+      { method: "MOBILE_MONEY", salesCount: 0, money: 0 },
+    ]);
+  });
+
+  it("an old method (Card) still shows on a day that has it, and counts in the totals", async () => {
+    const day17 = getPeriodRange("custom", TZ, { from: "2018-06-17", to: "2018-06-17" });
+    const daily = await reports.getDailyReport(day17, ctx("OWNER"));
+    expect(daily.totals).toMatchObject({ money: 20000, salesCount: 2 });
+    expect(daily.payments).toEqual([
+      { method: "CASH", salesCount: 1, money: 10000 },
+      { method: "MOBILE_MONEY", salesCount: 0, money: 0 },
+      { method: "CARD", salesCount: 1, money: 10000 },
+    ]);
+    // …but not on a day without it.
+    expect((await reports.getDailyReport(DAY, ctx("OWNER"))).payments.map((p) => p.method)).toEqual(
+      ["CASH", "MOBILE_MONEY"],
+    );
   });
 
   it("lists products sold with quantity and money (line totals, before discounts)", async () => {

@@ -1,5 +1,5 @@
 import { trendKeyLabel } from "@/lib/dashboard";
-import { PAYMENT_METHOD_LABELS } from "@/lib/sale-rules";
+import { paymentMethodInSentence } from "@/lib/sale-rules";
 import type { MostRequestedRow, RestockSuggestion, SlowMoverRow } from "@/server/queries/reports";
 import type { ReportData } from "@/server/reports/load-report";
 
@@ -74,10 +74,14 @@ export function reportSummary(data: ReportData, ctx: InsightContext): string[] {
         `${top.name} sold most: ${n(top.quantity)} for ${money(top.money)}.`,
       ];
       if (voidLine) out.push(voidLine);
-      else if (payments.length > 1) {
-        out.push(
-          `Most money came by ${PAYMENT_METHOD_LABELS[payments[0]!.method].toLowerCase()} (${money(payments[0]!.money)}).`,
-        );
+      else {
+        const paid = payments.filter((p) => p.money > 0);
+        if (paid.length > 1) {
+          const most = paid.reduce((a, b) => (b.money > a.money ? b : a));
+          out.push(
+            `Most money came by ${paymentMethodInSentence(most.method)} (${money(most.money)}).`,
+          );
+        }
       }
       return out;
     }

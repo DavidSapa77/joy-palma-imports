@@ -47,7 +47,7 @@ erDiagram
 |---|---|
 | `Role` | `OWNER`, `MANAGER`, `SALES`, `VIEWER` |
 | `UnitOfMeasure` | `PIECE`, `PACK`, `CARTON`, `DOZEN`, `KG`, `LITRE`, `METRE`, `SET`, `PAIR` |
-| `PaymentMethod` | `CASH`, `MOBILE_MONEY`, `BANK_TRANSFER`, `CARD`, `OTHER` |
+| `PaymentMethod` | `CASH`, `MOBILE_MONEY`, `BANK_TRANSFER`, `CARD`, `OTHER` — new sales only `CASH` or `MOBILE_MONEY` (client decision, Dec 2026, enforced in `createSale`); the others stay for sales recorded before, unchanged |
 | `SaleStatus` | `COMPLETED`, `VOIDED` |
 | `MovementType` | `STOCK_IN`, `SALE`, `SALE_VOID`, `ADJUSTMENT` |
 | `AdjustmentReason` | `DAMAGED`, `LOST`, `THEFT`, `EXPIRED`, `RECOUNT`, `RETURNED_BY_CUSTOMER`, `OTHER` |

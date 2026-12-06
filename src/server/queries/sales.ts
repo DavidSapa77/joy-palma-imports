@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { PaymentMethod, Prisma, SaleStatus, UnitOfMeasure } from "@prisma/client";
+import { OLD_PAYMENT_METHODS, SALE_PAYMENT_METHODS } from "@/lib/sale-rules";
 
 import { prisma } from "@/lib/db";
 import { dateRangeWhere } from "@/lib/date-filter";
@@ -86,6 +87,12 @@ export type SaleListPage = {
   footer: { count: number; total: number };
   /** Sales Staff: only their own sales from today. */
   ownTodayOnly: boolean;
+  /**
+   * Payment filter choices: Cash and MoMo always; an old method (card, bank
+   * transfer, other) only when the chosen period and people contain it — or
+   * it is the current filter.
+   */
+  paymentOptions: PaymentMethod[];
 };
 
 export async function listSales(
@@ -94,14 +101,23 @@ export async function listSales(
   context: SaleQueryContext,
 ): Promise<SaleListPage> {
   const where = saleListWhere(params, viewer, context);
-  const [total, completed] = await Promise.all([
+  // Same period, people and visibility, but not narrowed by payment, status or search.
+  const periodWhere = saleListWhere({ ...params, payment: "", status: "", q: "" }, viewer, context);
+  const [total, completed, methods] = await Promise.all([
     prisma.sale.count({ where }),
     prisma.sale.aggregate({
       where: { AND: [where, { status: "COMPLETED" }] },
       _count: { _all: true },
       _sum: { total: true },
     }),
+    prisma.sale.groupBy({ by: ["paymentMethod"], where: periodWhere }),
   ]);
+  const present = new Set<PaymentMethod>(methods.map((m) => m.paymentMethod));
+  if (params.payment) present.add(params.payment);
+  const paymentOptions: PaymentMethod[] = [
+    ...SALE_PAYMENT_METHODS,
+    ...OLD_PAYMENT_METHODS.filter((m) => present.has(m)),
+  ];
   const pageCount = Math.max(1, Math.ceil(total / SALES_PAGE_SIZE));
   const page = Math.min(params.page, pageCount);
 
@@ -139,6 +155,7 @@ export async function listSales(
     pageCount,
     footer: { count: completed._count._all, total: completed._sum.total ?? 0 },
     ownTodayOnly: saleScope(viewer, context).kind === "ownToday",
+    paymentOptions,
   };
 }
 

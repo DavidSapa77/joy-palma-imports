@@ -3,6 +3,9 @@ import { z } from "zod";
 import { MAX_PESEWAS } from "@/lib/money";
 import { SALE_PAYMENT_METHODS } from "@/lib/sale-rules";
 
+/** Only Cash and MoMo are taken (client decision, Dec 2026). */
+export const PAYMENT_METHOD_MESSAGE = "Choose Cash or MoMo";
+
 /**
  * New Sale (UI spec §4.4, DATABASE_MODEL §6.1). Shared by the browser and
  * the server action. Only products and quantities are accepted: unit prices,
@@ -44,7 +47,7 @@ export const createSaleSchema = z.object({
     .max(MAX_PESEWAS, "Discount is too large")
     .optional()
     .default(0),
-  paymentMethod: z.enum(SALE_PAYMENT_METHODS, { message: "Choose a payment method" }),
+  paymentMethod: z.enum(SALE_PAYMENT_METHODS, { message: PAYMENT_METHOD_MESSAGE }),
   customerName: optionalText(100, "Customer name"),
   customerPhone: optionalText(30, "Customer phone").refine(
     (v) => v === null || /^[+\d][\d\s()-]*$/.test(v),

@@ -1,4 +1,4 @@
-import type { Role } from "@prisma/client";
+import type { PaymentMethod, Role } from "@prisma/client";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -6,7 +6,12 @@ import {
   capQuantity,
   checkDiscount,
   discountFromPercent,
+  isSalePaymentMethod,
+  PAYMENT_METHOD_LABELS,
+  paymentMethodInSentence,
   resolveSoldAt,
+  SALE_PAYMENT_METHODS,
+  withCurrentPaymentMethods,
 } from "@/lib/sale-rules";
 import { createSaleSchema } from "@/lib/validators/sale";
 import { roleAccess } from "@/lib/permissions";
@@ -165,11 +170,15 @@ describe("createSaleSchema", () => {
     expect(createSaleSchema.parse({ ...base, discount: 500 }).discount).toBe(500);
   });
 
-  it("accepts the four payment methods only", () => {
-    for (const paymentMethod of ["CASH", "MOBILE_MONEY", "BANK_TRANSFER", "CARD"]) {
+  it("accepts Cash and MoMo only", () => {
+    for (const paymentMethod of ["CASH", "MOBILE_MONEY"]) {
       expect(createSaleSchema.safeParse({ ...base, paymentMethod }).success).toBe(true);
     }
-    expect(createSaleSchema.safeParse({ ...base, paymentMethod: "CREDIT" }).success).toBe(false);
+    for (const paymentMethod of ["BANK_TRANSFER", "CARD", "OTHER", "CREDIT", "", undefined]) {
+      const parsed = createSaleSchema.safeParse({ ...base, paymentMethod });
+      expect(parsed.success, String(paymentMethod)).toBe(false);
+      expect(parsed.error?.issues[0]?.message).toBe("Choose Cash or MoMo");
+    }
   });
 
   it("trims customer details and checks the phone", () => {
@@ -180,5 +189,47 @@ describe("createSaleSchema", () => {
     });
     expect(parsed).toMatchObject({ customerName: "Ama", customerPhone: "+233 24 123 4567" });
     expect(createSaleSchema.safeParse({ ...base, customerPhone: "call me" }).success).toBe(false);
+  });
+});
+
+describe("payment methods: Cash and MoMo only (client decision)", () => {
+  it("offers exactly Cash and MoMo, in that order", () => {
+    expect(SALE_PAYMENT_METHODS).toEqual(["CASH", "MOBILE_MONEY"]);
+    expect(SALE_PAYMENT_METHODS.map((m) => PAYMENT_METHOD_LABELS[m])).toEqual(["Cash", "MoMo"]);
+    expect(isSalePaymentMethod("CASH")).toBe(true);
+    for (const m of ["BANK_TRANSFER", "CARD", "OTHER", "cash", undefined]) {
+      expect(isSalePaymentMethod(m)).toBe(false);
+    }
+  });
+
+  it("old methods keep a readable label marked (old)", () => {
+    expect(PAYMENT_METHOD_LABELS.BANK_TRANSFER).toBe("Bank transfer (old)");
+    expect(PAYMENT_METHOD_LABELS.CARD).toBe("Card (old)");
+    expect(PAYMENT_METHOD_LABELS.OTHER).toBe("Other (old)");
+    expect(paymentMethodInSentence("CASH")).toBe("cash");
+    expect(paymentMethodInSentence("MOBILE_MONEY")).toBe("MoMo");
+    expect(paymentMethodInSentence("CARD")).toBe("card (old)");
+  });
+
+  it("report rows: Cash and MoMo always, old ones only when present", () => {
+    type Row = { method: PaymentMethod; money: number };
+    const empty = (method: PaymentMethod): Row => ({ method, money: 0 });
+    expect(withCurrentPaymentMethods([], empty)).toEqual([
+      { method: "CASH", money: 0 },
+      { method: "MOBILE_MONEY", money: 0 },
+    ]);
+    expect(
+      withCurrentPaymentMethods(
+        [
+          { method: "CARD", money: 9 },
+          { method: "MOBILE_MONEY", money: 5 },
+        ] satisfies Row[],
+        empty,
+      ),
+    ).toEqual([
+      { method: "CASH", money: 0 },
+      { method: "MOBILE_MONEY", money: 5 },
+      { method: "CARD", money: 9 },
+    ]);
   });
 });

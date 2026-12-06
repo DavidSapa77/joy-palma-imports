@@ -241,6 +241,46 @@ describe("createSale totals", () => {
   });
 });
 
+describe("payment method: Cash and MoMo only", () => {
+  it("records Cash and MoMo", async () => {
+    const p = await product({ stock: 5 });
+    for (const paymentMethod of ["CASH", "MOBILE_MONEY"] as const) {
+      const { sale } = await createSaleAs(
+        prisma,
+        actor("SALES"),
+        input([{ productId: p.id, quantity: 1 }], { paymentMethod }),
+        { timeZone: TZ },
+      );
+      expect(sale.paymentMethod).toBe(paymentMethod);
+    }
+  });
+
+  it.each(["BANK_TRANSFER", "CARD", "OTHER", "CHEQUE"])(
+    "refuses %s on the server, even past the form",
+    async (paymentMethod) => {
+      const p = await product({ stock: 5 });
+      actAs("OWNER");
+      const viaAction = await createSaleAction({
+        lines: [{ productId: p.id, quantity: 1 }],
+        paymentMethod,
+      } as unknown as Parameters<typeof createSaleAction>[0]);
+      expect(viaAction).toMatchObject({
+        ok: false,
+        fieldErrors: { paymentMethod: "Choose Cash or MoMo" },
+      });
+      // A caller that skips the form schema is refused too.
+      const data = { ...input([{ productId: p.id, quantity: 1 }]), paymentMethod } as Parameters<
+        typeof createSaleAs
+      >[2];
+      expect(
+        await rejection(createSaleAs(prisma, actor("OWNER"), data, { timeZone: TZ })),
+      ).toMatchObject({ code: "PAYMENT_METHOD", message: "Choose Cash or MoMo" });
+      expect(await stockOf(p.id)).toBe(5);
+      expect(await prisma.sale.count({ where: { items: { some: { productId: p.id } } } })).toBe(0);
+    },
+  );
+});
+
 describe("discount by role", () => {
   it("Owner and Manager can discount up to the subtotal", async () => {
     for (const role of ["OWNER", "MANAGER"] as const) {

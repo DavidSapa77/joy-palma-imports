@@ -117,6 +117,13 @@ test("Sales Staff sells two products: total is right and stock drops on both", a
   const totalId = isMobile(project) ? "sale-total-bar" : "sale-total";
   await expect(page.getByTestId("sale-subtotal")).toHaveText("₵160.00");
   await expect(page.getByTestId(totalId)).toHaveText("₵160.00");
+  // Cash and MoMo only (client decision), Cash first and chosen by default.
+  const payment = page.getByRole("radiogroup", { name: "Payment method" });
+  await expect(payment.getByRole("radio")).toHaveText(["Cash", "MoMo"]);
+  await expect(payment.getByRole("radio", { name: "Cash" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
   await page.getByRole("radio", { name: "MoMo" }).click();
   await expect(page.getByRole("radio", { name: "MoMo" })).toHaveAttribute("aria-checked", "true");
 

@@ -241,7 +241,11 @@ test("Owner: the Daily report for today after a sale, printed on one page", asyn
     await expect(page.getByTestId("report-summary")).toContainText(/On \d+ \w+ \d{4} you took ₵/);
     await expect(page.getByTestId("daily-money")).toContainText("₵");
     expect(Number(await page.getByTestId("daily-sales").textContent())).toBeGreaterThan(0);
-    await expect(page.getByTestId("daily-payment").first()).toBeVisible();
+    // Split by Cash and MoMo: both rows always, no other methods offered.
+    await expect(page.getByTestId("daily-payment").locator("td:first-child")).toHaveText([
+      "Cash",
+      "MoMo",
+    ]);
     await expect(page.getByTestId("daily-staff-row").filter({ hasText: owner.name })).toBeVisible();
     // Products sold: our product, 2 for ₵90.00 (top 10 + Show all when there are more).
     const showAll = page.getByTestId("row-preview-toggle");

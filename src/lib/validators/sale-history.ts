@@ -9,6 +9,11 @@ import { parseDateRange } from "@/lib/date-filter";
  * failing the page.
  */
 
+/**
+ * Every stored method: the filter still accepts an old one from a link
+ * (card, bank transfer, other), though only Cash and MoMo are offered unless
+ * the period contains older ones (server/queries/sales.ts paymentOptions).
+ */
 export const PAYMENT_METHODS = [
   "CASH",
   "MOBILE_MONEY",

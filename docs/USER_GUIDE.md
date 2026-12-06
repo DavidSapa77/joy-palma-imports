@@ -115,7 +115,7 @@ Record every sale **at the moment it happens**. The app fills in the date, the t
 3. Set the **quantity** with **−** and **+**, or type it.
 4. Add the other products the customer is buying in the same way. To take a product out, tap **✕**.
 5. Check the **Total**. The app calculates every line and the total. You can't change a price on this screen.
-6. Choose how the customer paid: **Cash**, **MoMo**, **Bank** or **Card**.
+6. Choose how the customer paid: **Cash** (already chosen) or **MoMo**. The shop takes only these two.
 7. *(Optional)* Open **Customer (optional)** to type the customer's name and phone.
 8. Tap **Complete sale**. Tap it only once, and wait for the next screen.
 9. You will see **Sale recorded** with the receipt number (for example `R-2026-000123`) and the total.
@@ -391,7 +391,7 @@ Every report reads the same way, top to bottom:
 Owner and managers. The first report on the Reports page. It opens on **today**; pick another day with **← Previous** or the date box.
 
 - **Money from sales**, **number of sales** and **items sold** for the day.
-- Totals **by payment method** (cash, mobile money…) and **by staff member**: count the cash drawer against the Cash line.
+- Totals **by payment method** (**Cash** and **MoMo**) and **by staff member**: count the cash drawer against the Cash line, and the MoMo wallet against the MoMo line. Very old sales paid another way show as, for example, "Card (old)".
 - **Products sold**, with quantity and money.
 - **Voided sales** are listed separately and are **not** in the totals.
 - Tap **Print** at closing time: it fits on one page.

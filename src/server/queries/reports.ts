@@ -1,6 +1,7 @@
 import "server-only";
 
 import { type PaymentMethod, Prisma, type RequestStatus, type Role } from "@prisma/client";
+import { withCurrentPaymentMethods } from "@/lib/sale-rules";
 
 import {
   getPeriodRange,
@@ -1078,6 +1079,7 @@ export async function getStaffActivity(
 export type DailyReport = {
   /** Completed sales only. Money is after discounts (what was taken). */
   totals: { money: number; salesCount: number; items: number; discounts: number };
+  /** Cash, MoMo, then any old method the period contains (fixed order, not by money). */
   payments: { method: PaymentMethod; salesCount: number; money: number }[];
   staff: { userId: string; name: string; salesCount: number; items: number; money: number }[];
   /** Line totals (before any sale-level discount), most money first. */
@@ -1143,11 +1145,11 @@ export async function getDailyReport(range: DateRange, ctx: ReportContext): Prom
       items: int(t?.items ?? null),
       discounts: int(t?.discounts ?? null),
     },
-    payments: payments.map((r) => ({
-      method: r.method,
-      salesCount: int(r.sales),
-      money: int(r.money),
-    })),
+    // Cash and MoMo always (₵0.00 when none); an old method only if the period has it.
+    payments: withCurrentPaymentMethods(
+      payments.map((r) => ({ method: r.method, salesCount: int(r.sales), money: int(r.money) })),
+      (method) => ({ method, salesCount: 0, money: 0 }),
+    ),
     staff: staff.map((r) => ({
       userId: r.userId,
       name: r.name,

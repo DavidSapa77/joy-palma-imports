@@ -11,26 +11,55 @@ import { type Access, can } from "@/lib/permissions";
  * the very same rules. Money is integer pesewas.
  */
 
-/** Payment methods offered on the New Sale screen, in button order. */
-export const SALE_PAYMENT_METHODS = ["CASH", "MOBILE_MONEY", "BANK_TRANSFER", "CARD"] as const;
+/**
+ * The only payment methods the business takes (client decision, Dec 2026):
+ * Cash and MoMo (Mobile Money), in button order. The only ones a new sale may
+ * use — refused on the server otherwise (validators/sale.ts, create-sale.ts).
+ */
+export const SALE_PAYMENT_METHODS = ["CASH", "MOBILE_MONEY"] as const;
 export type SalePaymentMethod = (typeof SALE_PAYMENT_METHODS)[number];
 
-/** Short labels for the segmented buttons. */
-export const PAYMENT_METHOD_SHORT_LABELS: Readonly<Record<SalePaymentMethod, string>> = {
-  CASH: "Cash",
-  MOBILE_MONEY: "MoMo",
-  BANK_TRANSFER: "Bank",
-  CARD: "Card",
-};
+/** Methods older sales may still carry: shown as they are, never offered for new sales. */
+export const OLD_PAYMENT_METHODS = [
+  "BANK_TRANSFER",
+  "CARD",
+  "OTHER",
+] as const satisfies readonly Exclude<PaymentMethod, SalePaymentMethod>[];
 
-/** Full names for receipts and the sales history (every stored method, incl. OTHER). */
+export function isSalePaymentMethod(method: unknown): method is SalePaymentMethod {
+  return (SALE_PAYMENT_METHODS as readonly unknown[]).includes(method);
+}
+
+/** Labels for buttons, receipts, the sales history, reports and CSVs (every stored method). */
 export const PAYMENT_METHOD_LABELS: Readonly<Record<PaymentMethod, string>> = {
   CASH: "Cash",
-  MOBILE_MONEY: "Mobile Money",
-  BANK_TRANSFER: "Bank Transfer",
-  CARD: "Card",
-  OTHER: "Other",
+  MOBILE_MONEY: "MoMo",
+  BANK_TRANSFER: "Bank transfer (old)",
+  CARD: "Card (old)",
+  OTHER: "Other (old)",
 };
+
+/** "cash", "MoMo", "card (old)" — for the middle of a sentence. */
+export function paymentMethodInSentence(method: PaymentMethod): string {
+  return method === "MOBILE_MONEY" ? "MoMo" : PAYMENT_METHOD_LABELS[method].toLowerCase();
+}
+
+/**
+ * Payment rows for a period, in a fixed order: Cash and MoMo always (zero when
+ * none), then any old method the period actually contains.
+ */
+export function withCurrentPaymentMethods<T extends { method: PaymentMethod }>(
+  rows: readonly T[],
+  empty: (method: SalePaymentMethod) => T,
+): T[] {
+  const order: readonly PaymentMethod[] = [...SALE_PAYMENT_METHODS, ...OLD_PAYMENT_METHODS];
+  const byMethod = new Map(rows.map((r) => [r.method, r]));
+  return order.flatMap((method) => {
+    const row = byMethod.get(method);
+    if (row) return [row];
+    return isSalePaymentMethod(method) ? [empty(method)] : [];
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Discount

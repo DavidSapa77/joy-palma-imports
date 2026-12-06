@@ -12,7 +12,6 @@ import { PAYMENT_METHOD_LABELS } from "@/lib/sale-rules";
 import { cn } from "@/lib/utils";
 import {
   hasSaleFilters,
-  PAYMENT_METHODS,
   saleListQuery,
   SALE_STATUSES,
   STATUS_LABELS,
@@ -182,7 +181,7 @@ export function SalesList({
                 className={selectClass}
               >
                 <option value="">Any</option>
-                {PAYMENT_METHODS.map((m) => (
+                {result.paymentOptions.map((m) => (
                   <option key={m} value={m}>
                     {PAYMENT_METHOD_LABELS[m]}
                   </option>

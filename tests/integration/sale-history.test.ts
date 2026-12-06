@@ -268,6 +268,58 @@ describe("list filters and footer", () => {
   });
 });
 
+describe("old payment methods (before Cash and MoMo only)", () => {
+  it("old sales keep their method, still list, count in the footer, and only add a filter choice in their period", async () => {
+    const p = await product(20);
+    const tag = `OldPay ${run}`;
+    const feb = (day: number) => new Date(`2017-02-${String(day).padStart(2, "0")}T10:00:00Z`);
+    const card = await prisma.$transaction((tx) =>
+      recordSale(tx, {
+        items: [{ productId: p.id, quantity: 1 }],
+        soldById: users.OWNER,
+        timeZone: TZ,
+        paymentMethod: "CARD",
+        soldAt: feb(3),
+        customerName: tag,
+      }),
+    );
+    const cash = await sell(users.OWNER, [{ productId: p.id, quantity: 2 }], {
+      soldAt: feb(20),
+      customerName: tag,
+    });
+
+    const february = await listSales(
+      listParams({ from: "2017-02-01", to: "2017-02-28", q: tag }),
+      viewer("OWNER"),
+      context(),
+    );
+    expect(february.rows.find((r) => r.id === card.id)?.paymentMethod).toBe("CARD");
+    expect(february.footer).toEqual({ count: 2, total: card.total + cash.total });
+    expect(february.paymentOptions).toEqual(["CASH", "MOBILE_MONEY", "CARD"]);
+
+    // A period without old methods offers Cash and MoMo only.
+    const lateFeb = await listSales(
+      listParams({ from: "2017-02-15", to: "2017-02-28" }),
+      viewer("OWNER"),
+      context(),
+    );
+    expect(lateFeb.paymentOptions).toEqual(["CASH", "MOBILE_MONEY"]);
+
+    // An old method from a link stays selectable, and still filters.
+    const byCard = await listSales(
+      listParams({ from: "2017-02-15", to: "2017-02-28", payment: "CARD" }),
+      viewer("OWNER"),
+      context(),
+    );
+    expect(byCard.paymentOptions).toEqual(["CASH", "MOBILE_MONEY", "CARD"]);
+    expect(byCard.rows).toEqual([]);
+
+    // The receipt shows it as it was recorded.
+    const detail = await getSaleDetail(card.id, viewer("OWNER"), { timeZone: TZ });
+    expect(detail?.paymentMethod).toBe("CARD");
+  });
+});
+
 describe("void", () => {
   it("returns stock with SALE_VOID movements, marks the sale and writes an audit row", async () => {
     const p1 = await product(10);
